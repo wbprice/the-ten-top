@@ -1,0 +1,41 @@
+use bevy::prelude::*;
+use bevy::ui::{Node, Val, AlignItems, JustifyContent, Display, FlexDirection};
+
+pub fn setup_splash_page(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+) {
+    // Camera
+    commands.spawn(bevy::camera::Camera2d);
+
+    // Root container centered on screen
+    commands.spawn(Node {
+        width: Val::Percent(100.0),
+        height: Val::Percent(100.0),
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::Center,
+        display: Display::Flex,
+        flex_direction: FlexDirection::Column,
+        ..Default::default()
+    }).with_children(|parent| {
+        // Title text
+        parent.spawn((
+            Text::new("The Ten Top"),
+            TextFont {
+                font_size: FontSize::Px(32.0),
+                ..Default::default()
+            },
+            TextColor(Color::WHITE),
+        ));
+
+        // Subtitle text
+        parent.spawn((
+            Text::new("Press Any Key"),
+            TextFont {
+                font_size: FontSize::Px(16.0),
+                ..Default::default()
+            },
+            TextColor(Color::WHITE),
+        ));
+    });
+}
