@@ -61,7 +61,7 @@ pub fn spawn_initial_scene(
     mut material_assets: ResMut<Assets<ColorMaterial>>,
     window_query: Query<&Window>,
 ) {
-    let window = window_query.iter().next().expect("Window not found");
+    let _window = window_query.iter().next().expect("Window not found");
     // Create a rectangle mesh
     let rect = Rectangle::new(32.0, 64.0);
     let mesh_handle = mesh_assets.add(rect);
@@ -86,7 +86,7 @@ pub fn spawn_initial_scene(
                 is_busy: false,
             },
             Mesh2d(mesh_handle.clone()),
-            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::BLUE))),
+            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)))),
             Transform::from_xyz(200.0 + (i as f32 * 100.0), 200.0, 0.0),
         ));
     }
