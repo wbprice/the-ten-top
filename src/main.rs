@@ -2,6 +2,7 @@ use bevy::prelude::*;
 mod game_state;
 mod splash_page;
 mod entities;
+mod systems;
 
 use game_state::{GameState, GameStateData};
 
@@ -14,11 +15,17 @@ fn main() {
         .register_type::<entities::Worker>()
         .register_type::<entities::Patron>()
         .register_type::<entities::Register>()
+        .register_type::<entities::PatronMovement>()
+        .init_resource::<game_state::PatronSpawnerTimer>()
         .add_systems(Startup, (
             splash_page::setup_splash_page,
             entities::spawn_initial_scene,
         ))
-        .add_systems(Update, handle_input)
+        .add_systems(Update, (
+            handle_input,
+            systems::patron_movement_system,
+            systems::patron_spawning_system,
+        ))
         .run();
 }
 

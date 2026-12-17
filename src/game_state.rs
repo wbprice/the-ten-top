@@ -23,3 +23,12 @@ impl GameStateData {
         }
     }
 }
+
+#[derive(Resource)]
+pub struct PatronSpawnerTimer(pub Timer);
+
+impl Default for PatronSpawnerTimer {
+    fn default() -> Self {
+        Self(Timer::from_seconds(2.0, TimerMode::Repeating))
+    }
+}
