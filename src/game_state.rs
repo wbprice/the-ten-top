@@ -23,15 +23,3 @@ impl GameStateData {
         }
     }
 }
-
-    pub fn next(&mut self) {
-        match *self {
-            GameStateData::SplashPage => {
-                *self = GameStateData::Gameplay(1);
-            }
-            GameStateData::Gameplay(lvl) => {
-                *self = GameStateData::Gameplay(lvl + 1);
-            }
-        }
-    }
-}
