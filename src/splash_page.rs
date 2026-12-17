@@ -3,7 +3,6 @@ use bevy::ui::{Node, Val, AlignItems, JustifyContent, Display, FlexDirection};
 
 pub fn setup_splash_page(
     mut commands: Commands,
-    asset_server: Res<AssetServer>,
 ) {
     // Camera
     commands.spawn(bevy::camera::Camera2d);

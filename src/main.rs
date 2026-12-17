@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 mod game_state;
 mod splash_page;
+mod entities;
 
 use game_state::{GameState, GameStateData};
 
@@ -8,7 +9,15 @@ fn main() {
     App::new()
         .add_plugins(DefaultPlugins)
         .init_resource::<GameState>()
-        .add_systems(Startup, splash_page::setup_splash_page)
+        .register_type::<entities::Position>()
+        .register_type::<entities::Dimensions>()
+        .register_type::<entities::Worker>()
+        .register_type::<entities::Patron>()
+        .register_type::<entities::Register>()
+        .add_systems(Startup, (
+            splash_page::setup_splash_page,
+            entities::spawn_initial_scene,
+        ))
         .add_systems(Update, handle_input)
         .run();
 }
