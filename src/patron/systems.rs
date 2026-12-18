@@ -96,7 +96,7 @@ pub fn thought_bubble_timer_system(
 
         if bubble_timer.timer.just_finished() {
             if let Some(old_bubble) = bubble_timer.current_bubble {
-                commands.entity(old_bubble).despawn();
+                let _ = commands.get_entity(old_bubble).map(|mut e| e.despawn());
             }
 
             let new_bubble = commands.spawn((
