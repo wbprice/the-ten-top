@@ -5,7 +5,7 @@ Display periodic thought bubbles over patrons' heads containing an image of thei
 - **WHEN** a patron is spawned **THE SYSTEM SHALL** assign a timer for the first bubble appearance.
 - **WHEN** a patron's thought bubble timer expires **THE SYSTEM SHALL** spawn a thought bubble entity at the patron's current position (offset upwards).
 - **WHEN** a thought bubble is active **THE SYSTEM SHALL** display a white, puffy, rounded-corner container holding a 32x32 craving icon.
-- **WHEN** a thought bubble is active **THE SYSTEM SHALL** rise upwards from the patron's head like steam.
+- **WHEN** a thought bubble is active **THE SYSTEM SHALL** bounce up and down slightly around a fixed offset above the patron's head.
 - **WHEN** a thought bubble is visible **THE SYSTEM SHALL** remain visible for exactly 2 seconds.
 - **WHEN** the visibility duration expires **THE SYSTEM SHALL** despawn the bubble and reset the periodic timer for the next appearance.
 

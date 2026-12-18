@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use rand::Rng;
-use crate::entities::{Patron, PatronMovement, Position, Dimensions, Craving, PatronState, ThoughtBubble, BubbleTimer, Rise, VisibilityTimer};
+use crate::entities::{Patron, PatronMovement, Position, Dimensions, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer};
 use crate::game_state::PatronSpawnerTimer;
 
 pub fn patron_movement_system(
@@ -98,11 +98,10 @@ pub fn thought_bubble_timer_system(
                 commands.entity(old_bubble).despawn();
             }
 
-
             let new_bubble = commands.spawn((
                 ThoughtBubble { owner: entity },
                 Transform::default(),
-                Rise { speed: 30.0 },
+                Bounce { amplitude: 10.0, frequency: 5.0 },
                 VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
             )).id();
 
@@ -116,16 +115,17 @@ pub fn thought_bubble_timer_system(
 }
 
 pub fn thought_bubble_follow_system(
-    mut bubble_query: Query<(&ThoughtBubble, &mut Transform, &Rise, &VisibilityTimer)>,
+    mut bubble_query: Query<(&ThoughtBubble, &mut Transform, &Bounce, &VisibilityTimer)>,
     owner_query: Query<&Transform, Without<ThoughtBubble>>,
 ) {
-    for (bubble, mut bubble_transform, rise, visibility_timer) in bubble_query.iter_mut() {
+    for (bubble, mut bubble_transform, bounce, visibility_timer) in bubble_query.iter_mut() {
         if let Ok(owner_transform) = owner_query.get(bubble.owner) {
             let elapsed = visibility_timer.0.elapsed_secs();
             let base_offset = 60.0;
+            let bounce_offset = (elapsed * bounce.frequency as f32).sin() * bounce.amplitude;
             
             bubble_transform.translation.x = owner_transform.translation.x;
-            bubble_transform.translation.y = owner_transform.translation.y + base_offset + (elapsed * rise.speed);
+            bubble_transform.translation.y = owner_transform.translation.y + base_offset + bounce_offset;
             bubble_transform.translation.z = owner_transform.translation.z + 1.0;
         }
     }

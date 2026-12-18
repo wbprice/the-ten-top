@@ -70,8 +70,9 @@ pub struct ThoughtBubble {
 pub struct VisibilityTimer(pub Timer);
 
 #[derive(Component, Reflect, Clone, Debug)]
-pub struct Rise {
-    pub speed: f32,
+pub struct Bounce {
+    pub amplitude: f32,
+    pub frequency: f32,
 }
 
 #[derive(Component, Reflect, Clone, Debug)]
