@@ -1,38 +1,106 @@
 use bevy::prelude::*;
+use rand::Rng;
+mod common;
 mod game_state;
+mod patron;
 mod splash_page;
-mod entities;
-mod systems;
+mod worker;
+mod register;
 
-use game_state::{GameState, GameStateData};
+use common::{Position, Dimensions, Role};
+use game_state::{GameState, GameStateData, PatronSpawnerTimer};
+use patron::{Patron, PatronMovement, ThoughtBubble, BubbleTimer, Craving, PatronState};
+use worker::Worker;
+use register::Register;
 
 fn main() {
     App::new()
         .add_plugins(DefaultPlugins)
         .init_resource::<GameState>()
-        .register_type::<entities::Position>()
-        .register_type::<entities::Dimensions>()
-        .register_type::<entities::Worker>()
-        .register_type::<entities::Patron>()
-        .register_type::<entities::Register>()
-        .register_type::<entities::PatronMovement>()
-        .register_type::<entities::ThoughtBubble>()
-        .register_type::<entities::BubbleTimer>()
-        .init_resource::<game_state::PatronSpawnerTimer>()
+        .register_type::<Position>()
+        .register_type::<Dimensions>()
+        .register_type::<Worker>()
+        .register_type::<Patron>()
+        .register_type::<Register>()
+        .register_type::<PatronMovement>()
+        .register_type::<ThoughtBubble>()
+        .register_type::<BubbleTimer>()
+        .init_resource::<PatronSpawnerTimer>()
         .add_systems(Startup, (
             splash_page::setup_splash_page,
-            entities::spawn_initial_scene,
+            spawn_initial_scene,
         ))
         .add_systems(Update, (
             handle_input,
-            systems::patron_movement_system,
-            systems::patron_spawning_system,
- systems::thought_bubble_timer_system,
- systems::thought_bubble_follow_system,
- systems::thought_bubble_render_system,
- systems::thought_bubble_visibility_system,
- ))
+            patron::systems::patron_movement_system,
+            patron::systems::patron_spawning_system,
+            patron::systems::thought_bubble_timer_system,
+            patron::systems::thought_bubble_follow_system,
+            patron::systems::thought_bubble_render_system,
+            patron::systems::thought_bubble_visibility_system,
+        ))
         .run();
+}
+
+pub fn spawn_initial_scene(
+    mut commands: Commands,
+    mut mesh_assets: ResMut<Assets<Mesh>>,
+    mut material_assets: ResMut<Assets<ColorMaterial>>,
+    window_query: Query<&Window>,
+) {
+    let _window = window_query.iter().next().expect("Window not found");
+    // Create a rectangle mesh
+    let rect = Rectangle::new(32.0, 64.0);
+    let mesh_handle = mesh_assets.add(rect);
+
+    // Spawn the Register in the center of the screen
+    commands.spawn((
+        Register {
+            cravings: vec![Craving::Taco, Craving::Pizza, Craving::Hamburger, Craving::Fries],
+        },
+        Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
+        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.7, 0.7, 1.0)))),
+        Transform::from_xyz(0.0, 0.0, 0.0),
+    ));
+
+    // Spawn 2 workers in the top half
+    for i in 0..2 {
+        commands.spawn((
+            Position { x: -100.0 + (i as f32 * 100.0), y: 100.0 },
+            Dimensions { width: 32.0, height: 64.0 },
+            Worker {
+                role: Role::Server,
+                is_busy: false,
+            },
+            Mesh2d(mesh_handle.clone()),
+            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)))),
+            Transform::from_xyz(-100.0 + (i as f32 * 100.0), 100.0, 0.0),
+        ));
+    }
+
+    // Spawn 3 patrons in the bottom half
+    let mut rng = rand::thread_rng();
+    let cravings = [Craving::Taco, Craving::Pizza, Craving::Hamburger, Craving::Fries];
+    for i in 0..3 {
+        let direction = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
+        let speed = rng.gen_range(50.0..150.0);
+        let x = -100.0 + (i as f32 * 100.0);
+        let y = -100.0;
+        commands.spawn((
+            Position { x, y },
+            Dimensions { width: 32.0, height: 64.0 },
+            Patron {
+                state: PatronState::Waiting,
+                hunger: 50,
+                patience: 50,
+                craving: cravings[rng.gen_range(0..4)],
+            },
+            PatronMovement { speed, direction },
+            Mesh2d(mesh_handle.clone()),
+            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 1.0, 1.0, 1.0)))),
+            Transform::from_xyz(x, y, 0.0),
+        ));
+    }
 }
 
 fn handle_input(mut state: ResMut<GameState>, button_input: Res<ButtonInput<KeyCode>>) {

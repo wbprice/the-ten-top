@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use rand::Rng;
-use crate::entities::{Patron, PatronMovement, Position, Dimensions, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer};
+use crate::common::{Position, Dimensions};
+use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer};
 use crate::game_state::PatronSpawnerTimer;
 
 pub fn patron_movement_system(
@@ -76,7 +77,7 @@ pub fn thought_bubble_timer_system(
     mut commands: Commands,
     time: Res<Time>,
     mut patron_query: Query<(Entity, &Patron, &mut BubbleTimer)>,
-    mut missing_timer_query: Query<(Entity, &Patron), Without<BubbleTimer>>,
+    missing_timer_query: Query<(Entity, &Patron), Without<BubbleTimer>>,
     _mesh_assets: ResMut<Assets<Mesh>>,
     _material_assets: ResMut<Assets<ColorMaterial>>,
 ) {
@@ -140,26 +141,29 @@ pub fn thought_bubble_render_system(
     mut material_assets: ResMut<Assets<ColorMaterial>>,
 ) {
     for (bubble_entity, bubble, _bubble_transform) in bubble_query.iter() {
-        let Some((patron, _owner_transform)) = patron_query.get(bubble.owner).ok() else {
+        let Ok((patron, _owner_transform)) = patron_query.get(bubble.owner) else {
             continue;
         };
 
-        let icon_color = match patron.craving {
-            Craving::Taco => Color::Srgba(Srgba::new(1.0, 0.5, 0.0, 1.0)),     // Orange
-            Craving::Pizza => Color::Srgba(Srgba::new(1.0, 0.8, 0.0, 1.0)),    // Yellow
-            Craving::Hamburger => Color::Srgba(Srgba::new(0.6, 0.3, 0.1, 1.0)), // Brown
-            Craving::Fries => Color::Srgba(Srgba::new(1.0, 1.0, 0.5, 1.0)),    // Pale Yellow
-        };
-
+        // 1. Spawn the white bubble (puffy-ish circle)
+        // We use a slightly larger circle as the base
         commands.entity(bubble_entity).insert((
-            Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
+            Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))), // Fallback to rectangle if circle isn't preferred
             MeshMaterial2d(material_assets.add(Color::WHITE)),
         ));
+
+        // 2. Spawn the craving icon as a child
+        let craving_color = match patron.craving {
+            Craving::Taco => Color::Srgba(Srgba::new(1.0, 0.5, 0.0, 1.0)),
+            Craving::Pizza => Color::Srgba(Srgba::new(1.0, 1.0, 0.0, 1.0)),
+            Craving::Hamburger => Color::Srgba(Srgba::new(0.5, 0.2, 0.0, 1.0)),
+            Craving::Fries => Color::Srgba(Srgba::new(1.0, 1.0, 0.5, 1.0)),
+        };
 
         commands.entity(bubble_entity).with_children(|parent| {
             parent.spawn((
                 Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
-                MeshMaterial2d(material_assets.add(icon_color)),
+                MeshMaterial2d(material_assets.add(craving_color)),
                 Transform::from_xyz(0.0, 0.0, 1.0),
             ));
         });

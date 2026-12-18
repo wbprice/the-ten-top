@@ -1,0 +1,52 @@
+use bevy::prelude::*;
+
+pub mod systems;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum PatronState {
+    Waiting,
+    Dining,
+    Leaving,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum Craving {
+    Taco,
+    Pizza,
+    Hamburger,
+    Fries,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Patron {
+    pub state: PatronState,
+    pub hunger: u8,
+    pub patience: u8,
+    pub craving: Craving,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct PatronMovement {
+    pub speed: f32,
+    pub direction: f32,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct ThoughtBubble {
+    pub owner: Entity,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct VisibilityTimer(pub Timer);
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Bounce {
+    pub amplitude: f32,
+    pub frequency: f32,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct BubbleTimer {
+    pub timer: Timer,
+    pub current_bubble: Option<Entity>,
+}
