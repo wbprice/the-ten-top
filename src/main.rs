@@ -16,6 +16,8 @@ fn main() {
         .register_type::<entities::Patron>()
         .register_type::<entities::Register>()
         .register_type::<entities::PatronMovement>()
+        .register_type::<entities::ThoughtBubble>()
+        .register_type::<entities::BubbleTimer>()
         .init_resource::<game_state::PatronSpawnerTimer>()
         .add_systems(Startup, (
             splash_page::setup_splash_page,
@@ -25,7 +27,11 @@ fn main() {
             handle_input,
             systems::patron_movement_system,
             systems::patron_spawning_system,
-        ))
+ systems::thought_bubble_timer_system,
+ systems::thought_bubble_follow_system,
+ systems::thought_bubble_render_system,
+ systems::thought_bubble_visibility_system,
+ ))
         .run();
 }
 

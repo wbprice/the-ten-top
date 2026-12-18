@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use rand::Rng;
-use crate::entities::{Patron, PatronMovement, Position, Dimensions, Craving, PatronState};
+use crate::entities::{Patron, PatronMovement, Position, Dimensions, Craving, PatronState, ThoughtBubble, BubbleTimer, Rise, VisibilityTimer};
 use crate::game_state::PatronSpawnerTimer;
 
 pub fn patron_movement_system(
@@ -47,9 +47,6 @@ pub fn patron_spawning_system(
         let half_height = window.height() / 2.0;
         let x = if direction > 0.0 { -half_width } else { half_width };
         
-        // Ensure the entire patron (height 64) is within the bottom 25% of the screen.
-        // The bottom 25% range is [-half_height, -half_height + height/4].
-        // To keep the center y such that the patron's bounds [y-32, y+32] are within this range:
         let y_min = -half_height + 32.0;
         let y_max = -half_height + (window.height() / 4.0) - 32.0;
         let y = if y_max > y_min {
@@ -72,5 +69,112 @@ pub fn patron_spawning_system(
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 1.0, 1.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
         ));
+    }
+}
+
+pub fn thought_bubble_timer_system(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut patron_query: Query<(Entity, &Patron, &mut BubbleTimer)>,
+    mut missing_timer_query: Query<(Entity, &Patron), Without<BubbleTimer>>,
+    _mesh_assets: ResMut<Assets<Mesh>>,
+    _material_assets: ResMut<Assets<ColorMaterial>>,
+) {
+    let mut rng = rand::thread_rng();
+
+    for (entity, _) in missing_timer_query.iter() {
+        let duration = rng.gen_range(3.0..7.0);
+        commands.entity(entity).insert(BubbleTimer {
+            timer: Timer::from_seconds(duration, TimerMode::Repeating),
+            current_bubble: None,
+        });
+    }
+
+    for (entity, _patron, mut bubble_timer) in patron_query.iter_mut() {
+        bubble_timer.timer.tick(time.delta());
+
+        if bubble_timer.timer.just_finished() {
+            if let Some(old_bubble) = bubble_timer.current_bubble {
+                commands.entity(old_bubble).despawn();
+            }
+
+
+            let new_bubble = commands.spawn((
+                ThoughtBubble { owner: entity },
+                Transform::default(),
+                Rise { speed: 30.0 },
+                VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
+            )).id();
+
+            bubble_timer.current_bubble = Some(new_bubble);
+
+            let new_duration = rng.gen_range(3.0..7.0);
+            bubble_timer.timer.set_duration(std::time::Duration::from_secs_f32(new_duration));
+            bubble_timer.timer.reset();
+        }
+    }
+}
+
+pub fn thought_bubble_follow_system(
+    mut bubble_query: Query<(&ThoughtBubble, &mut Transform, &Rise, &VisibilityTimer)>,
+    owner_query: Query<&Transform, Without<ThoughtBubble>>,
+) {
+    for (bubble, mut bubble_transform, rise, visibility_timer) in bubble_query.iter_mut() {
+        if let Ok(owner_transform) = owner_query.get(bubble.owner) {
+            let elapsed = visibility_timer.0.elapsed_secs();
+            let base_offset = 60.0;
+            
+            bubble_transform.translation.x = owner_transform.translation.x;
+            bubble_transform.translation.y = owner_transform.translation.y + base_offset + (elapsed * rise.speed);
+            bubble_transform.translation.z = owner_transform.translation.z + 1.0;
+        }
+    }
+}
+
+pub fn thought_bubble_render_system(
+    mut commands: Commands,
+    _time: Res<Time>,
+    bubble_query: Query<(Entity, &ThoughtBubble, &Transform), Without<Mesh2d>>,
+    patron_query: Query<(&Patron, &Transform)>,
+    mut mesh_assets: ResMut<Assets<Mesh>>,
+    mut material_assets: ResMut<Assets<ColorMaterial>>,
+) {
+    for (bubble_entity, bubble, _bubble_transform) in bubble_query.iter() {
+        let Some((patron, _owner_transform)) = patron_query.get(bubble.owner).ok() else {
+            continue;
+        };
+
+        let icon_color = match patron.craving {
+            Craving::Taco => Color::Srgba(Srgba::new(1.0, 0.5, 0.0, 1.0)),     // Orange
+            Craving::Pizza => Color::Srgba(Srgba::new(1.0, 0.8, 0.0, 1.0)),    // Yellow
+            Craving::Hamburger => Color::Srgba(Srgba::new(0.6, 0.3, 0.1, 1.0)), // Brown
+            Craving::Fries => Color::Srgba(Srgba::new(1.0, 1.0, 0.5, 1.0)),    // Pale Yellow
+        };
+
+        commands.entity(bubble_entity).insert((
+            Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
+            MeshMaterial2d(material_assets.add(Color::WHITE)),
+        ));
+
+        commands.entity(bubble_entity).with_children(|parent| {
+            parent.spawn((
+                Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
+                MeshMaterial2d(material_assets.add(icon_color)),
+                Transform::from_xyz(0.0, 0.0, 1.0),
+            ));
+        });
+    }
+}
+
+pub fn thought_bubble_visibility_system(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut query: Query<(Entity, &mut VisibilityTimer)>,
+) {
+    for (entity, mut visibility_timer) in query.iter_mut() {
+        visibility_timer.0.tick(time.delta());
+        if visibility_timer.0.just_finished() {
+            commands.entity(entity).despawn();
+        }
     }
 }

@@ -61,6 +61,25 @@ pub struct PatronMovement {
     pub direction: f32,
 }
 
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct ThoughtBubble {
+    pub owner: Entity,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct VisibilityTimer(pub Timer);
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Rise {
+    pub speed: f32,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct BubbleTimer {
+    pub timer: Timer,
+    pub current_bubble: Option<Entity>,
+}
+
 pub fn spawn_initial_scene(
     mut commands: Commands,
     mut mesh_assets: ResMut<Assets<Mesh>>,
