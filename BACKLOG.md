@@ -1,0 +1,3 @@
+# Backlog
+
+- [ ] Fix attraction logic
