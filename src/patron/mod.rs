@@ -4,7 +4,10 @@ pub mod systems;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
 pub enum PatronState {
-    Waiting,
+    Idle,
+    SeekingRegister,
+    Queuing,
+    Ordering,
     Dining,
     Leaving,
 }
@@ -29,6 +32,7 @@ pub struct Patron {
 pub struct PatronMovement {
     pub speed: f32,
     pub direction: f32,
+    pub target: Option<Vec2>,
 }
 
 #[derive(Component, Reflect, Clone, Debug)]
@@ -49,4 +53,8 @@ pub struct Bounce {
 pub struct BubbleTimer {
     pub timer: Timer,
     pub current_bubble: Option<Entity>,
+}
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct QueuePosition {
+    pub target: Vec2,
 }

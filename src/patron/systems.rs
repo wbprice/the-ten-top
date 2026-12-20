@@ -1,25 +1,37 @@
 use bevy::prelude::*;
 use rand::Rng;
 use crate::common::{Position, Dimensions};
-use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer};
+use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition};
+use crate::register::{Register, RegisterQueue};
 use crate::game_state::PatronSpawnerTimer;
 
 pub fn patron_movement_system(
     time: Res<Time>,
     window_query: Query<&Window>,
-    mut query: Query<(&mut Position, &mut Transform, &PatronMovement)>,
+    mut query: Query<(&mut Position, &mut Transform, &PatronMovement, Option<&QueuePosition>)>,
 ) {
     let window = window_query.iter().next().expect("Window not found");
     let half_width = window.width() / 2.0;
     let dt = time.delta_secs();
 
-    for (mut pos, mut transform, movement) in query.iter_mut() {
-        pos.x += movement.direction * movement.speed * dt;
+    for (mut pos, mut transform, movement, queue_pos) in query.iter_mut() {
+        let target_pos = queue_pos.map(|q| q.target).or(movement.target);
 
-        if pos.x > half_width {
-            pos.x = -half_width;
-        } else if pos.x < -half_width {
-            pos.x = half_width;
+        if let Some(target) = target_pos {
+            let diff = target - Vec2::new(pos.x, pos.y);
+            if diff.length() > 1.0 {
+                let dir = diff.normalize();
+                pos.x += dir.x * movement.speed * dt;
+                pos.y += dir.y * movement.speed * dt;
+            }
+        } else {
+            pos.x += movement.direction * movement.speed * dt;
+
+            if pos.x > half_width {
+                pos.x = -half_width;
+            } else if pos.x < -half_width {
+                pos.x = half_width;
+            }
         }
 
         transform.translation.x = pos.x;
@@ -60,12 +72,12 @@ pub fn patron_spawning_system(
             Position { x, y },
             Dimensions { width: 32.0, height: 64.0 },
             Patron {
-                state: PatronState::Waiting,
+                state: PatronState::Idle,
                 hunger: 50,
                 patience: 50,
                 craving: cravings[rng.gen_range(0..4)],
             },
-            PatronMovement { speed, direction },
+            PatronMovement { speed, direction, target: None },
             Mesh2d(mesh_assets.add(Rectangle::new(32.0, 64.0))),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 1.0, 1.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
@@ -145,20 +157,26 @@ pub fn thought_bubble_render_system(
             continue;
         };
 
-        // 1. Spawn the white bubble (puffy-ish circle)
-        // We use a slightly larger circle as the base
-        commands.entity(bubble_entity).insert((
-            Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))), // Fallback to rectangle if circle isn't preferred
-            MeshMaterial2d(material_assets.add(Color::WHITE)),
-        ));
-
-        // 2. Spawn the craving icon as a child
-        let craving_color = match patron.craving {
-            Craving::Taco => Color::Srgba(Srgba::new(1.0, 0.5, 0.0, 1.0)),
-            Craving::Pizza => Color::Srgba(Srgba::new(1.0, 1.0, 0.0, 1.0)),
-            Craving::Hamburger => Color::Srgba(Srgba::new(0.5, 0.2, 0.0, 1.0)),
-            Craving::Fries => Color::Srgba(Srgba::new(1.0, 1.0, 0.5, 1.0)),
+        let state_color = match patron.state {
+            PatronState::Idle => Color::WHITE,
+            PatronState::SeekingRegister => Color::srgb(1.0, 1.0, 0.0),
+            PatronState::Queuing => Color::srgb(0.0, 1.0, 0.0),
+            PatronState::Ordering => Color::srgb(0.0, 1.0, 1.0),
+            PatronState::Dining => Color::srgb(1.0, 0.75, 0.8),
+            PatronState::Leaving => Color::srgb(0.5, 0.5, 0.5),
         };
+
+        let craving_color = match patron.craving {
+            Craving::Taco => Color::srgb(1.0, 0.5, 0.0),
+            Craving::Pizza => Color::srgb(1.0, 1.0, 0.0),
+            Craving::Hamburger => Color::srgb(0.5, 0.2, 0.0),
+            Craving::Fries => Color::srgb(1.0, 1.0, 0.5),
+        };
+
+        commands.entity(bubble_entity).insert((
+            Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
+            MeshMaterial2d(material_assets.add(state_color)),
+        ));
 
         commands.entity(bubble_entity).with_children(|parent| {
             parent.spawn((
@@ -179,6 +197,79 @@ pub fn thought_bubble_visibility_system(
         visibility_timer.0.tick(time.delta());
         if visibility_timer.0.just_finished() {
             commands.entity(entity).despawn();
+        }
+    }
+}
+
+pub fn patron_attraction_system(
+    mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, &Position)>,
+    register_query: Query<(Entity, &Register, &Position), With<RegisterQueue>>,
+) {
+    for (patron_ent, mut patron, mut movement, patron_pos) in patron_query.iter_mut() {
+        if patron.state != PatronState::Idle {
+            continue;
+        }
+
+        let mut closest_reg: Option<(Vec2, Entity)> = None;
+        let mut min_dist = 500.0;
+
+        for (reg_ent, register, reg_pos) in register_query.iter() {
+            if register.cravings.contains(&patron.craving) {
+                let dist = ((patron_pos.x - reg_pos.x).powi(2) + (patron_pos.y - reg_pos.y).powi(2)).sqrt();
+                if dist < min_dist {
+                    min_dist = dist;
+                    closest_reg = Some((Vec2::new(reg_pos.x, reg_pos.y), reg_ent));
+                }
+            }
+        }
+
+        if let Some((reg_pos, reg_ent)) = closest_reg {
+            let dist = Vec2::new(patron_pos.x, patron_pos.y).distance(reg_pos);
+            patron.state = PatronState::SeekingRegister;
+            movement.target = Some(reg_pos);
+            println!("DEBUG: Patron {:?} ({:?}) attracted to Register {:?} (dist: {:.1})", patron.craving, patron_ent, reg_ent, dist);
+        }
+    }
+}
+
+pub fn register_queue_system(
+    mut commands: Commands,
+    mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, &Position)>,
+    mut register_query: Query<(Entity, &Register, &Position, &mut RegisterQueue)>,
+) {
+    // 1. Handle patrons seeking registers
+    for (patron_ent, mut patron, _, patron_pos) in patron_query.iter_mut() {
+        if patron.state != PatronState::SeekingRegister {
+            continue;
+        }
+
+        for (reg_ent, register, reg_pos, mut queue) in register_query.iter_mut() {
+            if register.cravings.contains(&patron.craving) {
+                let dist = Vec2::new(patron_pos.x, patron_pos.y).distance(Vec2::new(reg_pos.x, reg_pos.y));
+                if dist < 150.0 { // Join range
+                    if !queue.queue.contains(&patron_ent) {
+                        queue.queue.push(patron_ent);
+                        patron.state = PatronState::Queuing;
+                        println!("DEBUG: Patron {:?} ({:?}) joined Register {:?} queue (size: {})", patron.craving, patron_ent, reg_ent, queue.queue.len());
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    // 2. Update queue positions
+    for (_reg_ent, _register, reg_pos, mut queue) in register_query.iter_mut() {
+        let mut current_offset = 0.0;
+        for &patron_ent in &queue.queue {
+            let target = Vec2::new(reg_pos.x, reg_pos.y + current_offset);
+            
+            if let Ok((_, _, mut movement, _)) = patron_query.get_mut(patron_ent) {
+                commands.entity(patron_ent).insert(QueuePosition { target });
+                movement.target = Some(target);
+            }
+            
+            current_offset += 64.0 + queue.spacing;
         }
     }
 }

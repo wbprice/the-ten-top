@@ -16,13 +16,16 @@ Write ONLY:
 - **Behavior (EARS format):** `WHEN <trigger> THE SYSTEM SHALL <response>`
 - **Edge Cases & Errors:** Bullet list of invalid inputs and failure states.
 - **Out of Scope:** Explicit exclusions.
+- **Slug:** The next highest spec number plus a short description of the feature
 
 Then list **at most 3 blocking questions**. STOP and wait for user answers.
+Commit the artifact to source control.
 
 ## Step 2: Plan & Slice (`specs/<slug>/tasks.md`)
 After user approval, write an ordered checklist of atomic tasks:
 - `[ ] Task N: <file path> — <exact change> | Verify: <command or test>`
 Each task must touch 1–2 files max. STOP and ask for confirmation.
+Commit the artifact to source control.
 
 ## Step 3: Execute One Task at a Time
 1. Implement ONLY the next unchecked `[ ]` task.
@@ -31,3 +34,4 @@ Each task must touch 1–2 files max. STOP and ask for confirmation.
 
 ## Reminder
 Stop after Step 1 and Step 2. Do not skip ahead to code.
+

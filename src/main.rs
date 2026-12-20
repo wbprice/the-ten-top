@@ -11,7 +11,7 @@ use common::{Position, Dimensions, Role};
 use game_state::{GameState, GameStateData, PatronSpawnerTimer};
 use patron::{Patron, PatronMovement, ThoughtBubble, BubbleTimer, Craving, PatronState};
 use worker::Worker;
-use register::Register;
+use register::{Register, RegisterQueue};
 
 fn main() {
     App::new()
@@ -22,6 +22,7 @@ fn main() {
         .register_type::<Worker>()
         .register_type::<Patron>()
         .register_type::<Register>()
+        .register_type::<RegisterQueue>()
         .register_type::<PatronMovement>()
         .register_type::<ThoughtBubble>()
         .register_type::<BubbleTimer>()
@@ -38,6 +39,8 @@ fn main() {
             patron::systems::thought_bubble_follow_system,
             patron::systems::thought_bubble_render_system,
             patron::systems::thought_bubble_visibility_system,
+            patron::systems::patron_attraction_system,
+            patron::systems::register_queue_system,
         ))
         .run();
 }
@@ -57,6 +60,10 @@ pub fn spawn_initial_scene(
     commands.spawn((
         Register {
             cravings: vec![Craving::Taco, Craving::Pizza, Craving::Hamburger, Craving::Fries],
+        },
+        RegisterQueue {
+            queue: Vec::new(),
+            spacing: 24.0,
         },
         Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.7, 0.7, 1.0)))),
@@ -90,12 +97,12 @@ pub fn spawn_initial_scene(
             Position { x, y },
             Dimensions { width: 32.0, height: 64.0 },
             Patron {
-                state: PatronState::Waiting,
+                state: PatronState::Idle,
                 hunger: 50,
                 patience: 50,
                 craving: cravings[rng.gen_range(0..4)],
             },
-            PatronMovement { speed, direction },
+            PatronMovement { speed, direction, target: None },
             Mesh2d(mesh_handle.clone()),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 1.0, 1.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
