@@ -820,6 +820,7 @@ dependencies = [
  "indexmap",
  "log",
  "nonmax",
+ "rand 0.10.5",
  "serde",
  "slotmap",
  "smallvec",
