@@ -6,3 +6,5 @@ pub struct Worker {
     pub role: Role,
     pub is_busy: bool,
 }
+
+

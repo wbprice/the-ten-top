@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use rand::Rng;
-use crate::common::{Position, Dimensions};
+use crate::common::{Position, Dimensions, EntityName};
 use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition};
 use crate::register::{Register, RegisterQueue};
 use crate::game_state::PatronSpawnerTimer;
@@ -47,6 +47,7 @@ pub fn patron_spawning_system(
     patrons: Query<&Patron>,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
+    mut name_pool: ResMut<crate::common::name_pool::NamePool>,
 ) {
     if timer.0.tick(time.delta()).just_finished() && patrons.iter().count() < 12 {
         let window = window_query.iter().next().expect("Window not found");
@@ -68,7 +69,7 @@ pub fn patron_spawning_system(
             -half_height + 32.0
         };
 
-        commands.spawn((
+        let mut commands = commands.spawn((
             Position { x, y },
             Dimensions { width: 32.0, height: 64.0 },
             Patron {
@@ -77,11 +78,14 @@ pub fn patron_spawning_system(
                 patience: 50,
                 craving: cravings[rng.gen_range(0..4)],
             },
-            PatronMovement { speed, direction, target: None },
             Mesh2d(mesh_assets.add(Rectangle::new(32.0, 64.0))),
-            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 1.0, 1.0, 1.0)))),
+            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
+            PatronMovement { speed, direction, target: None },
         ));
+
+        let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Patron {}", rng.gen_range(0..100)));
+        commands.insert(EntityName(name));
     }
 }
 
@@ -103,22 +107,33 @@ pub fn thought_bubble_timer_system(
         });
     }
 
-    for (entity, _patron, mut bubble_timer) in patron_query.iter_mut() {
+    for (patron_ent, _patron, mut bubble_timer) in patron_query.iter_mut() {
         bubble_timer.timer.tick(time.delta());
 
         if bubble_timer.timer.just_finished() {
-            if let Some(old_bubble) = bubble_timer.current_bubble {
-                let _ = commands.get_entity(old_bubble).map(|mut e| e.despawn());
+            if let Some(bubble_ent) = bubble_timer.current_bubble {
+                // Hide existing bubble instead of despawning
+                commands.entity(bubble_ent).insert(Visibility::Hidden);
             }
 
-            let new_bubble = commands.spawn((
-                ThoughtBubble { owner: entity },
-                Transform::default(),
-                Bounce { amplitude: 10.0, frequency: 5.0 },
-                VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
-            )).id();
+            // Get or spawn persistent bubble
+            let bubble_ent = if let Some(ent) = bubble_timer.current_bubble {
+                ent
+            } else {
+                let new_bubble = commands.spawn((
+                    ThoughtBubble { owner: patron_ent },
+                    Transform::default(),
+                    Bounce { amplitude: 10.0, frequency: 5.0 },
+                    VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
+                    Visibility::Hidden,
+                    GlobalTransform::default(),
+                )).id();
+                bubble_timer.current_bubble = Some(new_bubble);
+                new_bubble
+            };
 
-            bubble_timer.current_bubble = Some(new_bubble);
+            // Show bubble and reset its internal timer
+            commands.entity(bubble_ent).insert((Visibility::Visible, VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once))));
 
             let new_duration = rng.gen_range(3.0..7.0);
             bubble_timer.timer.set_duration(std::time::Duration::from_secs_f32(new_duration));
@@ -133,6 +148,8 @@ pub fn thought_bubble_follow_system(
 ) {
     for (bubble, mut bubble_transform, bounce, visibility_timer) in bubble_query.iter_mut() {
         if let Ok(owner_transform) = owner_query.get(bubble.owner) {
+            // Only update position if the bubble is actually visible
+            // (prevents jitter/movement for hidden bubbles)
             let elapsed = visibility_timer.0.elapsed_secs();
             let base_offset = 60.0;
             let bounce_offset = (elapsed * bounce.frequency as f32).sin() * bounce.amplitude;
@@ -140,6 +157,7 @@ pub fn thought_bubble_follow_system(
             bubble_transform.translation.x = owner_transform.translation.x;
             bubble_transform.translation.y = owner_transform.translation.y + base_offset + bounce_offset;
             bubble_transform.translation.z = owner_transform.translation.z + 1.0;
+            bubble_transform.scale = Vec3::ONE; // Lock scale to prevent stretching
         }
     }
 }
@@ -147,7 +165,7 @@ pub fn thought_bubble_follow_system(
 pub fn thought_bubble_render_system(
     mut commands: Commands,
     _time: Res<Time>,
-    bubble_query: Query<(Entity, &ThoughtBubble, &Transform), Without<Mesh2d>>,
+    bubble_query: Query<(Entity, &ThoughtBubble, &Transform), (Without<Mesh2d>, Without<crate::common::BubbleRendered>)>,
     patron_query: Query<(&Patron, &Transform)>,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
@@ -173,30 +191,64 @@ pub fn thought_bubble_render_system(
             Craving::Fries => Color::srgb(1.0, 1.0, 0.5),
         };
 
-        commands.entity(bubble_entity).insert((
-            Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
-            MeshMaterial2d(material_assets.add(state_color)),
-        ));
-
-        commands.entity(bubble_entity).with_children(|parent| {
-            parent.spawn((
-                Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
-                MeshMaterial2d(material_assets.add(craving_color)),
-                Transform::from_xyz(0.0, 0.0, 1.0),
-            ));
-        });
+        commands.entity(bubble_entity)
+            .insert(crate::common::BubbleRendered)
+            .with_children(|parent| {
+                // Background
+                parent.spawn((
+                    Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
+                    MeshMaterial2d(material_assets.add(state_color)),
+                    Transform::from_xyz(0.0, 0.0, 0.0),
+                ));
+                // Icon
+                parent.spawn((
+                    Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
+                    MeshMaterial2d(material_assets.add(craving_color)),
+                    Transform::from_xyz(0.0, 0.0, 1.0),
+                ));
+            });
     }
 }
 
 pub fn thought_bubble_visibility_system(
     mut commands: Commands,
     time: Res<Time>,
-    mut query: Query<(Entity, &mut VisibilityTimer)>,
+    mut query: Query<(Entity, &mut VisibilityTimer, &Visibility)>,
 ) {
-    for (entity, mut visibility_timer) in query.iter_mut() {
+    for (entity, mut visibility_timer, visibility) in query.iter_mut() {
+        if *visibility != Visibility::Visible {
+            continue;
+        }
         visibility_timer.0.tick(time.delta());
         if visibility_timer.0.just_finished() {
-            commands.entity(entity).despawn();
+            commands.entity(entity).insert(Visibility::Hidden);
+        }
+    }
+}
+
+pub fn entity_name_render_system(
+    mut commands: Commands,
+    query: Query<(Entity, &EntityName, Option<&Children>)>,
+    text_query: Query<(Entity, &Text2d)>,
+) {
+    for (entity, name, children) in query.iter() {
+        let mut name_text_entity = None;
+        if let Some(children) = children {
+            for child in children.iter() {
+                if text_query.get(child).is_ok() {
+                    name_text_entity = Some(child);
+                    break;
+                }
+            }
+        }
+
+        if name_text_entity.is_none() {
+            commands.entity(entity).with_children(|parent| {
+                parent.spawn((
+                    Text2d::new(name.0.clone()),
+                    Transform::from_xyz(0.0, -50.0, 1.0),
+                ));
+            });
         }
     }
 }
@@ -229,6 +281,17 @@ pub fn patron_attraction_system(
             movement.target = Some(reg_pos);
             println!("DEBUG: Patron {:?} ({:?}) attracted to Register {:?} (dist: {:.1})", patron.craving, patron_ent, reg_ent, dist);
         }
+    }
+}
+
+pub fn name_cleanup_system(
+    mut commands: Commands,
+    mut name_pool: ResMut<crate::common::name_pool::NamePool>,
+    query: Query<(Entity, &EntityName, &crate::common::Despawning)>,
+) {
+    for (entity, name, _) in query.iter() {
+        name_pool.return_name(entity);
+        commands.entity(entity).despawn();
     }
 }
 

@@ -13,9 +13,20 @@ pub struct Dimensions {
     pub height: f32,
 }
 
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct EntityName(pub String);
+
+#[derive(Component)]
+pub struct Despawning;
+
+#[derive(Component)]
+pub struct BubbleRendered;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
 pub enum Role {
     Cook,
     Server,
     Host,
 }
+
+pub mod name_pool;

@@ -7,27 +7,29 @@ mod splash_page;
 mod worker;
 mod register;
 
-use common::{Position, Dimensions, Role};
+use common::{Position, Dimensions, Role, name_pool::NamePool};
 use game_state::{GameState, GameStateData, PatronSpawnerTimer};
+use common::EntityName;
 use patron::{Patron, PatronMovement, ThoughtBubble, BubbleTimer, Craving, PatronState};
 use worker::Worker;
 use register::{Register, RegisterQueue};
 
 fn main() {
-    App::new()
-        .add_plugins(DefaultPlugins)
-        .init_resource::<GameState>()
-        .register_type::<Position>()
-        .register_type::<Dimensions>()
-        .register_type::<Worker>()
-        .register_type::<Patron>()
-        .register_type::<Register>()
-        .register_type::<RegisterQueue>()
-        .register_type::<PatronMovement>()
-        .register_type::<ThoughtBubble>()
-        .register_type::<BubbleTimer>()
-        .init_resource::<PatronSpawnerTimer>()
-        .add_systems(Startup, (
+App::new()
+.add_plugins(DefaultPlugins)
+.init_resource::<GameState>()
+.init_resource::<NamePool>()
+.register_type::<Position>()
+.register_type::<Dimensions>()
+.register_type::<Worker>()
+.register_type::<Patron>()
+.register_type::<Register>()
+.register_type::<RegisterQueue>()
+.register_type::<PatronMovement>()
+.register_type::<ThoughtBubble>()
+.register_type::<BubbleTimer>()
+.init_resource::<PatronSpawnerTimer>()
+.add_systems(Startup, (
             splash_page::setup_splash_page,
             spawn_initial_scene,
         ))
@@ -39,8 +41,10 @@ fn main() {
             patron::systems::thought_bubble_follow_system,
             patron::systems::thought_bubble_render_system,
             patron::systems::thought_bubble_visibility_system,
-            patron::systems::patron_attraction_system,
-            patron::systems::register_queue_system,
+patron::systems::entity_name_render_system,
+patron::systems::name_cleanup_system,
+patron::systems::patron_attraction_system,
+patron::systems::register_queue_system,
         ))
         .run();
 }
@@ -50,6 +54,7 @@ pub fn spawn_initial_scene(
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
     window_query: Query<&Window>,
+    mut name_pool: ResMut<NamePool>,
 ) {
     let _window = window_query.iter().next().expect("Window not found");
     // Create a rectangle mesh
@@ -72,8 +77,10 @@ pub fn spawn_initial_scene(
 
     // Spawn 2 workers in the top half
     for i in 0..2 {
-        commands.spawn((
-            Position { x: -100.0 + (i as f32 * 100.0), y: 100.0 },
+        let x = -100.0 + (i as f32 * 100.0);
+        let y = 100.0;
+        let mut commands = commands.spawn((
+            Position { x, y },
             Dimensions { width: 32.0, height: 64.0 },
             Worker {
                 role: Role::Server,
@@ -81,8 +88,11 @@ pub fn spawn_initial_scene(
             },
             Mesh2d(mesh_handle.clone()),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)))),
-            Transform::from_xyz(-100.0 + (i as f32 * 100.0), 100.0, 0.0),
+            Transform::from_xyz(x, y, 0.0),
         ));
+        
+        let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Worker {}", i));
+        commands.insert(EntityName(name));
     }
 
     // Spawn 3 patrons in the bottom half
@@ -93,7 +103,8 @@ pub fn spawn_initial_scene(
         let speed = rng.gen_range(50.0..150.0);
         let x = -100.0 + (i as f32 * 100.0);
         let y = -100.0;
-        commands.spawn((
+        
+        let mut commands = commands.spawn((
             Position { x, y },
             Dimensions { width: 32.0, height: 64.0 },
             Patron {
@@ -102,11 +113,14 @@ pub fn spawn_initial_scene(
                 patience: 50,
                 craving: cravings[rng.gen_range(0..4)],
             },
-            PatronMovement { speed, direction, target: None },
             Mesh2d(mesh_handle.clone()),
-            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 1.0, 1.0, 1.0)))),
+            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
+            PatronMovement { speed, direction, target: None },
         ));
+
+        let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Patron {}", i));
+        commands.insert(EntityName(name));
     }
 }
 
