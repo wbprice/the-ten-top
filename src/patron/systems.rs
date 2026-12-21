@@ -325,14 +325,14 @@ pub fn register_queue_system(
     for (_reg_ent, _register, reg_pos, mut queue) in register_query.iter_mut() {
         let mut current_offset = 0.0;
         for &patron_ent in &queue.queue {
-            let target = Vec2::new(reg_pos.x, reg_pos.y + current_offset);
-            
+            let target = Vec2::new(reg_pos.x - current_offset, reg_pos.y - 32.0);
+
             if let Ok((_, _, mut movement, _)) = patron_query.get_mut(patron_ent) {
                 commands.entity(patron_ent).insert(QueuePosition { target });
                 movement.target = Some(target);
             }
-            
-            current_offset += 64.0 + queue.spacing;
+
+            current_offset += 32.0 + queue.spacing;
         }
     }
 }
