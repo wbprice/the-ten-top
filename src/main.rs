@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use rand::Rng;
 mod common;
+mod food;
 mod game_state;
 mod patron;
 mod splash_page;
@@ -29,6 +30,7 @@ fn main() {
         .register_type::<ThoughtBubble>()
         .register_type::<BubbleTimer>()
         .register_type::<crate::patron::QueueVariance>()
+        .register_type::<food::Food>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
             spawn_initial_scene,

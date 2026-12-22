@@ -3,6 +3,7 @@ use rand::Rng;
 use crate::common::{Position, Dimensions, EntityName};
 use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance};
 use crate::register::{Register, RegisterQueue};
+use crate::food::craving_color;
 use crate::game_state::PatronSpawnerTimer;
 
 pub fn patron_movement_system(
@@ -184,12 +185,7 @@ pub fn thought_bubble_render_system(
             PatronState::Leaving => Color::srgb(0.5, 0.5, 0.5),
         };
 
-        let craving_color = match patron.craving {
-            Craving::Taco => Color::srgb(1.0, 0.5, 0.0),
-            Craving::Pizza => Color::srgb(1.0, 1.0, 0.0),
-            Craving::Hamburger => Color::srgb(0.5, 0.2, 0.0),
-            Craving::Fries => Color::srgb(1.0, 1.0, 0.5),
-        };
+        let craving_color = craving_color(patron.craving);
 
         commands.entity(bubble_entity)
             .insert(crate::common::BubbleRendered)
