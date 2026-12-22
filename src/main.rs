@@ -11,7 +11,7 @@ mod register;
 use common::{Position, Dimensions, Role, name_pool::NamePool};
 use game_state::{GameStates, PatronSpawnerTimer};
 use common::EntityName;
-use patron::{Patron, PatronMovement, ThoughtBubble, BubbleTimer, Craving, PatronState};
+use patron::{Patron, PatronMovement, ThoughtBubble, BubbleTimer, Craving, PatronState, OrderTimer};
 use worker::Worker;
 use register::{Register, RegisterQueue};
 
@@ -32,6 +32,7 @@ fn main() {
         .register_type::<BubbleTimer>()
         .register_type::<crate::patron::QueueVariance>()
         .register_type::<crate::patron::FoodRequest>()
+        .register_type::<OrderTimer>()
         .register_type::<food::Food>()
         .register_type::<food::FoodSpawner>()
         .add_systems(Startup, splash_page::setup_splash_page)
@@ -56,6 +57,7 @@ fn main() {
             patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
             food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
         ))
         .run();
