@@ -56,6 +56,7 @@ fn main() {
             patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
             food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
         ))
         .run();
 }
