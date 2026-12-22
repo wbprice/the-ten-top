@@ -1,6 +1,9 @@
 use bevy::prelude::*;
 use bevy::ui::{Node, Val, AlignItems, JustifyContent, Display, FlexDirection};
 
+#[derive(Component)]
+pub struct TitleScreenUI;
+
 pub fn setup_splash_page(
     mut commands: Commands,
 ) {
@@ -8,15 +11,18 @@ pub fn setup_splash_page(
     commands.spawn(bevy::camera::Camera2d);
 
     // Root container centered on screen
-    commands.spawn(Node {
-        width: Val::Percent(100.0),
-        height: Val::Percent(100.0),
-        align_items: AlignItems::Center,
-        justify_content: JustifyContent::Center,
-        display: Display::Flex,
-        flex_direction: FlexDirection::Column,
-        ..Default::default()
-    }).with_children(|parent| {
+    commands.spawn((
+        TitleScreenUI,
+        Node {
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            ..Default::default()
+        },
+    )).with_children(|parent| {
         // Title text
         parent.spawn((
             Text::new("The Ten Top"),
@@ -37,4 +43,13 @@ pub fn setup_splash_page(
             TextColor(Color::WHITE),
         ));
     });
+}
+
+pub fn despawn_title_screen(
+    mut commands: Commands,
+    query: Query<Entity, With<TitleScreenUI>>,
+) {
+    for entity in query.iter() {
+        commands.entity(entity).despawn();
+    }
 }

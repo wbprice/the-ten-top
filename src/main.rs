@@ -8,45 +8,50 @@ mod worker;
 mod register;
 
 use common::{Position, Dimensions, Role, name_pool::NamePool};
-use game_state::{GameState, GameStateData, PatronSpawnerTimer};
+use game_state::{GameStates, PatronSpawnerTimer};
 use common::EntityName;
 use patron::{Patron, PatronMovement, ThoughtBubble, BubbleTimer, Craving, PatronState};
 use worker::Worker;
 use register::{Register, RegisterQueue};
 
 fn main() {
-App::new()
-.add_plugins(DefaultPlugins)
-.init_resource::<GameState>()
-.init_resource::<NamePool>()
-.register_type::<Position>()
-.register_type::<Dimensions>()
-.register_type::<Worker>()
-.register_type::<Patron>()
-.register_type::<Register>()
-.register_type::<RegisterQueue>()
-.register_type::<PatronMovement>()
-.register_type::<ThoughtBubble>()
-.register_type::<BubbleTimer>()
-.init_resource::<PatronSpawnerTimer>()
-.add_systems(Startup, (
-            splash_page::setup_splash_page,
+    App::new()
+        .add_plugins(DefaultPlugins)
+        .init_state::<GameStates>()
+        .init_resource::<NamePool>()
+        .register_type::<Position>()
+        .register_type::<Dimensions>()
+        .register_type::<Worker>()
+        .register_type::<Patron>()
+        .register_type::<Register>()
+        .register_type::<RegisterQueue>()
+        .register_type::<PatronMovement>()
+        .register_type::<ThoughtBubble>()
+        .register_type::<BubbleTimer>()
+        .add_systems(Startup, splash_page::setup_splash_page)
+        .add_systems(OnEnter(GameStates::LevelOne), (
             spawn_initial_scene,
+            init_patron_spawner_timer,
+            splash_page::despawn_title_screen,
         ))
         .add_systems(Update, (
-            handle_input,
-            patron::systems::patron_movement_system,
-            patron::systems::patron_spawning_system,
-            patron::systems::thought_bubble_timer_system,
-            patron::systems::thought_bubble_follow_system,
-            patron::systems::thought_bubble_render_system,
-            patron::systems::thought_bubble_visibility_system,
-patron::systems::entity_name_render_system,
-patron::systems::name_cleanup_system,
-patron::systems::patron_attraction_system,
-patron::systems::register_queue_system,
+            handle_input.run_if(in_state(GameStates::TitleScreen)),
+            patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::patron_spawning_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::thought_bubble_timer_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::thought_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::thought_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::thought_bubble_visibility_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::entity_name_render_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::name_cleanup_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
         ))
         .run();
+}
+
+fn init_patron_spawner_timer(mut commands: Commands) {
+    commands.insert_resource(PatronSpawnerTimer::default());
 }
 
 pub fn spawn_initial_scene(
@@ -90,7 +95,7 @@ pub fn spawn_initial_scene(
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
         ));
-        
+
         let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Worker {}", i));
         commands.insert(EntityName(name));
     }
@@ -103,7 +108,7 @@ pub fn spawn_initial_scene(
         let speed = rng.gen_range(50.0..150.0);
         let x = -100.0 + (i as f32 * 100.0);
         let y = -100.0;
-        
+
         let mut commands = commands.spawn((
             Position { x, y },
             Dimensions { width: 32.0, height: 64.0 },
@@ -124,23 +129,21 @@ pub fn spawn_initial_scene(
     }
 }
 
-fn handle_input(mut state: ResMut<GameState>, button_input: Res<ButtonInput<KeyCode>>) {
-    if let GameStateData::SplashPage = state.0 {
-        let keys = [
-            KeyCode::Space,
-            KeyCode::Enter,
-            KeyCode::KeyW,
-            KeyCode::KeyA,
-            KeyCode::KeyS,
-            KeyCode::KeyD,
-            KeyCode::ArrowUp,
-            KeyCode::ArrowDown,
-            KeyCode::ArrowLeft,
-            KeyCode::ArrowRight,
-        ];
+fn handle_input(mut next_state: ResMut<NextState<GameStates>>, button_input: Res<ButtonInput<KeyCode>>) {
+    let keys = [
+        KeyCode::Space,
+        KeyCode::Enter,
+        KeyCode::KeyW,
+        KeyCode::KeyA,
+        KeyCode::KeyS,
+        KeyCode::KeyD,
+        KeyCode::ArrowUp,
+        KeyCode::ArrowDown,
+        KeyCode::ArrowLeft,
+        KeyCode::ArrowRight,
+    ];
 
-        if button_input.any_pressed(keys) {
-            state.0.next();
-        }
+    if button_input.any_pressed(keys) {
+        next_state.set(GameStates::LevelOne);
     }
 }
