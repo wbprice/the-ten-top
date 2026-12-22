@@ -70,8 +70,18 @@ fn main() {
                 .chain(),
             worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
             worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
+            money_counter_system.run_if(in_state(GameStates::LevelOne)),
         ))
         .run();
+}
+
+fn money_counter_system(money: Res<Money>, mut query: Query<&mut Text, With<MoneyCounter>>) {
+    for mut text in query.iter_mut() {
+        let expected = format!("${}", money.0);
+        if text.0 != expected {
+            text.0 = expected;
+        }
+    }
 }
 
 fn init_patron_spawner_timer(mut commands: Commands) {
