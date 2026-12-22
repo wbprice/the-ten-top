@@ -46,6 +46,7 @@ fn main() {
         .add_systems(Update, (
             handle_input.run_if(in_state(GameStates::TitleScreen)),
             patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::patron_leaving_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::patron_spawning_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::thought_bubble_timer_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::thought_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),

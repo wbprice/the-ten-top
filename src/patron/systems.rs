@@ -40,6 +40,30 @@ pub fn patron_movement_system(
     }
 }
 
+pub fn patron_leaving_system(
+    mut commands: Commands,
+    window_query: Query<&Window>,
+    mut patron_query: Query<(Entity, &mut Patron, &mut Movement, &Position)>,
+) {
+    let window = window_query.iter().next().expect("Window not found");
+    let half_width = window.width() / 2.0;
+
+    for (entity, mut patron, mut movement, pos) in patron_query.iter_mut() {
+        match patron.state {
+            PatronState::Dining => {
+                patron.state = PatronState::Leaving;
+                movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
+            }
+            PatronState::Leaving => {
+                if pos.x > half_width + 32.0 {
+                    commands.entity(entity).insert(crate::common::Despawning);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 pub fn patron_spawning_system(
     mut commands: Commands,
     time: Res<Time>,
