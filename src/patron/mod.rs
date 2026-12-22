@@ -60,6 +60,11 @@ pub struct QueuePosition {
 }
 
 #[derive(Component, Reflect, Clone, Debug)]
+pub struct FoodRequest {
+    pub craving: Craving,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
 pub struct QueueVariance {
     pub offset: Vec2,
 }

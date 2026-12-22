@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use rand::Rng;
 use crate::common::{Position, Dimensions, EntityName};
-use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance};
+use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest};
 use crate::register::{Register, RegisterQueue};
 use crate::food::craving_color;
 use crate::game_state::PatronSpawnerTimer;
@@ -358,6 +358,31 @@ pub fn register_queue_system(
             }
 
             current_offset += 32.0 + queue.spacing;
+        }
+    }
+}
+
+pub fn patron_ordering_system(
+    mut commands: Commands,
+    register_query: Query<&RegisterQueue>,
+    mut patron_query: Query<(Entity, &mut Patron, &Position, Option<&QueuePosition>)>,
+) {
+    for queue in register_query.iter() {
+        let Some(&front_ent) = queue.queue.first() else {
+            continue;
+        };
+        let Ok((_, mut patron, patron_pos, queue_position)) = patron_query.get_mut(front_ent) else {
+            continue;
+        };
+        if patron.state == PatronState::Queuing {
+            let arrived = queue_position
+                .is_some_and(|q| Vec2::new(patron_pos.x, patron_pos.y).distance(q.target) <= 1.0);
+            if arrived {
+                patron.state = PatronState::Ordering;
+                commands.entity(front_ent).insert(FoodRequest { craving: patron.craving });
+            }
+        } else if patron.state != PatronState::Ordering {
+            commands.entity(front_ent).remove::<FoodRequest>();
         }
     }
 }
