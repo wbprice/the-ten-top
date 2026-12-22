@@ -66,6 +66,9 @@ pub struct FoodRequest {
 }
 
 #[derive(Component, Reflect, Clone, Debug)]
+pub struct OrderTimer(pub Timer);
+
+#[derive(Component, Reflect, Clone, Debug)]
 pub struct QueueVariance {
     pub offset: Vec2,
 }
