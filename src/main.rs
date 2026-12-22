@@ -30,6 +30,7 @@ fn main() {
         .register_type::<ThoughtBubble>()
         .register_type::<BubbleTimer>()
         .register_type::<crate::patron::QueueVariance>()
+        .register_type::<crate::patron::FoodRequest>()
         .register_type::<food::Food>()
         .register_type::<food::FoodSpawner>()
         .add_systems(Startup, splash_page::setup_splash_page)
@@ -53,6 +54,7 @@ fn main() {
             patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
             food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
         ))
         .run();
 }
