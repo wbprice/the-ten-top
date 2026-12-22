@@ -44,6 +44,7 @@ fn main() {
             patron::systems::thought_bubble_visibility_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::entity_name_render_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::name_cleanup_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::hunger_gain_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
         ))

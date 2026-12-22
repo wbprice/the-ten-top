@@ -253,6 +253,16 @@ pub fn entity_name_render_system(
     }
 }
 
+pub fn hunger_gain_system(time: Res<Time>, mut query: Query<&mut Patron>) {
+    let dt = time.delta_secs();
+    for mut patron in query.iter_mut() {
+        if patron.state != PatronState::Idle {
+            continue;
+        }
+        patron.hunger = (patron.hunger + 5.0 * dt).min(100.0);
+    }
+}
+
 pub fn patron_attraction_system(
     mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, &Position)>,
     register_query: Query<(Entity, &Register, &Position), With<RegisterQueue>>,
