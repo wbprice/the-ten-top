@@ -414,18 +414,18 @@ pub fn order_timer_system(
 pub fn patron_waiting_system(
     mut commands: Commands,
     mut register_query: Query<(Entity, &Position, &mut RegisterQueue, &mut WaitingQueue)>,
-    mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, Option<&QueuePosition>)>,
+    mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, Option<&QueuePosition>, Option<&OrderTimer>)>,
 ) {
     for (_reg_ent, reg_pos, mut order_queue, mut waiting_queue) in register_query.iter_mut() {
         // 1. Move Ordering patrons from the ordering queue into the waiting queue.
         for &patron_ent in &order_queue.queue.clone() {
-            let Ok((_, patron, _, _)) = patron_query.get(patron_ent) else {
+            let Ok((_, patron, _, _, timer)) = patron_query.get(patron_ent) else {
                 continue;
             };
-            if patron.state == PatronState::Ordering && !waiting_queue.queue.contains(&patron_ent) {
+            if patron.state == PatronState::Ordering && timer.is_none() && !waiting_queue.queue.contains(&patron_ent) {
                 order_queue.queue.retain(|&e| e != patron_ent);
                 waiting_queue.queue.push(patron_ent);
-                if let Ok((_, mut patron, _, _)) = patron_query.get_mut(patron_ent) {
+                if let Ok((_, mut patron, _, _, _)) = patron_query.get_mut(patron_ent) {
                     patron.state = PatronState::Waiting;
                 }
             }
@@ -434,7 +434,7 @@ pub fn patron_waiting_system(
         let mut current_x = reg_pos.x + 64.0;
         for &patron_ent in &waiting_queue.queue {
             let target = Vec2::new(current_x, reg_pos.y);
-            if let Ok((_, _, mut movement, _)) = patron_query.get_mut(patron_ent) {
+            if let Ok((_, _, mut movement, _, _)) = patron_query.get_mut(patron_ent) {
                 commands.entity(patron_ent).insert(QueuePosition { target });
                 movement.target = Some(target);
             }
