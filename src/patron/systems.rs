@@ -74,7 +74,7 @@ pub fn patron_spawning_system(
             Dimensions { width: 32.0, height: 64.0 },
             Patron {
                 state: PatronState::Idle,
-                hunger: 50,
+                hunger: 50.0,
                 patience: 50,
                 craving: cravings[rng.gen_range(0..4)],
             },
@@ -253,12 +253,25 @@ pub fn entity_name_render_system(
     }
 }
 
+pub fn hunger_gain_system(time: Res<Time>, mut query: Query<&mut Patron>) {
+    let dt = time.delta_secs();
+    for mut patron in query.iter_mut() {
+        if patron.state != PatronState::Idle {
+            continue;
+        }
+        patron.hunger = (patron.hunger + 5.0 * dt).min(100.0);
+    }
+}
+
 pub fn patron_attraction_system(
     mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, &Position)>,
     register_query: Query<(Entity, &Register, &Position), With<RegisterQueue>>,
 ) {
     for (patron_ent, mut patron, mut movement, patron_pos) in patron_query.iter_mut() {
         if patron.state != PatronState::Idle {
+            continue;
+        }
+        if patron.hunger < 75.0 {
             continue;
         }
 

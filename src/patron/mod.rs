@@ -23,7 +23,7 @@ pub enum Craving {
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Patron {
     pub state: PatronState,
-    pub hunger: u8,
+    pub hunger: f32,
     pub patience: u8,
     pub craving: Craving,
 }
