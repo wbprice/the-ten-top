@@ -3,10 +3,12 @@ use crate::common::{Position, Movement};
 use crate::patron::{Patron, PatronState, FoodRequest};
 use crate::register::WaitingQueue;
 use crate::food::Food;
+use crate::game_state::Money;
 use crate::worker::{Worker, Delivery};
 
 pub fn worker_delivery_system(
     mut commands: Commands,
+    mut money: ResMut<Money>,
     mut worker_query: Query<(Entity, &mut Worker, &mut Movement, &Position, Option<&mut Delivery>)>,
     mut register_query: Query<(&mut WaitingQueue,)>,
     food_query: Query<(Entity, &Food, &Position)>,
@@ -63,6 +65,7 @@ pub fn worker_delivery_system(
                     commands.entity(delivery.patron).remove::<FoodRequest>();
                     commands.entity(delivery.food).despawn();
                     commands.entity(worker_ent).remove::<Delivery>();
+                    money.0 += 10;
                     // Keep is_busy until home so the worker is not reassigned mid-return.
                     movement.target = Some(worker.home);
                 }
