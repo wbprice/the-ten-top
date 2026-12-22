@@ -1,6 +1,8 @@
 use bevy::prelude::*;
 use crate::patron::Craving;
 
+pub mod systems;
+
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Food {
     pub craving: Craving,
