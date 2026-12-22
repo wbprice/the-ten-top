@@ -407,15 +407,15 @@ pub fn patron_waiting_system(
                 }
             }
         }
-        // 2. Assign waiting slots: first at (reg.x + 64, reg.y + 32), stepping up.
-        let mut current_y = reg_pos.y + 32.0;
+        // 2. Assign waiting slots: first at (reg.x + 64, reg.y), stepping right.
+        let mut current_x = reg_pos.x + 64.0;
         for &patron_ent in &waiting_queue.queue {
-            let target = Vec2::new(reg_pos.x + 64.0, current_y);
+            let target = Vec2::new(current_x, reg_pos.y);
             if let Ok((_, _, mut movement, _)) = patron_query.get_mut(patron_ent) {
                 commands.entity(patron_ent).insert(QueuePosition { target });
                 movement.target = Some(target);
             }
-            current_y += 32.0 + waiting_queue.spacing;
+            current_x += 32.0 + waiting_queue.spacing;
         }
     }
 }
