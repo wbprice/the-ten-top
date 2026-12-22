@@ -14,7 +14,7 @@ Gate the `Idle → SeekingRegister` transition on a hunger threshold so patrons 
 ## Edge Cases & Errors
 
 - A patron already above the threshold at spawn (e.g. if initial hunger is changed) SHALL be treated as hungry immediately and gated normally.
-- `hunger` is a `u8`; the gain SHALL saturate at 100 rather than overflow.
+- `hunger` is stored as a `float`; the gain SHALL cap at 100.0 (no per-patron timers).
 - A patron with `hunger` above the threshold but no matching craving register in range SHALL remain in `Idle` (unchanged from current behavior).
 - The gain system SHALL run in the same state gate as the attraction system (`LevelOne`).
 
@@ -31,4 +31,4 @@ Gate the `Idle → SeekingRegister` transition on a hunger threshold so patrons 
 - Threshold: 75 (spawn value 50, so ~5s of Idle hunger gain before seeking).
 - Gain rate: +5/sec, applied continuously while `Idle`.
 - Cap: 100 (no overflow, no overshoot behavior).
-- The hunger gain lives in a new system `hunger_gain_system`; the threshold check lives in the existing `patron_attraction_system`.
+- The hunger gain lives in a single system `hunger_gain_system` that accumulates hunger continuously (`5.0 * dt`) for `Idle` patrons; the threshold check lives in the existing `patron_attraction_system`.
