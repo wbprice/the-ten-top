@@ -23,4 +23,9 @@ Introduce a first-class food entity representing one item of a given craving. Fo
 ## Design Decisions
 - Module: `src/food/mod.rs`, mirroring `src/register/mod.rs` / `src/patron/mod.rs`.
 - Component: `Food { pub craving: Craving }`.
-- Distinct placeholder color per craving.
+- Distinct placeholder color per craving. The colors SHALL match the existing craving colors in `thought_bubble_render_system` (`src/patron/systems.rs:185-190`), so food and thought bubbles stay consistent:
+  - Taco: `Color::srgb(1.0, 0.5, 0.0)`
+  - Pizza: `Color::srgb(1.0, 1.0, 0.0)`
+  - Hamburger: `Color::srgb(0.5, 0.2, 0.0)`
+  - Fries: `Color::srgb(1.0, 1.0, 0.5)`
+- The color mapping SHOULD be extracted into a shared helper (`craving_color(Craving)`) used by both the thought-bubble icon and the food entity, so the two can never drift.
