@@ -26,6 +26,7 @@ fn main() {
         .register_type::<Patron>()
         .register_type::<Register>()
         .register_type::<RegisterQueue>()
+        .register_type::<register::WaitingQueue>()
         .register_type::<PatronMovement>()
         .register_type::<ThoughtBubble>()
         .register_type::<BubbleTimer>()
@@ -55,6 +56,7 @@ fn main() {
             patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
             food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
         ))
         .run();
 }
@@ -87,6 +89,10 @@ pub fn spawn_initial_scene(
             cravings: vec![Craving::Taco, Craving::Pizza],
         },
         RegisterQueue {
+            queue: Vec::new(),
+            spacing: 24.0,
+        },
+        register::WaitingQueue {
             queue: Vec::new(),
             spacing: 24.0,
         },

@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use rand::Rng;
 use crate::common::{Position, Dimensions, EntityName};
 use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest};
-use crate::register::{Register, RegisterQueue};
+use crate::register::{Register, RegisterQueue, WaitingQueue};
 use crate::food::craving_color;
 use crate::game_state::PatronSpawnerTimer;
 
@@ -181,6 +181,7 @@ pub fn thought_bubble_render_system(
             PatronState::SeekingRegister => Color::srgb(1.0, 1.0, 0.0),
             PatronState::Queuing => Color::srgb(0.0, 1.0, 0.0),
             PatronState::Ordering => Color::srgb(0.0, 1.0, 1.0),
+            PatronState::Waiting => Color::srgb(0.6, 0.0, 0.6),
             PatronState::Dining => Color::srgb(1.0, 0.75, 0.8),
             PatronState::Leaving => Color::srgb(0.5, 0.5, 0.5),
         };
@@ -383,6 +384,38 @@ pub fn patron_ordering_system(
             }
         } else if patron.state != PatronState::Ordering {
             commands.entity(front_ent).remove::<FoodRequest>();
+        }
+    }
+}
+
+pub fn patron_waiting_system(
+    mut commands: Commands,
+    mut register_query: Query<(Entity, &Position, &mut RegisterQueue, &mut WaitingQueue)>,
+    mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, Option<&QueuePosition>)>,
+) {
+    for (_reg_ent, reg_pos, mut order_queue, mut waiting_queue) in register_query.iter_mut() {
+        // 1. Move Ordering patrons from the ordering queue into the waiting queue.
+        for &patron_ent in &order_queue.queue.clone() {
+            let Ok((_, patron, _, _)) = patron_query.get(patron_ent) else {
+                continue;
+            };
+            if patron.state == PatronState::Ordering && !waiting_queue.queue.contains(&patron_ent) {
+                order_queue.queue.retain(|&e| e != patron_ent);
+                waiting_queue.queue.push(patron_ent);
+                if let Ok((_, mut patron, _, _)) = patron_query.get_mut(patron_ent) {
+                    patron.state = PatronState::Waiting;
+                }
+            }
+        }
+        // 2. Assign waiting slots: first at (reg.x + 64, reg.y), stepping right.
+        let mut current_x = reg_pos.x + 64.0;
+        for &patron_ent in &waiting_queue.queue {
+            let target = Vec2::new(current_x, reg_pos.y);
+            if let Ok((_, _, mut movement, _)) = patron_query.get_mut(patron_ent) {
+                commands.entity(patron_ent).insert(QueuePosition { target });
+                movement.target = Some(target);
+            }
+            current_x += 32.0 + waiting_queue.spacing;
         }
     }
 }
