@@ -28,6 +28,7 @@ fn main() {
         .register_type::<PatronMovement>()
         .register_type::<ThoughtBubble>()
         .register_type::<BubbleTimer>()
+        .register_type::<crate::patron::QueueVariance>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
             spawn_initial_scene,
@@ -72,7 +73,7 @@ pub fn spawn_initial_scene(
         Position { x: 0.0, y: 0.0 },
         Dimensions { width: 32.0, height: 32.0 },
         Register {
-            cravings: vec![Craving::Taco],
+            cravings: vec![Craving::Taco, Craving::Pizza],
         },
         RegisterQueue {
             queue: Vec::new(),
