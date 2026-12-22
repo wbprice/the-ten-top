@@ -73,7 +73,7 @@ pub fn spawn_initial_scene(
         Position { x: 0.0, y: 0.0 },
         Dimensions { width: 32.0, height: 32.0 },
         Register {
-            cravings: vec![Craving::Taco],
+            cravings: vec![Craving::Taco, Craving::Pizza],
         },
         RegisterQueue {
             queue: Vec::new(),
