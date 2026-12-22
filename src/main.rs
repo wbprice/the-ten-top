@@ -92,6 +92,16 @@ pub fn spawn_initial_scene(
         Transform::from_xyz(0.0, 0.0, 0.0),
     ));
 
+    // Spawn the Food Spawner beside the register
+    commands.spawn((
+        Position { x: 64.0, y: 0.0 },
+        Dimensions { width: 48.0, height: 48.0 },
+        food::FoodSpawner,
+        Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
+        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.2, 0.6, 0.2, 1.0)))),
+        Transform::from_xyz(64.0, 0.0, 0.0),
+    ));
+
     // Spawn 2 workers in the top half
     for i in 0..2 {
         let x = -100.0 + (i as f32 * 100.0);
