@@ -23,6 +23,7 @@ fn main() {
         .register_type::<Position>()
         .register_type::<Dimensions>()
         .register_type::<Worker>()
+        .register_type::<worker::Delivery>()
         .register_type::<Patron>()
         .register_type::<Register>()
         .register_type::<RegisterQueue>()
@@ -127,6 +128,7 @@ pub fn spawn_initial_scene(
                 role: Role::Server,
                 is_busy: false,
             },
+            Movement { speed: 100.0, direction: 0.0, target: None },
             Mesh2d(mesh_handle.clone()),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),

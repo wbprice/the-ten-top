@@ -7,4 +7,11 @@ pub struct Worker {
     pub is_busy: bool,
 }
 
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Delivery {
+    pub food: Entity,
+    pub patron: Entity,
+    pub carried: bool,
+}
+
 
