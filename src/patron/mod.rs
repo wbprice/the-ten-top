@@ -30,13 +30,6 @@ pub struct Patron {
 }
 
 #[derive(Component, Reflect, Clone, Debug)]
-pub struct PatronMovement {
-    pub speed: f32,
-    pub direction: f32,
-    pub target: Option<Vec2>,
-}
-
-#[derive(Component, Reflect, Clone, Debug)]
 pub struct ThoughtBubble {
     pub owner: Entity,
 }

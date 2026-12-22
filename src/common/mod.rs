@@ -22,6 +22,13 @@ pub struct Despawning;
 #[derive(Component)]
 pub struct BubbleRendered;
 
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Movement {
+    pub speed: f32,
+    pub direction: f32,
+    pub target: Option<Vec2>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
 pub enum Role {
     Cook,

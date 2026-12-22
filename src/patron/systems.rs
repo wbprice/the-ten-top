@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use rand::Rng;
-use crate::common::{Position, Dimensions, EntityName};
-use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest, OrderTimer};
+use crate::common::{Position, Dimensions, EntityName, Movement};
+use crate::patron::{Patron, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest, OrderTimer};
 use crate::register::{Register, RegisterQueue, WaitingQueue};
 use crate::food::craving_color;
 use crate::game_state::PatronSpawnerTimer;
@@ -9,7 +9,7 @@ use crate::game_state::PatronSpawnerTimer;
 pub fn patron_movement_system(
     time: Res<Time>,
     window_query: Query<&Window>,
-    mut query: Query<(&mut Position, &mut Transform, &PatronMovement, Option<&QueuePosition>)>,
+    mut query: Query<(&mut Position, &mut Transform, &Movement, Option<&QueuePosition>)>,
 ) {
     let window = window_query.iter().next().expect("Window not found");
     let half_width = window.width() / 2.0;
@@ -82,7 +82,7 @@ pub fn patron_spawning_system(
             Mesh2d(mesh_assets.add(Rectangle::new(32.0, 64.0))),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
-            PatronMovement { speed, direction, target: None },
+            Movement { speed, direction, target: None },
         ));
 
         let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Patron {}", rng.gen_range(0..100)));
@@ -261,7 +261,7 @@ pub fn hunger_gain_system(time: Res<Time>, mut query: Query<&mut Patron>) {
 }
 
 pub fn patron_attraction_system(
-    mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, &Position)>,
+    mut patron_query: Query<(Entity, &mut Patron, &mut Movement, &Position)>,
     register_query: Query<(Entity, &Register, &Position), With<RegisterQueue>>,
 ) {
     for (patron_ent, mut patron, mut movement, patron_pos) in patron_query.iter_mut() {
@@ -307,7 +307,7 @@ pub fn name_cleanup_system(
 
 pub fn register_queue_system(
     mut commands: Commands,
-    mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, &Position)>,
+    mut patron_query: Query<(Entity, &mut Patron, &mut Movement, &Position)>,
     mut register_query: Query<(Entity, &Register, &Position, &mut RegisterQueue)>,
     variance_query: Query<&QueueVariance>,
 ) {
@@ -414,7 +414,7 @@ pub fn order_timer_system(
 pub fn patron_waiting_system(
     mut commands: Commands,
     mut register_query: Query<(Entity, &Position, &mut RegisterQueue, &mut WaitingQueue)>,
-    mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, Option<&QueuePosition>, Option<&OrderTimer>)>,
+    mut patron_query: Query<(Entity, &mut Patron, &mut Movement, Option<&QueuePosition>, Option<&OrderTimer>)>,
 ) {
     for (_reg_ent, reg_pos, mut order_queue, mut waiting_queue) in register_query.iter_mut() {
         // 1. Move Ordering patrons from the ordering queue into the waiting queue.

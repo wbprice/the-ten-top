@@ -8,10 +8,10 @@ mod splash_page;
 mod worker;
 mod register;
 
-use common::{Position, Dimensions, Role, name_pool::NamePool};
+use common::{Position, Dimensions, Role, Movement, name_pool::NamePool};
 use game_state::{GameStates, PatronSpawnerTimer};
 use common::EntityName;
-use patron::{Patron, PatronMovement, ThoughtBubble, BubbleTimer, Craving, PatronState, OrderTimer};
+use patron::{Patron, ThoughtBubble, BubbleTimer, Craving, PatronState, OrderTimer};
 use worker::Worker;
 use register::{Register, RegisterQueue};
 
@@ -27,7 +27,7 @@ fn main() {
         .register_type::<Register>()
         .register_type::<RegisterQueue>()
         .register_type::<register::WaitingQueue>()
-        .register_type::<PatronMovement>()
+        .register_type::<common::Movement>()
         .register_type::<ThoughtBubble>()
         .register_type::<BubbleTimer>()
         .register_type::<crate::patron::QueueVariance>()
@@ -157,7 +157,7 @@ pub fn spawn_initial_scene(
             Mesh2d(mesh_handle.clone()),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
-            PatronMovement { speed, direction, target: None },
+            Movement { speed, direction, target: None },
         ));
 
         let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Patron {}", i));

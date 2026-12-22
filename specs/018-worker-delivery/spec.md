@@ -25,13 +25,13 @@ A free worker picks up spawned food and delivers it to a waiting patron whose `F
 - Worker idle wandering or animation.
 
 ## Design Decisions
-- Reuse `PatronMovement` for the worker (speed/direction/target), so the existing movement model applies; a new `worker_movement_system` drives `Position`/`Transform` the same way `patron_movement_system` does.
+- `PatronMovement` was renamed to `Movement` (moved to `src/common/mod.rs`); the existing `patron_movement_system` already moves anything with `Movement` + `Position`, so workers get `Movement` and no new movement system is needed. Workers use `direction: 0.0` when unassigned so they stand still (no idle wandering).
 - `is_busy` on `Worker` is the single flag for "assigned"; no new `WorkerState` enum yet.
 - The food is attached as a child of the worker on pickup (Bevy parent-child), so it visually travels with the worker and is despawned on delivery.
 - Match is by craving equality only: `Food.craving == FoodRequest.craving`.
 - Delivery is per-register: the worker serves the first `WaitingQueue` of the first `Register` found (single-register game today).
 
-## Blocking Questions
-1. When a patron is served, should they transition straight to `Dining` (and stay there, since the despawn-on-walk-off item is separate), or should delivery just remove them from the waiting queue and leave them in `Waiting`?
-2. Should the worker move only when assigned, or should free workers idle-wander / return to a home position between deliveries?
-3. Should the food spawner be changed to spawn food matching a waiting patron's request (so a delivery is always possible), or keep random spawning and accept that mismatched food sits at the spawner?
+## Decisions (answered 2026-12-22)
+1. Served patrons transition immediately to `Dining`; a future "walk to table" state will follow.
+2. Workers move only when assigned; no idle wandering.
+3. The food spawner keeps spawning randomly; mismatched food waits at the spawner.
