@@ -7,6 +7,7 @@ pub mod systems;
 pub struct Worker {
     pub role: Role,
     pub is_busy: bool,
+    pub home: Vec2,
 }
 
 #[derive(Component, Reflect, Clone, Debug)]

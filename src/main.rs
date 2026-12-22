@@ -130,6 +130,7 @@ pub fn spawn_initial_scene(
             Worker {
                 role: Role::Server,
                 is_busy: false,
+                home: Vec2::new(x, y),
             },
             Movement { speed: 100.0, direction: 0.0, target: None },
             Mesh2d(mesh_handle.clone()),

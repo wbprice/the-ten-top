@@ -30,8 +30,8 @@ pub fn worker_delivery_system(
             let waiting = register_query.iter_mut().next().is_some_and(|(queue,)| queue.queue.contains(&delivery.patron));
             if !waiting || food_pos.is_none() {
                 commands.entity(worker_ent).remove::<Delivery>();
-                worker.is_busy = false;
-                movement.target = None;
+                // Keep is_busy until home so the worker is not reassigned mid-return.
+                movement.target = Some(worker.home);
                 continue;
             }
 
@@ -63,9 +63,15 @@ pub fn worker_delivery_system(
                     commands.entity(delivery.patron).remove::<FoodRequest>();
                     commands.entity(delivery.food).despawn();
                     commands.entity(worker_ent).remove::<Delivery>();
-                    worker.is_busy = false;
-                    movement.target = None;
+                    // Keep is_busy until home so the worker is not reassigned mid-return.
+                    movement.target = Some(worker.home);
                 }
+            }
+        } else if worker.is_busy && movement.target == Some(worker.home) {
+            // Returning home: clear the target and free the worker on arrival.
+            if Vec2::new(worker_pos.x, worker_pos.y).distance(worker.home) <= 1.0 {
+                movement.target = None;
+                worker.is_busy = false;
             }
         } else if !worker.is_busy {
             // Find a waiting patron whose request matches a spawned food.
