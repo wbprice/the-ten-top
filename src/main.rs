@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use rand::Rng;
 mod common;
+mod food;
 mod game_state;
 mod patron;
 mod splash_page;
