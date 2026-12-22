@@ -31,10 +31,12 @@ fn main() {
         .register_type::<BubbleTimer>()
         .register_type::<crate::patron::QueueVariance>()
         .register_type::<food::Food>()
+        .register_type::<food::FoodSpawner>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
             spawn_initial_scene,
             init_patron_spawner_timer,
+            init_food_spawner_timer,
             splash_page::despawn_title_screen,
         ))
         .add_systems(Update, (
@@ -56,6 +58,10 @@ fn main() {
 
 fn init_patron_spawner_timer(mut commands: Commands) {
     commands.insert_resource(PatronSpawnerTimer::default());
+}
+
+fn init_food_spawner_timer(mut commands: Commands) {
+    commands.insert_resource(food::FoodSpawnerTimer::default());
 }
 
 pub fn spawn_initial_scene(
