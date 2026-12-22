@@ -16,3 +16,6 @@ impl Default for PatronSpawnerTimer {
         Self(Timer::from_seconds(2.0, TimerMode::Repeating))
     }
 }
+
+#[derive(Resource, Default, Reflect)]
+pub struct Money(pub u32);

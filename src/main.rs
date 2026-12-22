@@ -9,7 +9,7 @@ mod worker;
 mod register;
 
 use common::{Position, Dimensions, Role, Movement, name_pool::NamePool};
-use game_state::{GameStates, PatronSpawnerTimer};
+use game_state::{GameStates, PatronSpawnerTimer, Money};
 use common::EntityName;
 use patron::{Patron, ThoughtBubble, BubbleTimer, Craving, PatronState, OrderTimer};
 use worker::{Worker, systems as worker_systems};
@@ -36,11 +36,13 @@ fn main() {
         .register_type::<OrderTimer>()
         .register_type::<food::Food>()
         .register_type::<food::FoodSpawner>()
+        .register_type::<Money>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
             spawn_initial_scene,
             init_patron_spawner_timer,
             init_food_spawner_timer,
+            init_money,
             splash_page::despawn_title_screen,
         ))
         .add_systems(Update, (
@@ -76,6 +78,10 @@ fn init_patron_spawner_timer(mut commands: Commands) {
 
 fn init_food_spawner_timer(mut commands: Commands) {
     commands.insert_resource(food::FoodSpawnerTimer::default());
+}
+
+fn init_money(mut commands: Commands) {
+    commands.insert_resource(Money::default());
 }
 
 pub fn spawn_initial_scene(
