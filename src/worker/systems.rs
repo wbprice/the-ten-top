@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use crate::common::{Position, Movement};
 use crate::patron::{Patron, PatronState, FoodRequest};
-use crate::register::{Register, WaitingQueue};
+use crate::register::WaitingQueue;
 use crate::food::Food;
 use crate::worker::{Worker, Delivery};
 
@@ -10,13 +10,13 @@ pub fn worker_delivery_system(
     mut worker_query: Query<(Entity, &mut Worker, &mut Movement, &Position, Option<&mut Delivery>)>,
     mut register_query: Query<(&mut WaitingQueue,)>,
     food_query: Query<(Entity, &Food, &Position)>,
-    patron_query: Query<(Entity, &Patron, &Position, Option<&FoodRequest>)>,
+    mut patron_query: Query<(Entity, &mut Patron, &Position, Option<&FoodRequest>)>,
 ) {
     for (worker_ent, mut worker, mut movement, worker_pos, delivery) in worker_query.iter_mut() {
         if delivery.is_some() {
             let delivery = delivery.unwrap();
-            let food_pos = food_query.get(delivery.food).map(|(_, _, pos)| *pos);
-            let patron_pos = patron_query.get(delivery.patron).map(|(_, _, pos, _)| *pos);
+            let food_pos = food_query.get(delivery.food).ok().map(|(_, _, pos)| *pos);
+            let patron_pos = patron_query.get(delivery.patron).ok().map(|(_, _, pos, _)| *pos);
 
             // Patron no longer waiting: cancel the delivery.
             let waiting = register_query.iter_mut().next().is_some_and(|(queue,)| queue.queue.contains(&delivery.patron));
@@ -59,11 +59,11 @@ pub fn worker_delivery_system(
             }
         } else if !worker.is_busy {
             // Find a waiting patron whose request matches a spawned food.
-            let Some((mut waiting_queue,)) = register_query.iter_mut().next() else {
+            let Some((waiting_queue,)) = register_query.iter_mut().next() else {
                 continue;
             };
             for &patron_ent in &waiting_queue.queue {
-                let Ok((_, patron, _, request)) = patron_query.get(patron_ent) else {
+                let Ok((_, _patron, _, request)) = patron_query.get(patron_ent) else {
                     continue;
                 };
                 let Some(request) = request else {

@@ -1,6 +1,8 @@
 use bevy::prelude::*;
 use crate::common::Role;
 
+pub mod systems;
+
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Worker {
     pub role: Role,

@@ -12,7 +12,7 @@ use common::{Position, Dimensions, Role, Movement, name_pool::NamePool};
 use game_state::{GameStates, PatronSpawnerTimer};
 use common::EntityName;
 use patron::{Patron, ThoughtBubble, BubbleTimer, Craving, PatronState, OrderTimer};
-use worker::Worker;
+use worker::{Worker, systems as worker_systems};
 use register::{Register, RegisterQueue};
 
 fn main() {
@@ -63,6 +63,8 @@ fn main() {
                 patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
             )
                 .chain(),
+            worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
+            worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
         ))
         .run();
 }
