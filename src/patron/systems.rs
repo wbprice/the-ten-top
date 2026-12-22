@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use rand::Rng;
 use crate::common::{Position, Dimensions, EntityName};
-use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition};
+use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance};
 use crate::register::{Register, RegisterQueue};
 use crate::game_state::PatronSpawnerTimer;
 
@@ -326,6 +326,10 @@ pub fn register_queue_system(
                     if !queue.queue.contains(&patron_ent) {
                         queue.queue.push(patron_ent);
                         patron.state = PatronState::Queuing;
+                        let mut rng = rand::thread_rng();
+                        commands.entity(patron_ent).insert(QueueVariance {
+                            offset: Vec2::new(rng.gen_range(-4.0..=4.0), rng.gen_range(-4.0..=4.0)),
+                        });
                         println!("DEBUG: Patron {:?} ({:?}) joined Register {:?} queue (size: {})", patron.craving, patron_ent, reg_ent, queue.queue.len());
                     }
                     break;
@@ -338,6 +342,11 @@ pub fn register_queue_system(
     for (_reg_ent, _register, reg_pos, mut queue) in register_query.iter_mut() {
         let mut current_offset = 0.0;
         for &patron_ent in &queue.queue {
+            if let Ok((_, patron, _, _)) = patron_query.get(patron_ent) {
+                if patron.state != PatronState::Queuing {
+                    commands.entity(patron_ent).remove::<QueueVariance>();
+                }
+            }
             let target = Vec2::new(reg_pos.x - current_offset, reg_pos.y - 32.0);
 
             if let Ok((_, _, mut movement, _)) = patron_query.get_mut(patron_ent) {
