@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use rand::Rng;
 use crate::common::{Position, Dimensions, EntityName};
 use crate::patron::{Patron, PatronMovement, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest};
-use crate::register::{Register, RegisterQueue};
+use crate::register::{Register, RegisterQueue, WaitingQueue};
 use crate::food::craving_color;
 use crate::game_state::PatronSpawnerTimer;
 
@@ -384,6 +384,38 @@ pub fn patron_ordering_system(
             }
         } else if patron.state != PatronState::Ordering {
             commands.entity(front_ent).remove::<FoodRequest>();
+        }
+    }
+}
+
+pub fn patron_waiting_system(
+    mut commands: Commands,
+    mut register_query: Query<(Entity, &Position, &mut RegisterQueue, &mut WaitingQueue)>,
+    mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, Option<&QueuePosition>)>,
+) {
+    for (_reg_ent, reg_pos, mut order_queue, mut waiting_queue) in register_query.iter_mut() {
+        // 1. Move Ordering patrons from the ordering queue into the waiting queue.
+        for &patron_ent in &order_queue.queue.clone() {
+            let Ok((_, patron, _, _)) = patron_query.get(patron_ent) else {
+                continue;
+            };
+            if patron.state == PatronState::Ordering && !waiting_queue.queue.contains(&patron_ent) {
+                order_queue.queue.retain(|&e| e != patron_ent);
+                waiting_queue.queue.push(patron_ent);
+                if let Ok((_, mut patron, _, _)) = patron_query.get_mut(patron_ent) {
+                    patron.state = PatronState::Waiting;
+                }
+            }
+        }
+        // 2. Assign waiting slots: first at (reg.x + 64, reg.y + 32), stepping up.
+        let mut current_y = reg_pos.y + 32.0;
+        for &patron_ent in &waiting_queue.queue {
+            let target = Vec2::new(reg_pos.x + 64.0, current_y);
+            if let Ok((_, _, mut movement, _)) = patron_query.get_mut(patron_ent) {
+                commands.entity(patron_ent).insert(QueuePosition { target });
+                movement.target = Some(target);
+            }
+            current_y += 32.0 + waiting_queue.spacing;
         }
     }
 }
