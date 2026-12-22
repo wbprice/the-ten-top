@@ -12,15 +12,23 @@ pub fn worker_delivery_system(
     food_query: Query<(Entity, &Food, &Position)>,
     mut patron_query: Query<(Entity, &mut Patron, &Position, Option<&FoodRequest>)>,
 ) {
+    // Food already claimed by any worker's Delivery (from a previous frame's
+    // deferred insert, or an earlier assignment this run).
+    let mut claimed: std::collections::HashSet<Entity> = worker_query
+        .iter()
+        .filter_map(|(_, _, _, _, delivery)| delivery.as_ref().map(|d| d.food))
+        .collect();
+
     for (worker_ent, mut worker, mut movement, worker_pos, delivery) in worker_query.iter_mut() {
         if delivery.is_some() {
             let delivery = delivery.unwrap();
             let food_pos = food_query.get(delivery.food).ok().map(|(_, _, pos)| *pos);
             let patron_pos = patron_query.get(delivery.patron).ok().map(|(_, _, pos, _)| *pos);
 
-            // Patron no longer waiting: cancel the delivery.
+            // Patron no longer waiting, or the food is gone (duplicate assignment):
+            // cancel the delivery.
             let waiting = register_query.iter_mut().next().is_some_and(|(queue,)| queue.queue.contains(&delivery.patron));
-            if !waiting {
+            if !waiting || food_pos.is_none() {
                 commands.entity(worker_ent).remove::<Delivery>();
                 worker.is_busy = false;
                 movement.target = None;
@@ -42,6 +50,8 @@ pub fn worker_delivery_system(
                     }
                 }
             } else if let Some(patron_pos) = patron_pos {
+                // Patron keeps moving into their waiting slot; track them live.
+                movement.target = Some(Vec2::new(patron_pos.x, patron_pos.y));
                 if Vec2::new(worker_pos.x, worker_pos.y).distance(Vec2::new(patron_pos.x, patron_pos.y)) <= 1.0 {
                     // Delivered.
                     for (mut waiting_queue,) in register_query.iter_mut() {
@@ -70,7 +80,8 @@ pub fn worker_delivery_system(
                     continue;
                 };
                 for (food_ent, food, food_pos) in food_query.iter() {
-                    if food.craving == request.craving {
+                    if food.craving == request.craving && !claimed.contains(&food_ent) {
+                        claimed.insert(food_ent);
                         worker.is_busy = true;
                         movement.target = Some(Vec2::new(food_pos.x, food_pos.y));
                         commands.entity(worker_ent).insert(Delivery {
