@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use bevy::ui::{Node, Val, AlignItems, JustifyContent, Display, FlexDirection, UiRect};
 use rand::Rng;
 mod common;
 mod food;
@@ -43,6 +44,7 @@ fn main() {
             init_patron_spawner_timer,
             init_food_spawner_timer,
             init_money,
+            setup_money_counter,
             splash_page::despawn_title_screen,
         ))
         .add_systems(Update, (
@@ -82,6 +84,36 @@ fn init_food_spawner_timer(mut commands: Commands) {
 
 fn init_money(mut commands: Commands) {
     commands.insert_resource(Money::default());
+}
+
+#[derive(Component)]
+pub struct MoneyCounter;
+
+fn setup_money_counter(mut commands: Commands) {
+    commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                align_items: AlignItems::FlexStart,
+                justify_content: JustifyContent::FlexStart,
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                margin: UiRect::all(Val::Px(16.0)),
+                ..Default::default()
+            },
+        ))
+        .with_children(|parent| {
+            parent.spawn((
+                MoneyCounter,
+                Text::new("$0"),
+                TextFont {
+                    font_size: FontSize::Px(24.0),
+                    ..Default::default()
+                },
+                TextColor(Color::WHITE),
+            ));
+        });
 }
 
 pub fn spawn_initial_scene(
