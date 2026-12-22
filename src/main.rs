@@ -26,6 +26,7 @@ fn main() {
         .register_type::<Patron>()
         .register_type::<Register>()
         .register_type::<RegisterQueue>()
+        .register_type::<register::WaitingQueue>()
         .register_type::<PatronMovement>()
         .register_type::<ThoughtBubble>()
         .register_type::<BubbleTimer>()
@@ -87,6 +88,10 @@ pub fn spawn_initial_scene(
             cravings: vec![Craving::Taco, Craving::Pizza],
         },
         RegisterQueue {
+            queue: Vec::new(),
+            spacing: 24.0,
+        },
+        register::WaitingQueue {
             queue: Vec::new(),
             spacing: 24.0,
         },
