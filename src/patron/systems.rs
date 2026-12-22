@@ -312,6 +312,7 @@ pub fn register_queue_system(
     mut commands: Commands,
     mut patron_query: Query<(Entity, &mut Patron, &mut PatronMovement, &Position)>,
     mut register_query: Query<(Entity, &Register, &Position, &mut RegisterQueue)>,
+    variance_query: Query<&QueueVariance>,
 ) {
     // 1. Handle patrons seeking registers
     for (patron_ent, mut patron, _, patron_pos) in patron_query.iter_mut() {
@@ -347,7 +348,13 @@ pub fn register_queue_system(
                     commands.entity(patron_ent).remove::<QueueVariance>();
                 }
             }
-            let target = Vec2::new(reg_pos.x - current_offset, reg_pos.y - 32.0);
+            let half_pitch = (32.0 + queue.spacing) / 2.0;
+            let variance = variance_query
+                .get(patron_ent)
+                .ok()
+                .map(|v| Vec2::new(v.offset.x.clamp(-half_pitch, half_pitch), v.offset.y.clamp(-half_pitch, half_pitch)))
+                .unwrap_or(Vec2::ZERO);
+            let target = Vec2::new(reg_pos.x - current_offset, reg_pos.y - 32.0) + variance;
 
             if let Ok((_, _, mut movement, _)) = patron_query.get_mut(patron_ent) {
                 commands.entity(patron_ent).insert(QueuePosition { target });

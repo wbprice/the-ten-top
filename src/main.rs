@@ -28,6 +28,7 @@ fn main() {
         .register_type::<PatronMovement>()
         .register_type::<ThoughtBubble>()
         .register_type::<BubbleTimer>()
+        .register_type::<crate::patron::QueueVariance>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
             spawn_initial_scene,
