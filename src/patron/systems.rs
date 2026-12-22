@@ -271,6 +271,9 @@ pub fn patron_attraction_system(
         if patron.state != PatronState::Idle {
             continue;
         }
+        if patron.hunger < 75.0 {
+            continue;
+        }
 
         let mut closest_reg: Option<(Vec2, Entity)> = None;
         let mut min_dist = 500.0;
