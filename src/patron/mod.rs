@@ -59,4 +59,9 @@ pub struct QueuePosition {
     pub target: Vec2,
 }
 
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct QueueVariance {
+    pub offset: Vec2,
+}
+
 
