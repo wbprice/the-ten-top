@@ -7,7 +7,7 @@
 - [x] Create a food spawner. One food item is created every 6 seconds. If a food item already exists on the food spawer, another one may not be created. The food spawner is 48x48 and contains at most a single food item.
 - [x] When a patron is first in line at the register, they can put in a request for a food item
 - [x] When a patron makes the order, they leave the ordering queue and join a waiting queue.
-- [ ] Taking the order should not be instant, it should take between 3 seconds and 8 seconds.
+- [x] Taking the order should not be instant, it should take between 3 seconds and 8 seconds.
 - [ ] When a food item is available, the worker should pick it up and hand it to the patron. The food item remains visible and travels along with the worker until it is given to the patron
 - [ ] After a worker gives the patron the food item, they walk off screen. The worker and food item are despawned.
 - [ ] Implement a money system. A money counter is displayed in the top left. It starts at zero. Every time a worker makes an order, the money counter goes up by 10. In the future, food items will cost different amounts of money.

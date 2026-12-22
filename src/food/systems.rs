@@ -10,6 +10,7 @@ pub fn food_spawner_system(
     mut timer: ResMut<FoodSpawnerTimer>,
     food_query: Query<&Food>,
     register_query: Query<&Register>,
+    spawner_query: Query<&Position, With<crate::food::FoodSpawner>>,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
 ) {
@@ -28,12 +29,15 @@ pub fn food_spawner_system(
         .get(rng.gen_range(0..register.cravings.len()))
         .copied()
         .unwrap_or(crate::patron::Craving::Taco);
+    let Some(spawner_pos) = spawner_query.iter().next() else {
+        return;
+    };
     commands.spawn((
-        Position { x: 64.0, y: 0.0 },
+        Position { x: spawner_pos.x, y: spawner_pos.y },
         Dimensions { width: 32.0, height: 32.0 },
         Food { craving },
         Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
         MeshMaterial2d(material_assets.add(craving_color(craving))),
-        Transform::from_xyz(64.0, 0.0, 0.0),
+        Transform::from_xyz(spawner_pos.x, spawner_pos.y, 0.0),
     ));
 }

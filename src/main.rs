@@ -8,11 +8,11 @@ mod splash_page;
 mod worker;
 mod register;
 
-use common::{Position, Dimensions, Role, name_pool::NamePool};
+use common::{Position, Dimensions, Role, Movement, name_pool::NamePool};
 use game_state::{GameStates, PatronSpawnerTimer};
 use common::EntityName;
-use patron::{Patron, PatronMovement, ThoughtBubble, BubbleTimer, Craving, PatronState, OrderTimer};
-use worker::Worker;
+use patron::{Patron, ThoughtBubble, BubbleTimer, Craving, PatronState, OrderTimer};
+use worker::{Worker, systems as worker_systems};
 use register::{Register, RegisterQueue};
 
 fn main() {
@@ -23,11 +23,12 @@ fn main() {
         .register_type::<Position>()
         .register_type::<Dimensions>()
         .register_type::<Worker>()
+        .register_type::<worker::Delivery>()
         .register_type::<Patron>()
         .register_type::<Register>()
         .register_type::<RegisterQueue>()
         .register_type::<register::WaitingQueue>()
-        .register_type::<PatronMovement>()
+        .register_type::<common::Movement>()
         .register_type::<ThoughtBubble>()
         .register_type::<BubbleTimer>()
         .register_type::<crate::patron::QueueVariance>()
@@ -62,6 +63,8 @@ fn main() {
                 patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
             )
                 .chain(),
+            worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
+            worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
         ))
         .run();
 }
@@ -106,14 +109,14 @@ pub fn spawn_initial_scene(
         Transform::from_xyz(0.0, 0.0, 0.0),
     ));
 
-    // Spawn the Food Spawner beside the register
+    // Spawn the Food Spawner at the top of the screen
     commands.spawn((
-        Position { x: 64.0, y: 0.0 },
+        Position { x: 0.0, y: 200.0 },
         Dimensions { width: 48.0, height: 48.0 },
         food::FoodSpawner,
         Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.2, 0.6, 0.2, 1.0)))),
-        Transform::from_xyz(64.0, 0.0, 0.0),
+        Transform::from_xyz(0.0, 200.0, 0.0),
     ));
 
     // Spawn 2 workers in the top half
@@ -127,6 +130,7 @@ pub fn spawn_initial_scene(
                 role: Role::Server,
                 is_busy: false,
             },
+            Movement { speed: 100.0, direction: 0.0, target: None },
             Mesh2d(mesh_handle.clone()),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
@@ -157,7 +161,7 @@ pub fn spawn_initial_scene(
             Mesh2d(mesh_handle.clone()),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
-            PatronMovement { speed, direction, target: None },
+            Movement { speed, direction, target: None },
         ));
 
         let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Patron {}", i));
