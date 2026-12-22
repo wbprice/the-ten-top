@@ -329,7 +329,7 @@ pub fn register_queue_system(
                         patron.state = PatronState::Queuing;
                         let mut rng = rand::thread_rng();
                         commands.entity(patron_ent).insert(QueueVariance {
-                            offset: Vec2::new(rng.gen_range(-4.0..=4.0), rng.gen_range(-4.0..=4.0)),
+                            offset: Vec2::new(rng.gen_range(-8.0..=8.0), rng.gen_range(-8.0..=8.0)),
                         });
                         println!("DEBUG: Patron {:?} ({:?}) joined Register {:?} queue (size: {})", patron.craving, patron_ent, reg_ent, queue.queue.len());
                     }
