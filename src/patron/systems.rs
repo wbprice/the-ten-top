@@ -394,6 +394,23 @@ pub fn patron_ordering_system(
     }
 }
 
+pub fn order_timer_system(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut query: Query<(Entity, &Patron, &mut OrderTimer)>,
+) {
+    for (entity, patron, mut timer) in query.iter_mut() {
+        if patron.state != PatronState::Ordering {
+            commands.entity(entity).remove::<OrderTimer>();
+            continue;
+        }
+        timer.0.tick(time.delta());
+        if timer.0.just_finished() {
+            commands.entity(entity).remove::<OrderTimer>();
+        }
+    }
+}
+
 pub fn patron_waiting_system(
     mut commands: Commands,
     mut register_query: Query<(Entity, &Position, &mut RegisterQueue, &mut WaitingQueue)>,
