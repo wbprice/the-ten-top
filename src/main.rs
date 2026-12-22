@@ -31,10 +31,12 @@ fn main() {
         .register_type::<BubbleTimer>()
         .register_type::<crate::patron::QueueVariance>()
         .register_type::<food::Food>()
+        .register_type::<food::FoodSpawner>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
             spawn_initial_scene,
             init_patron_spawner_timer,
+            init_food_spawner_timer,
             splash_page::despawn_title_screen,
         ))
         .add_systems(Update, (
@@ -50,12 +52,17 @@ fn main() {
             patron::systems::hunger_gain_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
+            food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
         ))
         .run();
 }
 
 fn init_patron_spawner_timer(mut commands: Commands) {
     commands.insert_resource(PatronSpawnerTimer::default());
+}
+
+fn init_food_spawner_timer(mut commands: Commands) {
+    commands.insert_resource(food::FoodSpawnerTimer::default());
 }
 
 pub fn spawn_initial_scene(
@@ -84,6 +91,16 @@ pub fn spawn_initial_scene(
         Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.7, 0.7, 1.0)))),
         Transform::from_xyz(0.0, 0.0, 0.0),
+    ));
+
+    // Spawn the Food Spawner beside the register
+    commands.spawn((
+        Position { x: 64.0, y: 0.0 },
+        Dimensions { width: 48.0, height: 48.0 },
+        food::FoodSpawner,
+        Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
+        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.2, 0.6, 0.2, 1.0)))),
+        Transform::from_xyz(64.0, 0.0, 0.0),
     ));
 
     // Spawn 2 workers in the top half
