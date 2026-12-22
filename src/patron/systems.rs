@@ -52,6 +52,9 @@ pub fn patron_leaving_system(
         match patron.state {
             PatronState::Dining => {
                 patron.state = PatronState::Leaving;
+                // QueuePosition takes precedence over Movement.target in
+                // patron_movement_system; drop it so the exit target is used.
+                commands.entity(entity).remove::<QueuePosition>();
                 movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
             }
             PatronState::Leaving => {
