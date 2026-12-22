@@ -11,3 +11,5 @@
 - [ ] When a food item is available, the worker should pick it up and hand it to the patron. The food item remains visible and travels along with the worker until it is given to the patron
 - [ ] After a worker gives the patron the food item, they walk off screen. The worker and food item are despawned.
 - [ ] Implement a money system. A money counter is displayed in the top left. It starts at zero. Every time a worker makes an order, the money counter goes up by 10. In the future, food items will cost different amounts of money.
+- [ ] There should be speech bubbles in addition to thought bubbles. Speech bubbles are used to model conversation between patrons and workers. There are many use cases for this, but here is the first: When a patron is making an order, the speech bubble contains an icon related to the craving and a question mark emoji. The worker responds by displaying a speech bubble with the craving and the OK emoji.
+- [ ] Thought bubbles should appear roughly half as frequently as they do now
