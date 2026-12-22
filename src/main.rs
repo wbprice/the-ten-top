@@ -116,7 +116,7 @@ pub fn spawn_initial_scene(
             Dimensions { width: 32.0, height: 64.0 },
             Patron {
                 state: PatronState::Idle,
-                hunger: 50,
+                hunger: 50.0,
                 patience: 50,
                 craving: cravings[rng.gen_range(0..4)],
             },
