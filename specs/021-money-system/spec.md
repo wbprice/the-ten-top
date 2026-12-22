@@ -25,7 +25,7 @@ delivery earns $10, starting from $0.
 - Spending money, shop, or score persistence.
 - Display of money on patrons or workers.
 
-## Open Questions (blocking)
-1. Award $10 on delivery completion (patron -> `Dining`) — or on pickup?
-2. Display format: `"$10"` vs `"10"` vs `"$10.00"`?
-3. Should the counter show only on `LevelOne`, or stay on screen permanently?
+## Decisions (answered 2026-12-22)
+1. Award $10 on delivery completion (patron -> `Dining`).
+2. Display format: `"$10"` (integer dollars, no cents).
+3. Counter only in `LevelOne` (spawned on `OnEnter(LevelOne)`).
