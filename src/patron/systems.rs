@@ -181,6 +181,7 @@ pub fn thought_bubble_render_system(
             PatronState::SeekingRegister => Color::srgb(1.0, 1.0, 0.0),
             PatronState::Queuing => Color::srgb(0.0, 1.0, 0.0),
             PatronState::Ordering => Color::srgb(0.0, 1.0, 1.0),
+            PatronState::Waiting => Color::srgb(0.6, 0.0, 0.6),
             PatronState::Dining => Color::srgb(1.0, 0.75, 0.8),
             PatronState::Leaving => Color::srgb(0.5, 0.5, 0.5),
         };

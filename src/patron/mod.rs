@@ -8,6 +8,7 @@ pub enum PatronState {
     SeekingRegister,
     Queuing,
     Ordering,
+    Waiting,
     Dining,
     Leaving,
 }
