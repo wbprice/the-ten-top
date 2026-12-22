@@ -90,19 +90,23 @@ pub fn worker_delivery_system(
 }
 
 pub fn worker_carry_sync_system(
-    worker_query: Query<(&Position, &Delivery), With<Worker>>,
-    mut food_query: Query<&mut Position, With<Food>>,
-    mut food_transform_query: Query<&mut Transform, With<Food>>,
+    mut set: ParamSet<(
+        Query<(&Position, &Delivery), With<Worker>>,
+        Query<(&mut Position, &mut Transform), With<Food>>,
+    )>,
 ) {
-    for (worker_pos, delivery) in worker_query.iter() {
-        if !delivery.carried {
-            continue;
-        }
-        if let Ok(mut food_pos) = food_query.get_mut(delivery.food) {
+    let carried: Vec<(Vec2, Entity)> = set
+        .p0()
+        .iter()
+        .filter_map(|(worker_pos, delivery)| {
+            delivery.carried.then_some((Vec2::new(worker_pos.x, worker_pos.y), delivery.food))
+        })
+        .collect();
+
+    for (worker_pos, food_ent) in carried {
+        if let Ok((mut food_pos, mut food_transform)) = set.p1().get_mut(food_ent) {
             food_pos.x = worker_pos.x;
             food_pos.y = worker_pos.y;
-        }
-        if let Ok(mut food_transform) = food_transform_query.get_mut(delivery.food) {
             food_transform.translation.x = worker_pos.x;
             food_transform.translation.y = worker_pos.y;
         }
