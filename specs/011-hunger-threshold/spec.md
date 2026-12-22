@@ -5,7 +5,7 @@ Gate the `Idle → SeekingRegister` transition on a hunger threshold so patrons 
 
 ## Behavior (EARS)
 
-- WHEN a patron is in `Idle` state THE SYSTEM SHALL increase their `hunger` by 5 per second.
+- WHEN a patron is in `Idle` state THE SYSTEM SHALL increase their `hunger` by 1 per second.
 - WHEN a patron in `Idle` has `hunger` at or above the threshold (75) AND a register with a matching craving exists within range THE SYSTEM SHALL transition the patron to `SeekingRegister` and set their movement target to the register.
 - WHEN a patron in `Idle` has `hunger` below the threshold (75) THE SYSTEM SHALL NOT transition the patron to `SeekingRegister`, even if a matching register is in range.
 - WHEN a patron has `hunger` at or above the threshold THE SYSTEM SHALL stop increasing their hunger (cap at 100).
@@ -28,7 +28,7 @@ Gate the `Idle → SeekingRegister` transition on a hunger threshold so patrons 
 
 ## Design Decisions
 
-- Threshold: 75 (spawn value 50, so ~5s of Idle hunger gain before seeking).
-- Gain rate: +5/sec, applied continuously while `Idle`.
+- Threshold: 75 (spawn value 50, so ~25s of Idle hunger gain before seeking).
+- Gain rate: +1/sec, applied continuously while `Idle` (accumulated fractionally; hunger increments once per whole second).
 - Cap: 100 (no overflow, no overshoot behavior).
 - The hunger gain lives in a new system `hunger_gain_system`; the threshold check lives in the existing `patron_attraction_system`.
