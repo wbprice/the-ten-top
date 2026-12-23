@@ -109,8 +109,14 @@ pub fn patron_leaving_system(
                                 Dimensions { width: 16.0, height: 16.0 },
                                 Mesh2d(mesh_assets.add(Rectangle::new(16.0, 16.0))),
                                 MeshMaterial2d(material_assets.add(Color::srgb(0.95, 0.8, 0.2))),
-                                Transform::from_xyz(table_pos.x, table_pos.y, 0.0),
+                                // z=1.0: above the table (z=0.0) so the
+                                // mess is not covered by the table mesh.
+                                Transform::from_xyz(table_pos.x, table_pos.y, 1.0),
                             ));
+                            println!(
+                                "DEBUG: Mess created at table {:?} ({}, {}) by patron {:?}",
+                                seated.table, table_pos.x, table_pos.y, entity
+                            );
                         }
                     }
                 }

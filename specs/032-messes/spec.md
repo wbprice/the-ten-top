@@ -47,8 +47,10 @@ free worker walks to the mess, cleans it, and the mess is removed.
 1. Spawn chance: 30% — a seated patron leaves a mess on leaving.
 2. Cleaning priority: oldest mess first (FIFO).
 3. Mess rendering: 16x16 yellow square placeholder at the table's
-   center. (Originally brown `0.45,0.30,0.15`, nearly indistinguishable
+   center, at `Transform` z=1.0 so it draws above the table (z=0.0).
+   (Originally brown `0.45,0.30,0.15`, nearly indistinguishable
    from the table's `0.50,0.35,0.20`; yellow contrasts with the table.)
+   A `DEBUG` log line is printed when a mess is created.
 4. Messy-table seating: the whole table is blocked while a mess is
    present (mess is at the table center, so it is not per-seat);
    the patron waits unseated, as when all tables are full.
