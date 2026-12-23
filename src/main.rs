@@ -215,20 +215,21 @@ pub fn spawn_initial_scene(
     ));
 
     // Spawn tables in the bottom half: one 2-seat, one 4-seat, one 6-seat.
-    for (x, y, seats, size) in [
-        (-160.0, -120.0, 2, 56.0),
-        (0.0, -140.0, 4, 96.0),
-        (160.0, -120.0, 6, 144.0),
+    // Widths fit the seat row (56px spacing); heights are capped at 64px.
+    for (x, y, seats, width, height) in [
+        (-160.0, -120.0, 2, 56.0, 64.0),
+        (0.0, -140.0, 4, 96.0, 64.0),
+        (160.0, -120.0, 6, 144.0, 64.0),
     ] {
-        let table_seat_positions = table::seat_positions(Vec2::new(x, y), seats, size / 2.0);
+        let table_seat_positions = table::seat_positions(Vec2::new(x, y), seats);
         commands.spawn((
             Position { x, y },
-            Dimensions { width: size, height: size },
+            Dimensions { width, height },
             table::Table {
                 seats,
                 seat_positions: table_seat_positions.clone(),
             },
-            Mesh2d(mesh_assets.add(Rectangle::new(size, size))),
+            Mesh2d(mesh_assets.add(Rectangle::new(width, height))),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.5, 0.35, 0.2, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
         ));

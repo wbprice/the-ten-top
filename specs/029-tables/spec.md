@@ -14,10 +14,11 @@ to take the food to go; tables are the destination for eat-in
   with a `seats: usize` (2, 4, or 6) and a `seat_positions: Vec<Vec2>`
   listing each seat's position around the table.
 - WHEN a table is rendered THE SYSTEM SHALL draw a placeholder
-  rectangle whose size scales with seat count (e.g. 56x56 for 2 seats,
-  96x96 for 4, 144x144 for 6) so the seat row fits inside the table
-  width. Seats are spaced 56px apart center-to-center, leaving at
-  least 24px between adjacent 32px seat circles.
+  rectangle whose width scales with seat count (56x64 for 2 seats,
+  96x64 for 4, 144x64 for 6) so the seat row fits inside the table
+  width; height is capped at 64px. Seats are spaced 56px apart
+  center-to-center, leaving at least 24px between adjacent 32px
+  seat circles.
 - WHEN a patron is delivered food and transitions to `Dining` THE
   SYSTEM SHALL record a meal choice of either eat-in or take-to-go
   for that patron. The timing and mechanism of the choice (random at
@@ -68,9 +69,10 @@ to take the food to go; tables are the destination for eat-in
    (-160, -120), (0, -140), (160, -120).
 2. Seat positions are computed around the table as two rows:
    seats split evenly between a top row and a bottom row, spaced
-   56px apart in x (24px gap between 32px seat circles) and offset
-   half_height + 16 from the table center in y. 2 seats: 1 top / 1
-   bottom; 4: 2 / 2; 6: 3 / 3.
+   56px apart in x (24px gap between 32px seat circles) and fixed
+   48px from the table center in y (table half-height 32 + 16
+   margin), independent of the table's dimensions. 2 seats: 1 top /
+   1 bottom; 4: 2 / 2; 6: 3 / 3.
    Seat occupancy is derived from a `Seated { table, seat_index }`
    component on the patron — no `occupied` flag on `Table` to
    keep in sync. When a patron transitions `Dining` → `Leaving`,

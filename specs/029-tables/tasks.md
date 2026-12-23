@@ -10,3 +10,4 @@
 - [x] Task 8: `BACKLOG.md` — Check off "Add table entities of various sizes that have 2-6 seats". | Verify: `grep` shows the item checked.
 - [x] Task 9: `src/main.rs` — In `spawn_initial_scene`, spawn a 32px circle mesh (`Circle::new(16.0)`, light gray, z = -1) at every seat position computed for each table, so seats are visible around the table. | Verify: `cargo check` passes.
 - [x] Task 10: `src/table/mod.rs` + `src/main.rs` — Space seats 56px apart center-to-center (24px gap between 32px seat circles) and widen tables so the seat row fits: 56x56 for 2 seats, 96x96 for 4, 144x144 for 6. | Verify: `cargo check` passes.
+- [x] Task 11: `src/table/mod.rs` + `src/main.rs` — Cap all table heights at 64px (56x64, 96x64, 144x64); decouple `seat_positions` from table height, fixing seat rows at 48px from the table center. | Verify: `cargo check` passes.
