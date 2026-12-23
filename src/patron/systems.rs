@@ -43,7 +43,10 @@ pub fn patron_movement_system(
 pub fn patron_leaving_system(
     mut commands: Commands,
     window_query: Query<&Window>,
-    mut patron_query: Query<(Entity, &mut Patron, &mut Movement, &Position)>,
+    mut patron_query: Query<
+        (Entity, &mut Patron, &mut Movement, &Position),
+        Without<crate::common::Despawning>,
+    >,
 ) {
     let window = window_query.iter().next().expect("Window not found");
     let half_width = window.width() / 2.0;
