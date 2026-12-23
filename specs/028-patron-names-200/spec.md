@@ -6,8 +6,8 @@ workers can be named without exhaustion as the scene grows.
 
 ## Behavior
 - WHEN the `NamePool` is constructed THE SYSTEM SHALL hold exactly 200
-  unique first names, preserving the existing ~70% American / ~30%
-  diverse distribution (Japanese, Arabic, Hebrew, Indian) and the
+  unique first names, split half American / half international
+  (Japanese, Arabic, Hebrew, Indian, Chinese, Thai), keeping the
   existing 24 names.
 - WHEN a name is requested THE SYSTEM SHALL return a name that is not
   currently in use, as before (pop from `available_names`).
@@ -27,9 +27,12 @@ workers can be named without exhaustion as the scene grows.
 ## Out of Scope
 - Last names, full names, or name generation algorithms.
 - Changing how names are displayed (`EntityName` rendering).
-- Changing the 70/30 distribution percentages beyond rounding.
+- Changing the half/half distribution beyond rounding.
 
 ## Decisions (answered 2026-12-23)
-1. Generate the 200 names: keep the existing 24 (16 American, 8
-   diverse) and add 140 American + 56 diverse (Japanese, Arabic,
-   Hebrew, Indian), all distinct first names.
+1. Generate the 200 names with a half American / half international
+   mix (100 American + 100 international). Keep the existing 24 (16
+   American, 8 international: 2 each of Japanese, Arabic, Hebrew,
+   Indian) and add 84 American + 92 international — 15 more each for
+   Japanese, Arabic, Hebrew, Indian (bringing each to 17), 16
+   Chinese, 16 Thai. All 200 names distinct first names.
