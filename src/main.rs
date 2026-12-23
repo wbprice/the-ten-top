@@ -91,6 +91,7 @@ fn main() {
         .add_systems(Update, (
             worker_systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
             worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
+            worker_systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
             worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
             money_counter_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
