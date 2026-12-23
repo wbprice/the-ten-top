@@ -48,6 +48,6 @@ post-meal `Leaving` patron.
 
 ## Decisions (answered 2026-12-23)
 1. Scope: all waiting states — `Queuing`, `Ordering`, and `Waiting`.
-2. Rate: 5 patience points per second (50 points = ~10s max wait).
+2. Rate: 2 patience points per second (50 points = ~25s max wait).
 3. Exit path: reuse `Leaving` + `patron_leaving_system` (right edge),
    consistent with 019.

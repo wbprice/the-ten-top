@@ -132,7 +132,7 @@ pub fn patron_patience_system(
             ) {
                 return None;
             }
-            patron.patience = (patron.patience - 5.0 * dt).max(0.0);
+            patron.patience = (patron.patience - 2.0 * dt).max(0.0);
             if patron.patience <= 0.0 {
                 patron.state = PatronState::Leaving;
                 // QueuePosition takes precedence over Movement.target in
