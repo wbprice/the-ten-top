@@ -6,7 +6,8 @@ use crate::register::WaitingQueue;
 use crate::food::Food;
 use crate::game_state::Money;
 use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
-use crate::worker::{Worker, Delivery, Serving};
+use crate::worker::{Worker, Delivery, Serving, Cleaning};
+use crate::mess::Mess;
 
 pub fn worker_serving_system(
     mut commands: Commands,
@@ -154,6 +155,49 @@ pub fn worker_delivery_system(
                     }
                 }
                 if worker.is_busy {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+pub fn worker_cleaning_system(
+    mut commands: Commands,
+    mut worker_query: Query<(
+        Entity,
+        &mut Worker,
+        &mut Movement,
+        &Position,
+        Option<&Delivery>,
+        Option<&Serving>,
+        Option<&Cleaning>,
+    )>,
+    mut mess_query: Query<(Entity, &mut Mess, &Position)>,
+) {
+    for (worker_ent, mut worker, mut movement, worker_pos, delivery, serving, cleaning) in worker_query.iter_mut() {
+        if cleaning.is_some() {
+            let cleaning = cleaning.unwrap();
+            if let Ok((mess_ent, _, mess_pos)) = mess_query.get(cleaning.mess) {
+                if Vec2::new(worker_pos.x, worker_pos.y).distance(Vec2::new(mess_pos.x, mess_pos.y)) <= 1.0 {
+                    commands.entity(mess_ent).despawn();
+                    commands.entity(worker_ent).remove::<Cleaning>();
+                    movement.target = Some(worker.home);
+                }
+            } else {
+                // Mess already cleaned: cancel and return home.
+                commands.entity(worker_ent).remove::<Cleaning>();
+                movement.target = Some(worker.home);
+            }
+        } else if !worker.is_busy && delivery.is_none() && serving.is_none() {
+            // Assign the oldest unclaimed mess (iteration order = spawn
+            // order). Only claim one mess per worker per frame.
+            for (mess_ent, mut mess, mess_pos) in mess_query.iter_mut() {
+                if !mess.claimed {
+                    mess.claimed = true;
+                    worker.is_busy = true;
+                    movement.target = Some(Vec2::new(mess_pos.x, mess_pos.y));
+                    commands.entity(worker_ent).insert(Cleaning { mess: mess_ent });
                     break;
                 }
             }

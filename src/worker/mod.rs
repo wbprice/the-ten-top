@@ -19,6 +19,11 @@ pub struct Delivery {
 }
 
 #[derive(Component, Reflect, Clone, Debug)]
+pub struct Cleaning {
+    pub mess: Entity,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
 pub struct Serving {
     pub patron: Entity,
     pub craving: Craving,
