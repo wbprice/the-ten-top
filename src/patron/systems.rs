@@ -465,6 +465,17 @@ pub fn patron_ordering_system(
                         TimerMode::Once,
                     )),
                 ));
+                commands.spawn((
+                    SpeechBubble {
+                        owner: front_ent,
+                        craving: patron.craving,
+                        kind: SpeechKind::Question,
+                    },
+                    Transform::default(),
+                    VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
+                    Visibility::Visible,
+                    GlobalTransform::default(),
+                ));
             }
         } else if patron.state != PatronState::Ordering {
             commands.entity(front_ent).remove::<FoodRequest>();
