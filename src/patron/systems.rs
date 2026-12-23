@@ -528,7 +528,7 @@ pub fn patron_waiting_system(
     mut commands: Commands,
     mut register_query: Query<(Entity, &Position, &mut RegisterQueue, &mut WaitingQueue)>,
     mut patron_query: Query<(Entity, &mut Patron, &mut Movement, Option<&QueuePosition>, Option<&OrderTimer>)>,
-    worker_query: Query<Entity, With<crate::worker::Worker>>,
+    worker_query: Query<(Entity, &crate::worker::Serving), With<crate::worker::Worker>>,
 ) {
     for (_reg_ent, reg_pos, mut order_queue, mut waiting_queue) in register_query.iter_mut() {
         // 1. Move Ordering patrons from the ordering queue into the waiting queue.
@@ -537,24 +537,17 @@ pub fn patron_waiting_system(
                 continue;
             };
             if patron.state == PatronState::Ordering && timer.is_none() && !waiting_queue.queue.contains(&patron_ent) {
-                let craving = patron.craving;
                 order_queue.queue.retain(|&e| e != patron_ent);
                 waiting_queue.queue.push(patron_ent);
                 if let Ok((_, mut patron, _, _, _)) = patron_query.get_mut(patron_ent) {
                     patron.state = PatronState::Waiting;
                 }
-                if let Some(worker_ent) = worker_query.iter().next() {
-                    commands.spawn((
-                        SpeechBubble {
-                            owner: worker_ent,
-                            craving,
-                            kind: SpeechKind::Ok,
-                        },
-                        Transform::default(),
-                        VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
-                        Visibility::Visible,
-                        GlobalTransform::default(),
-                    ));
+                // Release any employee still serving this patron; the OK bubble
+                // already fired on register arrival (worker_serving_system).
+                for (worker_ent, serving) in worker_query.iter() {
+                    if serving.patron == patron_ent {
+                        commands.entity(worker_ent).remove::<crate::worker::Serving>();
+                    }
                 }
             }
         }
