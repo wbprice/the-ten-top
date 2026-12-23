@@ -16,7 +16,7 @@
 - [x] Create ingredient spawners. Ingredient spawners behave the same as food spawners, but produce ingredient entities instead of food items
 - [x] Create cutting boards. Cutting boards hold one or more ingredients and are required to create food items
 - [x] Create ingredient -> food graph so recipes can be performed
-- [ ] Scale up the number of patron names to 200
+- [x] Scale up the number of patron names to 200
 - [ ] Add table entities of various sizes that have 2-6 seats
 - [ ] Characters are people shaped: have clear heads and bodies
 - [ ] Patrons sometimes messes, workers need to clean them up
