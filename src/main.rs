@@ -4,6 +4,7 @@ use rand::Rng;
 mod common;
 mod food;
 mod ingredient;
+mod cutting_board;
 mod game_state;
 mod patron;
 mod splash_page;
