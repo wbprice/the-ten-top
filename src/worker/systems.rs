@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use crate::common::{Position, Movement};
-use crate::patron::{Patron, PatronState, FoodRequest};
+use rand::Rng;
+use crate::patron::{Patron, PatronState, FoodRequest, MealChoice, MealChoiceKind, DiningTimer};
 use crate::register::WaitingQueue;
 use crate::food::Food;
 use crate::game_state::Money;
@@ -89,6 +90,29 @@ pub fn worker_delivery_system(
                     }
                     if let Ok((_, mut patron, _, _)) = patron_query.get_mut(delivery.patron) {
                         patron.state = PatronState::Dining;
+                    }
+                    // Random 75/25: eat in (seat + dwell timer) or take to go (bubble).
+                    let choice = if rand::thread_rng().gen_bool(0.75) {
+                        MealChoiceKind::EatIn
+                    } else {
+                        MealChoiceKind::TakeToGo
+                    };
+                    commands.entity(delivery.patron).insert(MealChoice(choice));
+                    if choice == MealChoiceKind::EatIn {
+                        let dwell = rand::thread_rng().gen_range(10.0..=20.0);
+                        commands.entity(delivery.patron).insert(DiningTimer(Timer::from_seconds(dwell, TimerMode::Once)));
+                    } else if let Ok((_, patron, _, _)) = patron_query.get(delivery.patron) {
+                        commands.spawn((
+                            SpeechBubble {
+                                owner: delivery.patron,
+                                craving: patron.craving,
+                                kind: SpeechKind::ToGo,
+                            },
+                            Transform::default(),
+                            VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
+                            Visibility::Visible,
+                            GlobalTransform::default(),
+                        ));
                     }
                     commands.entity(delivery.patron).remove::<FoodRequest>();
                     commands.entity(delivery.food).despawn();

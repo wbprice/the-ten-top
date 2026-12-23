@@ -1,7 +1,8 @@
 use bevy::prelude::*;
 use rand::Rng;
 use crate::common::{Position, Dimensions, EntityName, Movement};
-use crate::patron::{Patron, Craving, PatronState, ThoughtBubble, SpeechBubble, SpeechKind, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest, OrderTimer};
+use crate::patron::{Patron, Craving, PatronState, ThoughtBubble, SpeechBubble, SpeechKind, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest, OrderTimer, MealChoice, MealChoiceKind, DiningTimer};
+use crate::table::{Table, Seated};
 use crate::register::{Register, RegisterQueue, WaitingQueue};
 use crate::food::craving_color;
 use crate::game_state::PatronSpawnerTimer;
@@ -47,6 +48,10 @@ pub fn patron_leaving_system(
         (Entity, &mut Patron, &mut Movement, &Position),
         Without<crate::common::Despawning>,
     >,
+    time: Res<Time>,
+    meal_choice_query: Query<&MealChoice>,
+    mut dining_timer_query: Query<&mut DiningTimer>,
+    seated_query: Query<&Seated>,
 ) {
     let window = window_query.iter().next().expect("Window not found");
     let half_width = window.width() / 2.0;
@@ -54,10 +59,41 @@ pub fn patron_leaving_system(
     for (entity, mut patron, mut movement, pos) in patron_query.iter_mut() {
         match patron.state {
             PatronState::Dining => {
+                // Eat-in patrons stay seated until their dwell timer finishes
+                // and they hold a seat; take-to-go patrons leave immediately.
+                // The dwell timer only ticks once the patron has arrived at
+                // the seat (within 1.0 of the movement target), so walking
+                // time does not eat into the meal.
+                let leave = match meal_choice_query.get(entity) {
+                    Ok(choice) => match choice.0 {
+                        MealChoiceKind::TakeToGo => true,
+                        MealChoiceKind::EatIn => {
+                            let arrived = movement
+                                .target
+                                .is_some_and(|t| Vec2::new(pos.x, pos.y).distance(t) <= 1.0);
+                            if arrived {
+                                if let Ok(mut timer) = dining_timer_query.get_mut(entity) {
+                                    timer.0.tick(time.delta());
+                                }
+                            }
+                            seated_query.get(entity).is_ok()
+                                && arrived
+                                && dining_timer_query
+                                    .get(entity)
+                                    .is_ok_and(|t| t.0.is_finished())
+                        }
+                    },
+                    Err(_) => true,
+                };
+                if !leave {
+                    continue;
+                }
                 patron.state = PatronState::Leaving;
                 // QueuePosition takes precedence over Movement.target in
                 // patron_movement_system; drop it so the exit target is used.
                 commands.entity(entity).remove::<QueuePosition>();
+                commands.entity(entity).remove::<Seated>();
+                commands.entity(entity).remove::<DiningTimer>();
                 movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
             }
             PatronState::Leaving => {
@@ -66,6 +102,47 @@ pub fn patron_leaving_system(
                 }
             }
             _ => {}
+        }
+    }
+}
+
+pub fn seat_assignment_system(
+    mut commands: Commands,
+    mut patron_query: Query<(Entity, &Patron, Option<&MealChoice>, Option<&Seated>, &mut Movement)>,
+    table_query: Query<(Entity, &Table)>,
+) {
+    let mut taken: std::collections::HashSet<(Entity, usize)> = patron_query
+        .iter()
+        .filter_map(|(_, _, _, seated, _)| seated.map(|s| (s.table, s.seat_index)))
+        .collect();
+
+    for (entity, patron, meal_choice, seated, mut movement) in patron_query.iter_mut() {
+        if patron.state != PatronState::Dining || seated.is_some() {
+            continue;
+        }
+        if !matches!(meal_choice, Some(MealChoice(MealChoiceKind::EatIn))) {
+            continue;
+        }
+        let mut assigned = false;
+        for (table_entity, table) in table_query.iter() {
+            if assigned {
+                break;
+            }
+            for seat_index in 0..table.seat_positions.len() {
+                if !taken.contains(&(table_entity, seat_index)) {
+                    commands.entity(entity).insert(Seated {
+                        table: table_entity,
+                        seat_index,
+                    });
+                    // Walk to the seat: Movement.target drives patron_movement_system.
+                    movement.target = Some(table.seat_positions[seat_index]);
+                    // QueuePosition takes precedence over Movement.target; drop it.
+                    commands.entity(entity).remove::<QueuePosition>();
+                    taken.insert((table_entity, seat_index));
+                    assigned = true;
+                    break;
+                }
+            }
         }
     }
 }
@@ -263,6 +340,7 @@ pub fn speech_bubble_render_system(
         let mark = match bubble.kind {
             SpeechKind::Question => "?",
             SpeechKind::Ok => "OK",
+            SpeechKind::ToGo => "TO GO",
         };
         commands.entity(bubble_entity)
             .insert(crate::common::BubbleRendered)

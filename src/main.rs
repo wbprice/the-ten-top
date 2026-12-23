@@ -5,6 +5,7 @@ mod common;
 mod food;
 mod ingredient;
 mod cutting_board;
+mod table;
 mod recipe;
 mod game_state;
 mod patron;
@@ -38,11 +39,15 @@ fn main() {
         .register_type::<crate::patron::QueueVariance>()
         .register_type::<crate::patron::FoodRequest>()
         .register_type::<OrderTimer>()
+        .register_type::<patron::MealChoice>()
+        .register_type::<patron::DiningTimer>()
         .register_type::<food::Food>()
         .register_type::<food::FoodSpawner>()
         .register_type::<ingredient::Ingredient>()
         .register_type::<ingredient::IngredientSpawner>()
         .register_type::<cutting_board::CuttingBoard>()
+        .register_type::<table::Table>()
+        .register_type::<table::Seated>()
         .register_type::<Money>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
@@ -57,7 +62,11 @@ fn main() {
         .add_systems(Update, (
             handle_input.run_if(in_state(GameStates::TitleScreen)),
             patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::patron_leaving_system.run_if(in_state(GameStates::LevelOne)),
+            (
+                patron::systems::seat_assignment_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::patron_leaving_system.run_if(in_state(GameStates::LevelOne)),
+            )
+                .chain(),
             patron::systems::patron_spawning_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::thought_bubble_timer_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::thought_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
@@ -204,6 +213,37 @@ pub fn spawn_initial_scene(
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.8, 0.5, 0.3, 1.0)))),
         Transform::from_xyz(256.0, 200.0, 0.0),
     ));
+
+    // Spawn tables in the bottom half: one 2-seat, one 4-seat, one 6-seat.
+    // Widths fit the seat row (56px spacing); heights are capped at 64px.
+    for (x, y, seats, width, height) in [
+        (-160.0, -120.0, 2, 56.0, 64.0),
+        (0.0, -140.0, 4, 96.0, 64.0),
+        (160.0, -120.0, 6, 144.0, 64.0),
+    ] {
+        let table_seat_positions = table::seat_positions(Vec2::new(x, y), seats);
+        commands.spawn((
+            Position { x, y },
+            Dimensions { width, height },
+            table::Table {
+                seats,
+                seat_positions: table_seat_positions.clone(),
+            },
+            Mesh2d(mesh_assets.add(Rectangle::new(width, height))),
+            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.5, 0.35, 0.2, 1.0)))),
+            Transform::from_xyz(x, y, 0.0),
+        ));
+        // Seat markers: a circle mesh at each seat position.
+        for seat_pos in table_seat_positions {
+            commands.spawn((
+                Position { x: seat_pos.x, y: seat_pos.y },
+                Dimensions { width: 32.0, height: 32.0 },
+                Mesh2d(mesh_assets.add(Circle::new(16.0))),
+                MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.9, 0.9, 0.9, 1.0)))),
+                Transform::from_xyz(seat_pos.x, seat_pos.y, -1.0),
+            ));
+        }
+    }
 
     // Spawn 2 workers in the top half
     for i in 0..2 {
