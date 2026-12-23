@@ -62,6 +62,7 @@ fn main() {
         .add_systems(Update, (
             handle_input.run_if(in_state(GameStates::TitleScreen)),
             patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::patron_patience_system.run_if(in_state(GameStates::LevelOne)),
             (
                 patron::systems::seat_assignment_system.run_if(in_state(GameStates::LevelOne)),
                 patron::systems::patron_leaving_system.run_if(in_state(GameStates::LevelOne)),
