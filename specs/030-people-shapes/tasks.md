@@ -1,0 +1,7 @@
+# Tasks: People-Shaped Characters
+
+- [ ] Task 1: `src/main.rs` — Replace the shared 32x64 rectangle `mesh_handle` with a helper `fn spawn_person(parent: &mut ChildBuilder, color: Color)` that spawns two children: a `Circle::new(16.0)` head at `Transform::from_xyz(0.0, 18.0, 0.0)` and a `Rectangle::new(32.0, 36.0)` body at `Transform::from_xyz(0.0, -10.0, 0.0)`, both using the given color. Remove the `mesh_handle` field from `spawn_initial_scene`. | Verify: `cargo check` passes.
+- [ ] Task 2: `src/main.rs` — In the initial worker spawn, remove `Mesh2d`/`MeshMaterial2d` from the tuple and spawn children via `.with_children(|parent| spawn_person(parent, blue))` (red for patrons, blue for workers). Keep `Position`, `Dimensions`, `Movement`, `Transform` on the parent. | Verify: `cargo check` passes.
+- [ ] Task 3: `src/patron/systems.rs` — In `patron_spawning_system`, remove `Mesh2d`/`MeshMaterial2d` from the tuple and spawn red head/body children via `.with_children(|parent| spawn_person(parent, red))` (helper shared from `src/common` or duplicated locally as needed). | Verify: `cargo check` passes.
+- [ ] Task 4: Manual acceptance — Run `cargo run`. All patrons and workers render as head-over-body figures (red patrons, blue workers) that move together; no single-rectangle blocks remain. | Verify: manual.
+- [ ] Task 5: `BACKLOG.md` — Check off "Characters are people shaped: have clear heads and bodies". | Verify: `grep` shows the item checked.
