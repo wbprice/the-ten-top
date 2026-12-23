@@ -38,12 +38,15 @@ fn main() {
         .register_type::<OrderTimer>()
         .register_type::<food::Food>()
         .register_type::<food::FoodSpawner>()
+        .register_type::<ingredient::Ingredient>()
+        .register_type::<ingredient::IngredientSpawner>()
         .register_type::<Money>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
             spawn_initial_scene,
             init_patron_spawner_timer,
             init_food_spawner_timer,
+            init_ingredient_spawner_timer,
             init_money,
             setup_money_counter,
             splash_page::despawn_title_screen,
@@ -63,6 +66,7 @@ fn main() {
             patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
             food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
+            ingredient::systems::ingredient_spawner_system.run_if(in_state(GameStates::LevelOne)),
             (
                 patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
                 patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
@@ -96,6 +100,10 @@ fn init_patron_spawner_timer(mut commands: Commands) {
 
 fn init_food_spawner_timer(mut commands: Commands) {
     commands.insert_resource(food::FoodSpawnerTimer::default());
+}
+
+fn init_ingredient_spawner_timer(mut commands: Commands) {
+    commands.insert_resource(ingredient::IngredientSpawnerTimer::default());
 }
 
 fn init_money(mut commands: Commands) {
@@ -172,6 +180,16 @@ pub fn spawn_initial_scene(
         Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.2, 0.6, 0.2, 1.0)))),
         Transform::from_xyz(0.0, 200.0, 0.0),
+    ));
+
+    // Spawn the Ingredient Spawner beside the Food Spawner
+    commands.spawn((
+        Position { x: 128.0, y: 200.0 },
+        Dimensions { width: 48.0, height: 48.0 },
+        ingredient::IngredientSpawner,
+        Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
+        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.6, 0.6, 0.2, 1.0)))),
+        Transform::from_xyz(128.0, 200.0, 0.0),
     ));
 
     // Spawn 2 workers in the top half
