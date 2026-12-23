@@ -142,6 +142,17 @@ pub fn patron_patience_system(
                 commands.entity(entity).remove::<FoodRequest>();
                 commands.entity(entity).remove::<OrderTimer>();
                 movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
+                commands.spawn((
+                    SpeechBubble {
+                        owner: entity,
+                        craving: patron.craving,
+                        kind: SpeechKind::TooSlow,
+                    },
+                    Transform::default(),
+                    VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
+                    Visibility::Visible,
+                    GlobalTransform::default(),
+                ));
                 Some(entity)
             } else {
                 None
@@ -418,6 +429,7 @@ pub fn speech_bubble_render_system(
             SpeechKind::Question => "?",
             SpeechKind::Ok => "OK",
             SpeechKind::ToGo => "TO GO",
+            SpeechKind::TooSlow => "too slow",
         };
         commands.entity(bubble_entity)
             .insert(crate::common::BubbleRendered)

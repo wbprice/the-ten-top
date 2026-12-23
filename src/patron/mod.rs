@@ -39,6 +39,7 @@ pub enum SpeechKind {
     Question,
     Ok,
     ToGo,
+    TooSlow,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
