@@ -446,10 +446,18 @@ pub fn register_queue_system(
 
 pub fn patron_ordering_system(
     mut commands: Commands,
-    register_query: Query<&RegisterQueue>,
+    register_query: Query<(&RegisterQueue, &Position)>,
     mut patron_query: Query<(Entity, &mut Patron, &Position, Option<&QueuePosition>)>,
+    mut worker_query: Query<(
+        Entity,
+        &mut crate::worker::Worker,
+        &mut Movement,
+        &Position,
+        Option<&crate::worker::Delivery>,
+        Option<&crate::worker::Serving>,
+    )>,
 ) {
-    for queue in register_query.iter() {
+    for (queue, _reg_pos) in register_query.iter() {
         let Some(&front_ent) = queue.queue.first() else {
             continue;
         };
@@ -479,6 +487,19 @@ pub fn patron_ordering_system(
                     Visibility::Visible,
                     GlobalTransform::default(),
                 ));
+                // Assign the first available employee to the register.
+                if let Some((_, reg_pos)) = register_query.iter().next() {
+                    for (worker_ent, mut worker, mut movement, _worker_pos, delivery, serving) in worker_query.iter_mut() {
+                        if !worker.is_busy && delivery.is_none() && serving.is_none() {
+                            movement.target = Some(Vec2::new(reg_pos.x, reg_pos.y));
+                            commands.entity(worker_ent).insert(crate::worker::Serving {
+                                patron: front_ent,
+                                craving: patron.craving,
+                            });
+                            break;
+                        }
+                    }
+                }
             }
         } else if patron.state != PatronState::Ordering {
             commands.entity(front_ent).remove::<FoodRequest>();
