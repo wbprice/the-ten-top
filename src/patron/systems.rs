@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use rand::Rng;
 use crate::common::{Position, Dimensions, EntityName, Movement};
-use crate::patron::{Patron, Craving, PatronState, ThoughtBubble, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest, OrderTimer};
+use crate::patron::{Patron, Craving, PatronState, ThoughtBubble, SpeechBubble, SpeechKind, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest, OrderTimer};
 use crate::register::{Register, RegisterQueue, WaitingQueue};
 use crate::food::craving_color;
 use crate::game_state::PatronSpawnerTimer;
@@ -246,6 +246,57 @@ pub fn thought_bubble_visibility_system(
         visibility_timer.0.tick(time.delta());
         if visibility_timer.0.just_finished() {
             commands.entity(entity).insert(Visibility::Hidden);
+        }
+    }
+}
+
+pub fn speech_bubble_render_system(
+    mut commands: Commands,
+    bubble_query: Query<(Entity, &SpeechBubble, &Transform), (Without<Mesh2d>, Without<crate::common::BubbleRendered>)>,
+    mut mesh_assets: ResMut<Assets<Mesh>>,
+    mut material_assets: ResMut<Assets<ColorMaterial>>,
+) {
+    for (bubble_entity, bubble, _transform) in bubble_query.iter() {
+        let mark = match bubble.kind {
+            SpeechKind::Question => "?",
+            SpeechKind::Ok => "OK",
+        };
+        commands.entity(bubble_entity)
+            .insert(crate::common::BubbleRendered)
+            .with_children(|parent| {
+                parent.spawn((
+                    Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
+                    MeshMaterial2d(material_assets.add(Color::WHITE)),
+                    Transform::from_xyz(0.0, 0.0, 0.0),
+                ));
+                parent.spawn((
+                    Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
+                    MeshMaterial2d(material_assets.add(craving_color(bubble.craving))),
+                    Transform::from_xyz(-10.0, 0.0, 1.0),
+                ));
+                parent.spawn((
+                    Text2d::new(mark),
+                    TextFont {
+                        font_size: FontSize::Px(20.0),
+                        ..Default::default()
+                    },
+                    TextColor(Color::BLACK),
+                    Transform::from_xyz(12.0, 0.0, 1.0),
+                ));
+            });
+    }
+}
+
+pub fn speech_bubble_follow_system(
+    mut bubble_query: Query<(&SpeechBubble, &mut Transform)>,
+    owner_query: Query<&Transform, Without<SpeechBubble>>,
+) {
+    for (bubble, mut bubble_transform) in bubble_query.iter_mut() {
+        if let Ok(owner_transform) = owner_query.get(bubble.owner) {
+            bubble_transform.translation.x = owner_transform.translation.x;
+            bubble_transform.translation.y = owner_transform.translation.y + 60.0;
+            bubble_transform.translation.z = owner_transform.translation.z + 1.0;
+            bubble_transform.scale = Vec3::ONE;
         }
     }
 }
