@@ -9,3 +9,4 @@
 - [x] Task 7: Manual acceptance — Run `cargo run`. Three tables render in the bottom half, sized 48/64/80. Delivered patrons split: ~half show a "TO GO" bubble and walk off immediately; ~half sit (5–10s) then walk off. | Verify: manual.
 - [x] Task 8: `BACKLOG.md` — Check off "Add table entities of various sizes that have 2-6 seats". | Verify: `grep` shows the item checked.
 - [x] Task 9: `src/main.rs` — In `spawn_initial_scene`, spawn a 32px circle mesh (`Circle::new(16.0)`, light gray, z = -1) at every seat position computed for each table, so seats are visible around the table. | Verify: `cargo check` passes.
+- [x] Task 10: `src/table/mod.rs` + `src/main.rs` — Space seats 56px apart center-to-center (24px gap between 32px seat circles) and widen tables so the seat row fits: 56x56 for 2 seats, 96x96 for 4, 144x144 for 6. | Verify: `cargo check` passes.

@@ -16,12 +16,14 @@ pub fn seat_positions(center: Vec2, seats: usize, half_height: f32) -> Vec<Vec2>
     let top_count = (seats + 1) / 2;
     let bottom_count = seats / 2;
     let mut positions = Vec::with_capacity(seats);
+    // 56px center-to-center spacing leaves a 24px gap between the
+    // 32px seat circles (diameter 32), so seating is comfortable.
     for i in 0..top_count {
-        let x_offset = (i as f32 - (top_count as f32 - 1.0) / 2.0) * 32.0;
+        let x_offset = (i as f32 - (top_count as f32 - 1.0) / 2.0) * 56.0;
         positions.push(Vec2::new(center.x + x_offset, center.y + half_height + 16.0));
     }
     for i in 0..bottom_count {
-        let x_offset = (i as f32 - (bottom_count as f32 - 1.0) / 2.0) * 32.0;
+        let x_offset = (i as f32 - (bottom_count as f32 - 1.0) / 2.0) * 56.0;
         positions.push(Vec2::new(center.x + x_offset, center.y - half_height - 16.0));
     }
     positions

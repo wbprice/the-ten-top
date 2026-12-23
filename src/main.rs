@@ -216,9 +216,9 @@ pub fn spawn_initial_scene(
 
     // Spawn tables in the bottom half: one 2-seat, one 4-seat, one 6-seat.
     for (x, y, seats, size) in [
-        (-160.0, -120.0, 2, 48.0),
-        (0.0, -140.0, 4, 64.0),
-        (160.0, -120.0, 6, 80.0),
+        (-160.0, -120.0, 2, 56.0),
+        (0.0, -140.0, 4, 96.0),
+        (160.0, -120.0, 6, 144.0),
     ] {
         let table_seat_positions = table::seat_positions(Vec2::new(x, y), seats, size / 2.0);
         commands.spawn((
