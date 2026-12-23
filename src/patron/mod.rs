@@ -34,6 +34,19 @@ pub struct ThoughtBubble {
     pub owner: Entity,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum SpeechKind {
+    Question,
+    Ok,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct SpeechBubble {
+    pub owner: Entity,
+    pub craving: Craving,
+    pub kind: SpeechKind,
+}
+
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct VisibilityTimer(pub Timer);
 
