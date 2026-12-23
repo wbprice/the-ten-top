@@ -37,6 +37,6 @@ free worker walks to the mess, cleans it, and the mess is removed.
 - Multiple messes per seat.
 
 ## Decisions (answered 2026-12-23)
-1. Spawn chance: 50% — a seated patron leaves a mess on leaving.
+1. Spawn chance: 30% — a seated patron leaves a mess on leaving.
 2. Cleaning priority: oldest mess first (FIFO).
 3. Mess rendering: 16x16 brown square placeholder at the seat position.
