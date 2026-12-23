@@ -52,6 +52,9 @@ pub fn patron_leaving_system(
     meal_choice_query: Query<&MealChoice>,
     mut dining_timer_query: Query<&mut DiningTimer>,
     seated_query: Query<&Seated>,
+    table_query: Query<&Table>,
+    mut mesh_assets: ResMut<Assets<Mesh>>,
+    mut material_assets: ResMut<Assets<ColorMaterial>>,
 ) {
     let window = window_query.iter().next().expect("Window not found");
     let half_width = window.width() / 2.0;
@@ -88,12 +91,31 @@ pub fn patron_leaving_system(
                 if !leave {
                     continue;
                 }
+                // Capture the seat before removing Seated, so a mess can
+                // be spawned there.
+                let seated = seated_query.get(entity).ok().cloned();
                 patron.state = PatronState::Leaving;
                 // QueuePosition takes precedence over Movement.target in
                 // patron_movement_system; drop it so the exit target is used.
                 commands.entity(entity).remove::<QueuePosition>();
                 commands.entity(entity).remove::<Seated>();
                 commands.entity(entity).remove::<DiningTimer>();
+                if let Some(seated) = seated {
+                    if rand::thread_rng().gen_bool(0.30) {
+                        if let Ok(table) = table_query.get(seated.table) {
+                            if let Some(seat_pos) = table.seat_positions.get(seated.seat_index) {
+                                commands.spawn((
+                                    crate::mess::Mess::default(),
+                                    Position { x: seat_pos.x, y: seat_pos.y },
+                                    Dimensions { width: 16.0, height: 16.0 },
+                                    Mesh2d(mesh_assets.add(Rectangle::new(16.0, 16.0))),
+                                    MeshMaterial2d(material_assets.add(Color::srgb(0.45, 0.3, 0.15))),
+                                    Transform::from_xyz(seat_pos.x, seat_pos.y, 0.0),
+                                ));
+                            }
+                        }
+                    }
+                }
                 movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
             }
             PatronState::Leaving => {
