@@ -8,6 +8,11 @@ pub enum IngredientKind {
     Cheese,
     Lettuce,
     Bun,
+    Patty,
+    Shell,
+    GroundBeef,
+    Crust,
+    TomatoSauce,
 }
 
 #[derive(Component, Reflect, Clone, Debug)]
@@ -33,5 +38,10 @@ pub fn ingredient_color(kind: IngredientKind) -> Color {
         IngredientKind::Cheese => Color::srgb(1.0, 0.9, 0.2),
         IngredientKind::Lettuce => Color::srgb(0.3, 0.8, 0.3),
         IngredientKind::Bun => Color::srgb(0.9, 0.7, 0.4),
+        IngredientKind::Patty => Color::srgb(0.4, 0.2, 0.1),
+        IngredientKind::Shell => Color::srgb(0.9, 0.8, 0.5),
+        IngredientKind::GroundBeef => Color::srgb(0.5, 0.3, 0.2),
+        IngredientKind::Crust => Color::srgb(0.85, 0.65, 0.35),
+        IngredientKind::TomatoSauce => Color::srgb(0.8, 0.1, 0.1),
     }
 }
