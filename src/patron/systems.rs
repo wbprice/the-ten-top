@@ -110,50 +110,64 @@ pub fn patron_patience_system(
     mut commands: Commands,
     time: Res<Time>,
     window_query: Query<&Window>,
-    mut patron_query: Query<(Entity, &mut Patron, &mut Movement, &Position)>,
+    mut set: ParamSet<(
+        Query<(Entity, &mut Patron, &mut Movement, &Position), With<Patron>>,
+        Query<(Entity, &mut crate::worker::Worker, &mut Movement, Option<&crate::worker::Delivery>, Option<&crate::worker::Serving>), With<crate::worker::Worker>>,
+    )>,
     mut register_query: Query<(&mut RegisterQueue, &mut WaitingQueue)>,
-    mut worker_query: Query<(Entity, &mut crate::worker::Worker, &mut Movement, Option<&crate::worker::Delivery>, Option<&crate::worker::Serving>)>,
 ) {
     let window = window_query.iter().next().expect("Window not found");
     let half_width = window.width() / 2.0;
     let dt = time.delta_secs();
 
-    for (entity, mut patron, mut movement, pos) in patron_query.iter_mut() {
-        if !matches!(
-            patron.state,
-            PatronState::Queuing | PatronState::Ordering | PatronState::Waiting
-        ) {
-            continue;
+    // Collect expired patrons first so the two ParamSet queries are
+    // never borrowed mutably at the same time.
+    let expired: Vec<Entity> = set
+        .p0()
+        .iter_mut()
+        .filter_map(|(entity, mut patron, mut movement, pos)| {
+            if !matches!(
+                patron.state,
+                PatronState::Queuing | PatronState::Ordering | PatronState::Waiting
+            ) {
+                return None;
+            }
+            patron.patience = (patron.patience - 5.0 * dt).max(0.0);
+            if patron.patience <= 0.0 {
+                patron.state = PatronState::Leaving;
+                // QueuePosition takes precedence over Movement.target in
+                // patron_movement_system; drop it so the exit target is used.
+                commands.entity(entity).remove::<QueuePosition>();
+                commands.entity(entity).remove::<QueueVariance>();
+                commands.entity(entity).remove::<FoodRequest>();
+                commands.entity(entity).remove::<OrderTimer>();
+                movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
+                Some(entity)
+            } else {
+                None
+            }
+        })
+        .collect();
+
+    for entity in expired {
+        // Free the queue slots so others advance.
+        for (mut order_queue, mut waiting_queue) in register_query.iter_mut() {
+            order_queue.queue.retain(|&e| e != entity);
+            waiting_queue.queue.retain(|&e| e != entity);
         }
-        patron.patience = (patron.patience - 5.0 * dt).max(0.0);
-        if patron.patience <= 0.0 {
-            patron.state = PatronState::Leaving;
-            // QueuePosition takes precedence over Movement.target in
-            // patron_movement_system; drop it so the exit target is used.
-            commands.entity(entity).remove::<QueuePosition>();
-            commands.entity(entity).remove::<QueueVariance>();
-            commands.entity(entity).remove::<FoodRequest>();
-            commands.entity(entity).remove::<OrderTimer>();
-            // Free the queue slots so others advance, and cancel any
-            // worker assignment referencing this patron.
-            for (mut order_queue, mut waiting_queue) in register_query.iter_mut() {
-                order_queue.queue.retain(|&e| e != entity);
-                waiting_queue.queue.retain(|&e| e != entity);
+        // Cancel any worker assignment referencing this patron.
+        for (worker_ent, mut worker, mut worker_movement, delivery, serving) in set.p1().iter_mut() {
+            if delivery.is_some_and(|d| d.patron == entity) {
+                commands.entity(worker_ent).remove::<crate::worker::Delivery>();
+                // Keep is_busy until home so the worker is not
+                // reassigned mid-return (same as worker_delivery_system's
+                // cancel path); the food stays at the spawner.
+                worker_movement.target = Some(worker.home);
             }
-            for (worker_ent, mut worker, mut worker_movement, delivery, serving) in worker_query.iter_mut() {
-                if delivery.is_some_and(|d| d.patron == entity) {
-                    commands.entity(worker_ent).remove::<crate::worker::Delivery>();
-                    // Keep is_busy until home so the worker is not
-                    // reassigned mid-return (same as worker_delivery_system's
-                    // cancel path); the food stays at the spawner.
-                    worker_movement.target = Some(worker.home);
-                }
-                if serving.is_some_and(|s| s.patron == entity) {
-                    commands.entity(worker_ent).remove::<crate::worker::Serving>();
-                    worker_movement.target = None;
-                }
+            if serving.is_some_and(|s| s.patron == entity) {
+                commands.entity(worker_ent).remove::<crate::worker::Serving>();
+                worker_movement.target = None;
             }
-            movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
         }
     }
 }
