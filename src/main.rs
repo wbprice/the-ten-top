@@ -41,6 +41,7 @@ fn main() {
         .register_type::<food::FoodSpawner>()
         .register_type::<ingredient::Ingredient>()
         .register_type::<ingredient::IngredientSpawner>()
+        .register_type::<cutting_board::CuttingBoard>()
         .register_type::<Money>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
@@ -191,6 +192,16 @@ pub fn spawn_initial_scene(
         Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.6, 0.6, 0.2, 1.0)))),
         Transform::from_xyz(128.0, 200.0, 0.0),
+    ));
+
+    // Spawn a Cutting Board beside the Ingredient Spawner
+    commands.spawn((
+        Position { x: 256.0, y: 200.0 },
+        Dimensions { width: 64.0, height: 64.0 },
+        cutting_board::CuttingBoard::default(),
+        Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
+        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.8, 0.5, 0.3, 1.0)))),
+        Transform::from_xyz(256.0, 200.0, 0.0),
     ));
 
     // Spawn 2 workers in the top half
