@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 use crate::common::Role;
+use crate::patron::Craving;
 
 pub mod systems;
 
@@ -15,6 +16,12 @@ pub struct Delivery {
     pub food: Entity,
     pub patron: Entity,
     pub carried: bool,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Serving {
+    pub patron: Entity,
+    pub craving: Craving,
 }
 
 
