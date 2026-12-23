@@ -13,7 +13,7 @@
 - [x] Implement a money system. A money counter is displayed in the top left. It starts at zero. Every time a worker makes an order, the money counter goes up by 10. In the future, food items will cost different amounts of money.
 - [ ] There should be speech bubbles in addition to thought bubbles. Speech bubbles are used to model conversation between patrons and workers. There are many use cases for this, but here is the first: When a patron is making an order, the speech bubble contains an icon related to the craving and a question mark emoji. The worker responds by displaying a speech bubble with the craving and the OK emoji.
 - [x] Thought bubbles should appear roughly half as frequently as they do now
-- [ ] Create ingredient spawners. Ingredient spawners behave the same as food spawners, but produce ingredient entities instead of food items
+- [x] Create ingredient spawners. Ingredient spawners behave the same as food spawners, but produce ingredient entities instead of food items
 - [ ] Create cutting boards. Cutting boards hold one or more ingredients and are required to create food items
 - [ ] Create ingredient -> food graph so recipes can be performed
 - [ ] Scale up the number of patron names to 200
