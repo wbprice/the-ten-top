@@ -4,7 +4,35 @@ use crate::patron::{Patron, PatronState, FoodRequest};
 use crate::register::WaitingQueue;
 use crate::food::Food;
 use crate::game_state::Money;
-use crate::worker::{Worker, Delivery};
+use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
+use crate::worker::{Worker, Delivery, Serving};
+
+pub fn worker_serving_system(
+    mut commands: Commands,
+    register_query: Query<&Position, With<crate::register::Register>>,
+    mut worker_query: Query<(Entity, &mut Movement, &Position, &Serving)>,
+) {
+    let Some(reg_pos) = register_query.iter().next() else {
+        return;
+    };
+    for (worker_ent, mut movement, worker_pos, serving) in worker_query.iter_mut() {
+        if Vec2::new(worker_pos.x, worker_pos.y).distance(Vec2::new(reg_pos.x, reg_pos.y)) <= 1.0 {
+            commands.spawn((
+                SpeechBubble {
+                    owner: worker_ent,
+                    craving: serving.craving,
+                    kind: SpeechKind::Ok,
+                },
+                Transform::default(),
+                VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
+                Visibility::Visible,
+                GlobalTransform::default(),
+            ));
+            commands.entity(worker_ent).remove::<Serving>();
+            movement.target = None;
+        }
+    }
+}
 
 pub fn worker_delivery_system(
     mut commands: Commands,
