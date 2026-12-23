@@ -5,6 +5,7 @@ mod common;
 mod food;
 mod ingredient;
 mod cutting_board;
+mod recipe;
 mod game_state;
 mod patron;
 mod splash_page;
