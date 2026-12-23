@@ -33,3 +33,19 @@ pub const RECIPES: &[Recipe] = &[
         ],
     },
 ];
+
+pub fn match_recipe(contents: &mut Vec<IngredientKind>) -> Option<Craving> {
+    for recipe in RECIPES {
+        if !recipe.ingredients.iter().all(|need| contents.contains(need)) {
+            continue;
+        }
+        // Consume one occurrence of each required ingredient.
+        for need in recipe.ingredients {
+            if let Some(pos) = contents.iter().position(|k| k == need) {
+                contents.remove(pos);
+            }
+        }
+        return Some(recipe.craving);
+    }
+    None
+}
