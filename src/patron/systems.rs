@@ -52,7 +52,7 @@ pub fn patron_leaving_system(
     meal_choice_query: Query<&MealChoice>,
     mut dining_timer_query: Query<&mut DiningTimer>,
     seated_query: Query<&Seated>,
-    table_query: Query<&Table>,
+    table_query: Query<(&Table, &Position)>,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
 ) {
@@ -102,17 +102,15 @@ pub fn patron_leaving_system(
                 commands.entity(entity).remove::<DiningTimer>();
                 if let Some(seated) = seated {
                     if rand::thread_rng().gen_bool(0.30) {
-                        if let Ok(table) = table_query.get(seated.table) {
-                            if let Some(seat_pos) = table.seat_positions.get(seated.seat_index) {
-                                commands.spawn((
-                                    crate::mess::Mess::default(),
-                                    Position { x: seat_pos.x, y: seat_pos.y },
-                                    Dimensions { width: 16.0, height: 16.0 },
-                                    Mesh2d(mesh_assets.add(Rectangle::new(16.0, 16.0))),
-                                    MeshMaterial2d(material_assets.add(Color::srgb(0.45, 0.3, 0.15))),
-                                    Transform::from_xyz(seat_pos.x, seat_pos.y, 0.0),
-                                ));
-                            }
+                        if let Ok((_, table_pos)) = table_query.get(seated.table) {
+                            commands.spawn((
+                                crate::mess::Mess::default(),
+                                Position { x: table_pos.x, y: table_pos.y },
+                                Dimensions { width: 16.0, height: 16.0 },
+                                Mesh2d(mesh_assets.add(Rectangle::new(16.0, 16.0))),
+                                MeshMaterial2d(material_assets.add(Color::srgb(0.45, 0.3, 0.15))),
+                                Transform::from_xyz(table_pos.x, table_pos.y, 0.0),
+                            ));
                         }
                     }
                 }

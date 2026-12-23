@@ -6,7 +6,7 @@ free worker walks to the mess, cleans it, and the mess is removed.
 
 ## Behavior
 - WHEN a patron finishes eating (Dining -> Leaving) at a seated
-  table THE SYSTEM SHALL spawn a `Mess` entity at the seat position
+  table THE SYSTEM SHALL spawn a `Mess` entity at the table's center
   with probability decided below, rendered as a small placeholder
   mesh (e.g. a 16x16 brown square).
 - WHEN a worker is free (not `is_busy`, no `Delivery`/`Serving`,
@@ -21,7 +21,7 @@ free worker walks to the mess, cleans it, and the mess is removed.
 
 ## Edge Cases & Errors
 - A mess spawned at a seat that is then reused: the mess is an
-  independent entity at the seat position; the seat is free for the
+  independent entity at the table's center; the seat is free for the
   next patron immediately. Cleaning does not block the seat.
 - A worker cleaning a mess that was already cleaned (despawned):
   the assignment is cancelled (worker returns home, `is_busy`
@@ -39,4 +39,4 @@ free worker walks to the mess, cleans it, and the mess is removed.
 ## Decisions (answered 2026-12-23)
 1. Spawn chance: 30% — a seated patron leaves a mess on leaving.
 2. Cleaning priority: oldest mess first (FIFO).
-3. Mess rendering: 16x16 brown square placeholder at the seat position.
+3. Mess rendering: 16x16 brown square placeholder at the table's center.
