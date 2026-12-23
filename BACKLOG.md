@@ -31,3 +31,4 @@
 - [ ] Sidewalk graphics
 - [ ] Food graphics
 - [ ] Ingredient graphics 
+- [x] Patrons that are waiting in line to get food will run out of patience when patience goes down to 0. They will walk off screen and despawn
