@@ -18,11 +18,18 @@ free worker walks to the mess, cleans it, and the mess is removed.
   worker home (same return-home pattern as delivery).
 - WHEN a worker is assigned to a mess THE SYSTEM SHALL mark it
   claimed so no second worker is sent to the same mess.
+- WHEN a Dining eat-in patron is seeking a seat THE SYSTEM SHALL
+  NOT assign them to a table that has a `Mess` entity at its
+  position; the patron remains unseated and is reconsidered each
+  frame until the mess is cleaned or another table is free.
+- A mess blocks its table from the moment it spawns until it is
+  despawned by a cleaning worker, whether or not it is claimed.
 
 ## Edge Cases & Errors
 - A mess spawned at a seat that is then reused: the mess is an
-  independent entity at the table's center; the seat is free for the
-  next patron immediately. Cleaning does not block the seat.
+  independent entity at the table's center; the seat is freed
+  immediately, but the table is blocked from seating until the
+  mess is cleaned (see Behavior above).
 - A worker cleaning a mess that was already cleaned (despawned):
   the assignment is cancelled (worker returns home, `is_busy`
   cleared on arrival).
@@ -40,3 +47,6 @@ free worker walks to the mess, cleans it, and the mess is removed.
 1. Spawn chance: 30% — a seated patron leaves a mess on leaving.
 2. Cleaning priority: oldest mess first (FIFO).
 3. Mess rendering: 16x16 brown square placeholder at the table's center.
+4. Messy-table seating: the whole table is blocked while a mess is
+   present (mess is at the table center, so it is not per-seat);
+   the patron waits unseated, as when all tables are full.

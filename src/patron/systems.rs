@@ -206,11 +206,18 @@ pub fn patron_patience_system(
 pub fn seat_assignment_system(
     mut commands: Commands,
     mut patron_query: Query<(Entity, &Patron, Option<&MealChoice>, Option<&Seated>, &mut Movement)>,
-    table_query: Query<(Entity, &Table)>,
+    table_query: Query<(Entity, &Table, &Position)>,
+    mess_query: Query<(&crate::mess::Mess, &Position)>,
 ) {
     let mut taken: std::collections::HashSet<(Entity, usize)> = patron_query
         .iter()
         .filter_map(|(_, _, _, seated, _)| seated.map(|s| (s.table, s.seat_index)))
+        .collect();
+    // Messes are spawned at the table's center, so a mess blocks its
+    // whole table from seating until a worker cleans it.
+    let messy_positions: Vec<Vec2> = mess_query
+        .iter()
+        .map(|(_, pos)| Vec2::new(pos.x, pos.y))
         .collect();
 
     for (entity, patron, meal_choice, seated, mut movement) in patron_query.iter_mut() {
@@ -221,9 +228,15 @@ pub fn seat_assignment_system(
             continue;
         }
         let mut assigned = false;
-        for (table_entity, table) in table_query.iter() {
+        for (table_entity, table, table_pos) in table_query.iter() {
             if assigned {
                 break;
+            }
+            if messy_positions
+                .iter()
+                .any(|m| m.distance(Vec2::new(table_pos.x, table_pos.y)) <= 1.0)
+            {
+                continue;
             }
             for seat_index in 0..table.seat_positions.len() {
                 if !taken.contains(&(table_entity, seat_index)) {
