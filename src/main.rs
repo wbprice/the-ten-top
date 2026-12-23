@@ -68,6 +68,9 @@ fn main() {
                 patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
             )
                 .chain(),
+        ))
+        .add_systems(Update, (
+            worker_systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
             worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
             worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
             money_counter_system.run_if(in_state(GameStates::LevelOne)),
