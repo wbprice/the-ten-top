@@ -131,7 +131,7 @@ pub fn thought_bubble_timer_system(
     let mut rng = rand::thread_rng();
 
     for (entity, _) in missing_timer_query.iter() {
-        let duration = rng.gen_range(3.0..7.0);
+        let duration = rng.gen_range(6.0..14.0);
         commands.entity(entity).insert(BubbleTimer {
             timer: Timer::from_seconds(duration, TimerMode::Repeating),
             current_bubble: None,
@@ -166,7 +166,7 @@ pub fn thought_bubble_timer_system(
             // Show bubble and reset its internal timer
             commands.entity(bubble_ent).insert((Visibility::Visible, VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once))));
 
-            let new_duration = rng.gen_range(3.0..7.0);
+            let new_duration = rng.gen_range(6.0..14.0);
             bubble_timer.timer.set_duration(std::time::Duration::from_secs_f32(new_duration));
             bubble_timer.timer.reset();
         }
