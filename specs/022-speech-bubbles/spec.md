@@ -28,15 +28,9 @@ with a question mark, and the worker answers with the craving and an OK mark.
 
 ## Out of Scope
 - Speech bubbles for other conversations (greetings, thanks, etc.).
-- Real text/font rendering for `?` / `OK` — use the existing colored-icon
-  style (craving color square) plus a distinct marker (e.g. white/yellow
-  square) unless emoji rendering is trivially available.
 - Worker movement toward the register to speak.
 
-## Open Questions (blocking)
-1. How to render the `?` and `OK` marks — emoji text (`Text2d` with `?`/`OK`)
-   or a distinct colored square next to the craving icon?
-2. Worker bubble trigger: on `OrderTimer` finish (patron -> `Waiting`), or
-   when a worker is assigned/picks up the food?
-3. Should the patron's bubble persist through the whole `OrderTimer` (3-8s)
-   or show briefly at order start?
+## Decisions (answered 2026-12-22)
+1. Render `?` / `OK` as `Text2d` beside the craving icon (true to backlog).
+2. Worker responds when the `OrderTimer` finishes (patron -> `Waiting`).
+3. Patron bubble is brief: visible 2s at order start, not the full timer.
