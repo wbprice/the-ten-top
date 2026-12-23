@@ -3,6 +3,7 @@ use bevy::ui::{Node, Val, AlignItems, JustifyContent, Display, FlexDirection, Ui
 use rand::Rng;
 mod common;
 mod food;
+mod ingredient;
 mod game_state;
 mod patron;
 mod splash_page;
