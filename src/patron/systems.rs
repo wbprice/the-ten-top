@@ -111,6 +111,8 @@ pub fn patron_patience_system(
     time: Res<Time>,
     window_query: Query<&Window>,
     mut patron_query: Query<(Entity, &mut Patron, &mut Movement, &Position)>,
+    mut register_query: Query<(&mut RegisterQueue, &mut WaitingQueue)>,
+    mut worker_query: Query<(Entity, &mut crate::worker::Worker, &mut Movement, Option<&crate::worker::Delivery>, Option<&crate::worker::Serving>)>,
 ) {
     let window = window_query.iter().next().expect("Window not found");
     let half_width = window.width() / 2.0;
@@ -132,6 +134,25 @@ pub fn patron_patience_system(
             commands.entity(entity).remove::<QueueVariance>();
             commands.entity(entity).remove::<FoodRequest>();
             commands.entity(entity).remove::<OrderTimer>();
+            // Free the queue slots so others advance, and cancel any
+            // worker assignment referencing this patron.
+            for (mut order_queue, mut waiting_queue) in register_query.iter_mut() {
+                order_queue.queue.retain(|&e| e != entity);
+                waiting_queue.queue.retain(|&e| e != entity);
+            }
+            for (worker_ent, mut worker, mut worker_movement, delivery, serving) in worker_query.iter_mut() {
+                if delivery.is_some_and(|d| d.patron == entity) {
+                    commands.entity(worker_ent).remove::<crate::worker::Delivery>();
+                    // Keep is_busy until home so the worker is not
+                    // reassigned mid-return (same as worker_delivery_system's
+                    // cancel path); the food stays at the spawner.
+                    worker_movement.target = Some(worker.home);
+                }
+                if serving.is_some_and(|s| s.patron == entity) {
+                    commands.entity(worker_ent).remove::<crate::worker::Serving>();
+                    worker_movement.target = None;
+                }
+            }
             movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
         }
     }
