@@ -25,7 +25,7 @@ pub enum Craving {
 pub struct Patron {
     pub state: PatronState,
     pub hunger: f32,
-    pub patience: u8,
+    pub patience: f32,
     pub craving: Craving,
 }
 

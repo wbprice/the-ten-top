@@ -106,6 +106,37 @@ pub fn patron_leaving_system(
     }
 }
 
+pub fn patron_patience_system(
+    mut commands: Commands,
+    time: Res<Time>,
+    window_query: Query<&Window>,
+    mut patron_query: Query<(Entity, &mut Patron, &mut Movement, &Position)>,
+) {
+    let window = window_query.iter().next().expect("Window not found");
+    let half_width = window.width() / 2.0;
+    let dt = time.delta_secs();
+
+    for (entity, mut patron, mut movement, pos) in patron_query.iter_mut() {
+        if !matches!(
+            patron.state,
+            PatronState::Queuing | PatronState::Ordering | PatronState::Waiting
+        ) {
+            continue;
+        }
+        patron.patience = (patron.patience - 5.0 * dt).max(0.0);
+        if patron.patience <= 0.0 {
+            patron.state = PatronState::Leaving;
+            // QueuePosition takes precedence over Movement.target in
+            // patron_movement_system; drop it so the exit target is used.
+            commands.entity(entity).remove::<QueuePosition>();
+            commands.entity(entity).remove::<QueueVariance>();
+            commands.entity(entity).remove::<FoodRequest>();
+            commands.entity(entity).remove::<OrderTimer>();
+            movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
+        }
+    }
+}
+
 pub fn seat_assignment_system(
     mut commands: Commands,
     mut patron_query: Query<(Entity, &Patron, Option<&MealChoice>, Option<&Seated>, &mut Movement)>,
@@ -184,7 +215,7 @@ pub fn patron_spawning_system(
                 Patron {
                     state: PatronState::Idle,
                     hunger: 50.0,
-                    patience: 50,
+                    patience: 50.0,
                     craving: cravings[rng.gen_range(0..4)],
                 },
                 Transform::from_xyz(x, y, 0.0),

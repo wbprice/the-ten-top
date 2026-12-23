@@ -291,7 +291,7 @@ pub fn spawn_initial_scene(
                 Patron {
                     state: PatronState::Idle,
                     hunger: 50.0,
-                    patience: 50,
+                    patience: 50.0,
                     craving: cravings[rng.gen_range(0..4)],
                 },
                 Transform::from_xyz(x, y, 0.0),

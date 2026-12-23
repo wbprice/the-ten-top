@@ -36,7 +36,7 @@ post-meal `Leaving` patron.
   delivery is cancelled (`Delivery` removed, `is_busy` reset via
   the existing cancel path in `worker_delivery_system` when the
   patron is no longer in the `WaitingQueue`).
-- Patience is a `u8` starting at 50; the rate and any
+- Patience is a `f32` starting at 50.0; the rate and any
   `Queuing`-only vs all-waiting-states scope are decided below.
 
 ## Out of Scope
