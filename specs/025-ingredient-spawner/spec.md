@@ -30,10 +30,7 @@ one ingredient at a time.
 - Workers picking up ingredients.
 - Ingredient graphics beyond a placeholder color per kind.
 
-## Blocking Questions
-1. Which ingredient kinds exist? Options: (a) a fixed enum of 4
-   (e.g. `Tomato`, `Cheese`, `Lettuce`, `Bun`) with one placeholder color
-   each; (b) one generic `Ingredient` with no kind distinction yet,
-   deferring kinds to the recipe-graph spec.
-2. Should the ingredient spawner spawn at the same rate as the food
-   spawner (every 6 seconds), or a different interval?
+## Decisions (answered 2026-12-23)
+1. Four ingredient kinds: `Tomato`, `Cheese`, `Lettuce`, `Bun` — a
+   closed enum, one placeholder color each, mirroring `Craving`.
+2. Same spawn interval as the food spawner: every 6 seconds.
