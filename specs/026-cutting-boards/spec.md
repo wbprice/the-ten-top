@@ -14,7 +14,8 @@ created from them (recipe graph, spec 027).
   and a capacity (e.g. 4 ingredients).
 - WHEN an ingredient is placed on a cutting board THE SYSTEM SHALL
   append its `IngredientKind` to `contents` (up to capacity) and
-  remove the ingredient entity from the spawner.
+  remove the ingredient entity from the spawner. (Placement deferred
+  — see Decisions; this spec only creates the board.)
 - WHEN a cutting board is full (contents length == capacity) THE
   SYSTEM SHALL accept no further ingredients.
 
@@ -31,10 +32,8 @@ created from them (recipe graph, spec 027).
 - Multiple cutting boards (one for LevelOne; more is a future option).
 - Cutting board graphics beyond a placeholder rectangle.
 
-## Blocking Questions
-1. How do ingredients get onto a board in this spec? Options:
-   (a) No placement yet — this spec only creates the board entity and
-   its `contents` capacity, leaving placement to a later worker
-   behavior spec; (b) auto-place: when an ingredient spawns, it is
-   placed on the board immediately if there is room.
-2. Board capacity: 4 ingredients (one of each kind), or larger?
+## Decisions (answered 2026-12-23)
+1. No placement in this spec — the board entity and its `contents`
+   capacity only. Placement is deferred to a later worker behavior
+   spec; the placement behavior above is the intended contract.
+2. Board capacity: 3 ingredients.
