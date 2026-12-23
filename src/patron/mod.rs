@@ -38,7 +38,20 @@ pub struct ThoughtBubble {
 pub enum SpeechKind {
     Question,
     Ok,
+    ToGo,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum MealChoiceKind {
+    EatIn,
+    TakeToGo,
+}
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct MealChoice(pub MealChoiceKind);
+
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct DiningTimer(pub Timer);
 
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct SpeechBubble {
