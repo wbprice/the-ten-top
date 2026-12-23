@@ -12,4 +12,22 @@
 - [ ] After a worker gives the patron the food item, they walk off screen. The worker and food item are despawned.
 - [x] Implement a money system. A money counter is displayed in the top left. It starts at zero. Every time a worker makes an order, the money counter goes up by 10. In the future, food items will cost different amounts of money.
 - [ ] There should be speech bubbles in addition to thought bubbles. Speech bubbles are used to model conversation between patrons and workers. There are many use cases for this, but here is the first: When a patron is making an order, the speech bubble contains an icon related to the craving and a question mark emoji. The worker responds by displaying a speech bubble with the craving and the OK emoji.
-- [ ] Thought bubbles should appear roughly half as frequently as they do now
+- [x] Thought bubbles should appear roughly half as frequently as they do now
+- [ ] Create ingredient spawners. Ingredient spawners behave the same as food spawners, but produce ingredient entities instead of food items
+- [ ] Create cutting boards. Cutting boards hold one or more ingredients and are required to create food items
+- [ ] Create ingredient -> food graph so recipes can be performed
+- [ ] Scale up the number of patron names to 200
+- [ ] Add table entities of various sizes that have 2-6 seats
+- [ ] Characters are people shaped: have clear heads and bodies
+- [ ] Patrons sometimes messes, workers need to clean them up
+- [ ] Trash cans exist to clean up messes
+- [ ] Sometimes the trash needs to be taken out
+- [ ] Day-time system
+- [ ] Wage system for employees
+- [ ] Month-time system, need to pay rent
+- [ ] A-star navigation around impassable objects
+- [ ] Food truck graphics
+- [ ] Counter graphics
+- [ ] Sidewalk graphics
+- [ ] Food graphics
+- [ ] Ingredient graphics 
