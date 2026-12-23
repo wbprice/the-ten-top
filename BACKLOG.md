@@ -18,7 +18,7 @@
 - [x] Create ingredient -> food graph so recipes can be performed
 - [x] Scale up the number of patron names to 200
 - [x] Add table entities of various sizes that have 2-6 seats
-- [ ] Characters are people shaped: have clear heads and bodies
+- [x] Characters are people shaped: have clear heads and bodies
 - [ ] Patrons sometimes messes, workers need to clean them up
 - [ ] Trash cans exist to clean up messes
 - [ ] Sometimes the trash needs to be taken out

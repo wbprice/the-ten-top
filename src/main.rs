@@ -160,9 +160,6 @@ pub fn spawn_initial_scene(
     mut name_pool: ResMut<NamePool>,
 ) {
     let _window = window_query.iter().next().expect("Window not found");
-    // Create a rectangle mesh
-    let rect = Rectangle::new(32.0, 64.0);
-    let mesh_handle = mesh_assets.add(rect);
 
     // Spawn the Register in the center of the screen
     commands.spawn((
@@ -249,22 +246,32 @@ pub fn spawn_initial_scene(
     for i in 0..2 {
         let x = -100.0 + (i as f32 * 100.0);
         let y = 100.0;
-        let mut commands = commands.spawn((
-            Position { x, y },
-            Dimensions { width: 32.0, height: 64.0 },
-            Worker {
-                role: Role::Server,
-                is_busy: false,
-                home: Vec2::new(x, y),
-            },
-            Movement { speed: 100.0, direction: 0.0, target: None },
-            Mesh2d(mesh_handle.clone()),
-            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)))),
-            Transform::from_xyz(x, y, 0.0),
-        ));
+        let worker_id = commands
+            .spawn((
+                Position { x, y },
+                Dimensions { width: 32.0, height: 64.0 },
+                Worker {
+                    role: Role::Server,
+                    is_busy: false,
+                    home: Vec2::new(x, y),
+                },
+                Movement { speed: 100.0, direction: 0.0, target: None },
+                Transform::from_xyz(x, y, 0.0),
+            ))
+            .id();
+        commands
+            .entity(worker_id)
+            .with_children(|parent| {
+                common::spawn_person(
+                    parent,
+                    Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)),
+                    &mut mesh_assets,
+                    &mut material_assets,
+                );
+            });
 
-        let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Worker {}", i));
-        commands.insert(EntityName(name));
+        let name = name_pool.get_unique_name(worker_id).unwrap_or_else(|| format!("Worker {}", i));
+        commands.entity(worker_id).insert(EntityName(name));
     }
 
     // Spawn 3 patrons in the bottom half
@@ -276,23 +283,33 @@ pub fn spawn_initial_scene(
         let x = -100.0 + (i as f32 * 100.0);
         let y = -100.0;
 
-        let mut commands = commands.spawn((
-            Position { x, y },
-            Dimensions { width: 32.0, height: 64.0 },
-            Patron {
-                state: PatronState::Idle,
-                hunger: 50.0,
-                patience: 50,
-                craving: cravings[rng.gen_range(0..4)],
-            },
-            Mesh2d(mesh_handle.clone()),
-            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)))),
-            Transform::from_xyz(x, y, 0.0),
-            Movement { speed, direction, target: None },
-        ));
+        let patron_id = commands
+            .spawn((
+                Position { x, y },
+                Dimensions { width: 32.0, height: 64.0 },
+                Patron {
+                    state: PatronState::Idle,
+                    hunger: 50.0,
+                    patience: 50,
+                    craving: cravings[rng.gen_range(0..4)],
+                },
+                Transform::from_xyz(x, y, 0.0),
+                Movement { speed, direction, target: None },
+            ))
+            .id();
+        commands
+            .entity(patron_id)
+            .with_children(|parent| {
+                common::spawn_person(
+                    parent,
+                    Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)),
+                    &mut mesh_assets,
+                    &mut material_assets,
+                );
+            });
 
-        let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Patron {}", i));
-        commands.insert(EntityName(name));
+        let name = name_pool.get_unique_name(patron_id).unwrap_or_else(|| format!("Patron {}", i));
+        commands.entity(patron_id).insert(EntityName(name));
     }
 }
 

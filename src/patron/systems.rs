@@ -177,23 +177,33 @@ pub fn patron_spawning_system(
             -half_height + 32.0
         };
 
-        let mut commands = commands.spawn((
-            Position { x, y },
-            Dimensions { width: 32.0, height: 64.0 },
-            Patron {
-                state: PatronState::Idle,
-                hunger: 50.0,
-                patience: 50,
-                craving: cravings[rng.gen_range(0..4)],
-            },
-            Mesh2d(mesh_assets.add(Rectangle::new(32.0, 64.0))),
-            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)))),
-            Transform::from_xyz(x, y, 0.0),
-            Movement { speed, direction, target: None },
-        ));
+        let patron_id = commands
+            .spawn((
+                Position { x, y },
+                Dimensions { width: 32.0, height: 64.0 },
+                Patron {
+                    state: PatronState::Idle,
+                    hunger: 50.0,
+                    patience: 50,
+                    craving: cravings[rng.gen_range(0..4)],
+                },
+                Transform::from_xyz(x, y, 0.0),
+                Movement { speed, direction, target: None },
+            ))
+            .id();
+        commands
+            .entity(patron_id)
+            .with_children(|parent| {
+                crate::common::spawn_person(
+                    parent,
+                    Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)),
+                    &mut mesh_assets,
+                    &mut material_assets,
+                );
+            });
 
-        let name = name_pool.get_unique_name(commands.id()).unwrap_or_else(|| format!("Patron {}", rng.gen_range(0..100)));
-        commands.insert(EntityName(name));
+        let name = name_pool.get_unique_name(patron_id).unwrap_or_else(|| format!("Patron {}", rng.gen_range(0..100)));
+        commands.entity(patron_id).insert(EntityName(name));
     }
 }
 

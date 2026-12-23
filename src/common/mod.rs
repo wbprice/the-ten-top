@@ -37,3 +37,24 @@ pub enum Role {
 }
 
 pub mod name_pool;
+
+/// Spawns a person-shaped figure as children of the given parent:
+/// a circular head above a rectangular body. Children inherit the
+/// parent's `Transform`, so the figure moves with it.
+pub fn spawn_person(
+    parent: &mut bevy::ecs::relationship::RelatedSpawnerCommands<bevy::ecs::hierarchy::ChildOf>,
+    color: Color,
+    mesh_assets: &mut Assets<Mesh>,
+    material_assets: &mut Assets<ColorMaterial>,
+) {
+    parent.spawn((
+        Mesh2d(mesh_assets.add(Circle::new(16.0))),
+        MeshMaterial2d(material_assets.add(color)),
+        Transform::from_xyz(0.0, 18.0, 0.0),
+    ));
+    parent.spawn((
+        Mesh2d(mesh_assets.add(Rectangle::new(32.0, 36.0))),
+        MeshMaterial2d(material_assets.add(color)),
+        Transform::from_xyz(0.0, -10.0, 0.0),
+    ));
+}
