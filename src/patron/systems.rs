@@ -189,6 +189,7 @@ pub fn patron_spawning_system(
                 },
                 Transform::from_xyz(x, y, 0.0),
                 Movement { speed, direction, target: None },
+                Visibility::default(),
             ))
             .id();
         commands

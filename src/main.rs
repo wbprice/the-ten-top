@@ -257,6 +257,7 @@ pub fn spawn_initial_scene(
                 },
                 Movement { speed: 100.0, direction: 0.0, target: None },
                 Transform::from_xyz(x, y, 0.0),
+                Visibility::default(),
             ))
             .id();
         commands
@@ -295,6 +296,7 @@ pub fn spawn_initial_scene(
                 },
                 Transform::from_xyz(x, y, 0.0),
                 Movement { speed, direction, target: None },
+                Visibility::default(),
             ))
             .id();
         commands
