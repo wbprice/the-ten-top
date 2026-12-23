@@ -12,6 +12,7 @@ mod patron;
 mod splash_page;
 mod worker;
 mod register;
+mod mess;
 
 use common::{Position, Dimensions, Role, Movement, name_pool::NamePool};
 use game_state::{GameStates, PatronSpawnerTimer, Money};
