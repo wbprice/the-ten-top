@@ -19,6 +19,11 @@ use rand::Rng;
 use ten_top::common::name_pool::NamePool;
 use ten_top::common::{Dimensions, EntityName, Movement, Position, Role};
 use ten_top::cutting_board;
+use ten_top::day::systems::{
+    DayClockText, day_clock_system, day_clock_ui_system, day_close_patrons_system,
+    day_close_workers_system,
+};
+use ten_top::day::{self, DayClock, DayPhase};
 use ten_top::food;
 use ten_top::game_state::{GameStates, MessSpawnChance, Money, PatronSpawnerTimer};
 use ten_top::ingredient;
@@ -68,6 +73,8 @@ pub fn build_app() -> App {
         .register_type::<ten_top::trash_can::TrashCan>()
         .register_type::<ten_top::trash_can::TrashLevel>()
         .register_type::<ten_top::trash_can::TakingOut>()
+        .register_type::<DayClock>()
+        .register_type::<DayPhase>()
         .register_type::<Money>()
         .register_type::<MessSpawnChance>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
@@ -76,6 +83,8 @@ pub fn build_app() -> App {
         .insert_resource(Money::default())
         .insert_resource(MessSpawnChance::default())
         .insert_resource(ten_top::trash_can::TrashLevel::default())
+        .insert_resource(DayClock::default())
+        .insert_resource(DayPhase::default())
         .add_systems(Startup, spawn_fake_window);
     app
 }
@@ -91,45 +100,58 @@ pub fn register_systems(app: &mut App) {
     app.add_systems(
         Update,
         (
-            patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::patron_patience_system.run_if(in_state(GameStates::LevelOne)),
             (
-                patron::systems::seat_assignment_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::patron_leaving_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::patron_patience_system.run_if(in_state(GameStates::LevelOne)),
+                (
+                    patron::systems::seat_assignment_system.run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::patron_leaving_system.run_if(in_state(GameStates::LevelOne)),
+                )
+                    .chain(),
+                patron::systems::patron_spawning_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+                patron::systems::thought_bubble_timer_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::thought_bubble_follow_system
+                    .run_if(in_state(GameStates::LevelOne)),
+                patron::systems::thought_bubble_render_system
+                    .run_if(in_state(GameStates::LevelOne)),
+                patron::systems::thought_bubble_visibility_system
+                    .run_if(in_state(GameStates::LevelOne)),
+                patron::systems::entity_name_render_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::name_cleanup_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::hunger_gain_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+                patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
+                food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
+                ingredient::systems::ingredient_spawner_system
+                    .run_if(in_state(GameStates::LevelOne)),
+                (
+                    patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
+                )
+                    .chain(),
             )
                 .chain(),
-            patron::systems::patron_spawning_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::thought_bubble_timer_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::thought_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::thought_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::thought_bubble_visibility_system
-                .run_if(in_state(GameStates::LevelOne)),
-            patron::systems::entity_name_render_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::name_cleanup_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::hunger_gain_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
-            food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
-            ingredient::systems::ingredient_spawner_system.run_if(in_state(GameStates::LevelOne)),
             (
-                patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
+                worker::systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
+                worker::systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
+                worker::systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
+                worker::systems::worker_take_out_system.run_if(in_state(GameStates::LevelOne)),
+                worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
+                day_clock_system.run_if(in_state(GameStates::LevelOne)),
+                day_close_patrons_system.run_if(in_state(GameStates::LevelOne)),
+                day_close_workers_system.run_if(in_state(GameStates::LevelOne)),
+                day_clock_ui_system.run_if(in_state(GameStates::LevelOne)),
             )
                 .chain(),
-        ),
-    )
-    .add_systems(
-        Update,
-        (
-            worker::systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
-            worker::systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
-            worker::systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
-            worker::systems::worker_take_out_system.run_if(in_state(GameStates::LevelOne)),
-            worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::speech_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
-        ),
+        )
+            .chain(),
     );
 }
 
@@ -158,12 +180,38 @@ pub fn spawn_scene(app: &mut App) {
             init_patron_spawner_timer,
             init_food_spawner_timer,
             init_ingredient_spawner_timer,
+            setup_day_clock,
         ),
     );
 }
 
 fn init_patron_spawner_timer(mut commands: Commands) {
     commands.insert_resource(PatronSpawnerTimer::default());
+}
+
+fn setup_day_clock(mut commands: Commands) {
+    commands
+        .spawn((Node {
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            align_items: AlignItems::FlexEnd,
+            justify_content: JustifyContent::FlexEnd,
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            margin: UiRect::all(Val::Px(16.0)),
+            ..Default::default()
+        },))
+        .with_children(|parent| {
+            parent.spawn((
+                DayClockText,
+                Text::new(day::format_clock(1, 0.0)),
+                TextFont {
+                    font_size: FontSize::Px(24.0),
+                    ..Default::default()
+                },
+                TextColor(Color::WHITE),
+            ));
+        });
 }
 
 fn init_food_spawner_timer(mut commands: Commands) {
@@ -244,7 +292,10 @@ fn spawn_scene_system(
 
     // Trash can beside the tables.
     commands.spawn((
-        Position { x: 320.0, y: -120.0 },
+        Position {
+            x: 320.0,
+            y: -120.0,
+        },
         Dimensions {
             width: 32.0,
             height: 32.0,

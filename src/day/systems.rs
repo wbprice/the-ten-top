@@ -1,0 +1,172 @@
+use crate::common::{Despawning, Movement, Position};
+use crate::day::{DAY_LENGTH, DayClock, DayPhase, format_clock};
+use crate::game_state::{MessSpawnChance, PatronSpawnerTimer};
+use crate::patron::{
+    DiningTimer, FoodRequest, MealChoice, MealChoiceKind, OrderTimer, Patron, PatronState,
+    QueuePosition, QueueVariance,
+};
+use crate::register::{RegisterQueue, WaitingQueue};
+use crate::table::Seated;
+use crate::trash_can::{TakingOut, TrashLevel};
+use crate::worker::{Cleaning, Delivery, Serving, Worker};
+use bevy::prelude::*;
+use rand::Rng;
+
+/// Marker for the HUD clock text entity.
+#[derive(Component)]
+pub struct DayClockText;
+
+/// Advances the day while `Open`; when the day runs out, freezes the clock
+/// and switches to `Closing`. When `Closing` and everyone has gone home,
+/// starts the next day.
+pub fn day_clock_system(
+    time: Res<Time>,
+    mut clock: ResMut<DayClock>,
+    mut phase: ResMut<DayPhase>,
+    patrons: Query<&Patron, Without<Despawning>>,
+    workers: Query<(&Worker, &Movement, &Position)>,
+    mut spawner_timer: Option<ResMut<PatronSpawnerTimer>>,
+    mut trash_level: ResMut<TrashLevel>,
+) {
+    match *phase {
+        DayPhase::Open => {
+            clock.elapsed += time.delta_secs();
+            if clock.elapsed >= DAY_LENGTH {
+                clock.elapsed = DAY_LENGTH;
+                *phase = DayPhase::Closing;
+            }
+        }
+        DayPhase::Closing => {
+            let no_patrons = patrons.iter().count() == 0;
+            let all_workers_home = workers.iter().all(|(w, m, pos)| {
+                !w.is_busy && m.target.is_none() && Vec2::new(pos.x, pos.y).distance(w.home) <= 1.0
+            });
+            if no_patrons && all_workers_home {
+                clock.day += 1;
+                clock.elapsed = 0.0;
+                *phase = DayPhase::Open;
+                if let Some(timer) = spawner_timer.as_mut() {
+                    **timer = PatronSpawnerTimer::default();
+                }
+                trash_level.0 = 0;
+            }
+        }
+    }
+}
+
+/// Sends patrons offscreen when the day closes. Runs only while
+/// `Closing`; idempotent so it can run every frame.
+pub fn day_close_patrons_system(
+    mut commands: Commands,
+    phase: Res<DayPhase>,
+    window_query: Query<&Window>,
+    mut patron_query: Query<(Entity, &mut Patron, &mut Movement, &Position)>,
+    mut register_query: Query<(&mut RegisterQueue, &mut WaitingQueue)>,
+    seated_query: Query<&Seated>,
+    table_query: Query<(&crate::table::Table, &Position)>,
+    mut mesh_assets: ResMut<Assets<Mesh>>,
+    mut material_assets: ResMut<Assets<ColorMaterial>>,
+    mess_chance: Res<MessSpawnChance>,
+    meal_choice_query: Query<&MealChoice>,
+) {
+    if *phase != DayPhase::Closing {
+        return;
+    }
+    let half_width = window_query
+        .iter()
+        .next()
+        .map(|w| w.width() / 2.0)
+        .unwrap_or(640.0);
+
+    for (entity, mut patron, mut movement, pos) in patron_query.iter_mut() {
+        if patron.state == PatronState::Leaving {
+            continue;
+        }
+        // Seated EatIn diners still leave the usual mess/carry split.
+        let seated = seated_query.get(entity).ok().cloned();
+        if let Some(seated) = seated {
+            let is_eat_in = meal_choice_query
+                .get(entity)
+                .is_ok_and(|c| c.0 == MealChoiceKind::EatIn);
+            if is_eat_in && rand::thread_rng().gen_bool(mess_chance.0 as f64) {
+                if let Ok((_, table_pos)) = table_query.get(seated.table) {
+                    commands.spawn((
+                        crate::mess::Mess::default(),
+                        Position {
+                            x: table_pos.x,
+                            y: table_pos.y,
+                        },
+                        crate::common::Dimensions {
+                            width: 16.0,
+                            height: 16.0,
+                        },
+                        Mesh2d(mesh_assets.add(Rectangle::new(16.0, 16.0))),
+                        MeshMaterial2d(material_assets.add(Color::srgb(0.95, 0.8, 0.2))),
+                        Transform::from_xyz(table_pos.x, table_pos.y, 1.0),
+                    ));
+                }
+            }
+        }
+        patron.state = PatronState::Leaving;
+        commands.entity(entity).remove::<QueuePosition>();
+        commands.entity(entity).remove::<QueueVariance>();
+        commands.entity(entity).remove::<FoodRequest>();
+        commands.entity(entity).remove::<OrderTimer>();
+        commands.entity(entity).remove::<DiningTimer>();
+        commands.entity(entity).remove::<Seated>();
+        movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
+    }
+
+    // Clear queue membership so register systems don't resurrect them.
+    for (mut order_queue, mut waiting_queue) in register_query.iter_mut() {
+        order_queue.queue.clear();
+        waiting_queue.queue.clear();
+    }
+}
+
+/// Sends workers home when the day closes. Runs only while `Closing`;
+/// idempotent so it can run every frame.
+pub fn day_close_workers_system(
+    mut commands: Commands,
+    phase: Res<DayPhase>,
+    mut worker_query: Query<(
+        Entity,
+        &mut Worker,
+        &mut Movement,
+        Option<&Delivery>,
+        Option<&Serving>,
+        Option<&Cleaning>,
+        Option<&TakingOut>,
+    )>,
+) {
+    if *phase != DayPhase::Closing {
+        return;
+    }
+    for (entity, worker, mut movement, delivery, serving, cleaning, taking_out) in
+        worker_query.iter_mut()
+    {
+        if delivery.is_some() {
+            commands.entity(entity).remove::<Delivery>();
+        }
+        if serving.is_some() {
+            commands.entity(entity).remove::<Serving>();
+        }
+        if cleaning.is_some() {
+            commands.entity(entity).remove::<Cleaning>();
+        }
+        if taking_out.is_some() {
+            commands.entity(entity).remove::<TakingOut>();
+        }
+        movement.target = Some(worker.home);
+    }
+}
+
+/// Updates the HUD clock text only when the formatted string changes.
+pub fn day_clock_ui_system(clock: Res<DayClock>, mut query: Query<&mut Text, With<DayClockText>>) {
+    let expected = format_clock(clock.day, clock.elapsed);
+    for mut text in query.iter_mut() {
+        if text.0 != expected {
+            text.0 = expected.clone();
+        }
+    }
+}

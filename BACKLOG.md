@@ -22,7 +22,7 @@
 - [x] Patrons sometimes messes, workers need to clean them up
 - [x] Trash cans exist to clean up messes
 - [x] Sometimes the trash needs to be taken out
-- [ ] Day-time system
+- [x] Day-time system
 - [ ] Wage system for employees
 - [ ] Month-time system, need to pay rent
 - [ ] A-star navigation around impassable objects

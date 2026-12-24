@@ -3,6 +3,7 @@
 // unaffected; tests use `ten_top::...` paths.
 pub mod common;
 pub mod cutting_board;
+pub mod day;
 pub mod food;
 pub mod game_state;
 pub mod ingredient;

@@ -1,26 +1,27 @@
 use bevy::prelude::*;
-use bevy::ui::{Node, Val, AlignItems, JustifyContent, Display, FlexDirection, UiRect};
+use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, UiRect, Val};
 use rand::Rng;
 mod common;
-mod food;
-mod ingredient;
 mod cutting_board;
-mod table;
-mod recipe;
+mod day;
+mod food;
 mod game_state;
-mod patron;
-mod splash_page;
-mod worker;
-mod register;
+mod ingredient;
 mod mess;
+mod patron;
+mod recipe;
+mod register;
+mod splash_page;
+mod table;
 mod trash_can;
+mod worker;
 
-use common::{Position, Dimensions, Role, Movement, name_pool::NamePool};
-use game_state::{GameStates, PatronSpawnerTimer, Money, MessSpawnChance};
 use common::EntityName;
-use patron::{Patron, ThoughtBubble, BubbleTimer, Craving, PatronState, OrderTimer};
-use worker::{Worker, systems as worker_systems};
+use common::{Dimensions, Movement, Position, Role, name_pool::NamePool};
+use game_state::{GameStates, MessSpawnChance, Money, PatronSpawnerTimer};
+use patron::{BubbleTimer, Craving, OrderTimer, Patron, PatronState, ThoughtBubble};
 use register::{Register, RegisterQueue};
+use worker::{Worker, systems as worker_systems};
 
 fn main() {
     App::new()
@@ -53,57 +54,91 @@ fn main() {
         .register_type::<trash_can::TrashCan>()
         .register_type::<trash_can::TrashLevel>()
         .register_type::<trash_can::TakingOut>()
+        .register_type::<day::DayClock>()
+        .register_type::<day::DayPhase>()
         .register_type::<Money>()
         .add_systems(Startup, splash_page::setup_splash_page)
-        .add_systems(OnEnter(GameStates::LevelOne), (
-            spawn_initial_scene,
-            init_patron_spawner_timer,
-            init_food_spawner_timer,
-            init_ingredient_spawner_timer,
-            init_money,
-            init_mess_spawn_chance,
-            init_trash_level,
-            setup_money_counter,
-            splash_page::despawn_title_screen,
-        ))
-        .add_systems(Update, (
-            handle_input.run_if(in_state(GameStates::TitleScreen)),
-            patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::patron_patience_system.run_if(in_state(GameStates::LevelOne)),
+        .add_systems(
+            OnEnter(GameStates::LevelOne),
             (
-                patron::systems::seat_assignment_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::patron_leaving_system.run_if(in_state(GameStates::LevelOne)),
+                spawn_initial_scene,
+                init_patron_spawner_timer,
+                init_food_spawner_timer,
+                init_ingredient_spawner_timer,
+                init_money,
+                init_mess_spawn_chance,
+                init_trash_level,
+                init_day_clock,
+                setup_day_clock,
+                setup_money_counter,
+                splash_page::despawn_title_screen,
+            ),
+        )
+        .add_systems(
+            Update,
+            (
+                (
+                    handle_input.run_if(in_state(GameStates::TitleScreen)),
+                    patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::patron_patience_system.run_if(in_state(GameStates::LevelOne)),
+                    (
+                        patron::systems::seat_assignment_system
+                            .run_if(in_state(GameStates::LevelOne)),
+                        patron::systems::patron_leaving_system
+                            .run_if(in_state(GameStates::LevelOne)),
+                    )
+                        .chain(),
+                    patron::systems::patron_spawning_system
+                        .run_if(in_state(GameStates::LevelOne))
+                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
+                    patron::systems::thought_bubble_timer_system
+                        .run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::thought_bubble_follow_system
+                        .run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::thought_bubble_render_system
+                        .run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::thought_bubble_visibility_system
+                        .run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::entity_name_render_system
+                        .run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::name_cleanup_system.run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::hunger_gain_system
+                        .run_if(in_state(GameStates::LevelOne))
+                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
+                    patron::systems::patron_attraction_system
+                        .run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
+                    food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
+                    ingredient::systems::ingredient_spawner_system
+                        .run_if(in_state(GameStates::LevelOne)),
+                    (
+                        patron::systems::patron_ordering_system
+                            .run_if(in_state(GameStates::LevelOne)),
+                        patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
+                        patron::systems::patron_waiting_system
+                            .run_if(in_state(GameStates::LevelOne)),
+                    )
+                        .chain(),
+                )
+                    .chain(),
+                (
+                    worker_systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
+                    worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
+                    worker_systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
+                    worker_systems::worker_take_out_system.run_if(in_state(GameStates::LevelOne)),
+                    worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
+                    day::systems::day_clock_system.run_if(in_state(GameStates::LevelOne)),
+                    day::systems::day_close_patrons_system.run_if(in_state(GameStates::LevelOne)),
+                    day::systems::day_close_workers_system.run_if(in_state(GameStates::LevelOne)),
+                    day::systems::day_clock_ui_system.run_if(in_state(GameStates::LevelOne)),
+                )
+                    .chain(),
+                money_counter_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::speech_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
             )
                 .chain(),
-            patron::systems::patron_spawning_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::thought_bubble_timer_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::thought_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::thought_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::thought_bubble_visibility_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::entity_name_render_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::name_cleanup_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::hunger_gain_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
-            food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
-            ingredient::systems::ingredient_spawner_system.run_if(in_state(GameStates::LevelOne)),
-            (
-                patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
-            )
-                .chain(),
-        ))
-        .add_systems(Update, (
-            worker_systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
-            worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
-            worker_systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
-            worker_systems::worker_take_out_system.run_if(in_state(GameStates::LevelOne)),
-            worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
-            money_counter_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::speech_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
-        ))
+        )
         .run();
 }
 
@@ -140,23 +175,51 @@ fn init_trash_level(mut commands: Commands) {
     commands.insert_resource(trash_can::TrashLevel::default());
 }
 
+fn init_day_clock(mut commands: Commands) {
+    commands.insert_resource(day::DayClock::default());
+    commands.insert_resource(day::DayPhase::default());
+}
+
+fn setup_day_clock(mut commands: Commands) {
+    commands
+        .spawn((Node {
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            align_items: AlignItems::FlexEnd,
+            justify_content: JustifyContent::FlexEnd,
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            margin: UiRect::all(Val::Px(16.0)),
+            ..Default::default()
+        },))
+        .with_children(|parent| {
+            parent.spawn((
+                day::systems::DayClockText,
+                Text::new(day::format_clock(1, 0.0)),
+                TextFont {
+                    font_size: FontSize::Px(24.0),
+                    ..Default::default()
+                },
+                TextColor(Color::WHITE),
+            ));
+        });
+}
+
 #[derive(Component)]
 pub struct MoneyCounter;
 
 fn setup_money_counter(mut commands: Commands) {
     commands
-        .spawn((
-            Node {
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
-                align_items: AlignItems::FlexStart,
-                justify_content: JustifyContent::FlexStart,
-                display: Display::Flex,
-                flex_direction: FlexDirection::Column,
-                margin: UiRect::all(Val::Px(16.0)),
-                ..Default::default()
-            },
-        ))
+        .spawn((Node {
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            align_items: AlignItems::FlexStart,
+            justify_content: JustifyContent::FlexStart,
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            margin: UiRect::all(Val::Px(16.0)),
+            ..Default::default()
+        },))
         .with_children(|parent| {
             parent.spawn((
                 MoneyCounter,
@@ -182,7 +245,10 @@ pub fn spawn_initial_scene(
     // Spawn the Register in the center of the screen
     commands.spawn((
         Position { x: 0.0, y: 0.0 },
-        Dimensions { width: 32.0, height: 32.0 },
+        Dimensions {
+            width: 32.0,
+            height: 32.0,
+        },
         Register {
             cravings: vec![Craving::Taco, Craving::Pizza],
         },
@@ -201,8 +267,14 @@ pub fn spawn_initial_scene(
 
     // Trash can beside the tables: patrons deposit here after dining in.
     commands.spawn((
-        Position { x: 320.0, y: -120.0 },
-        Dimensions { width: 32.0, height: 32.0 },
+        Position {
+            x: 320.0,
+            y: -120.0,
+        },
+        Dimensions {
+            width: 32.0,
+            height: 32.0,
+        },
         trash_can::TrashCan,
         Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.3, 0.3, 0.3, 1.0)))),
@@ -212,7 +284,10 @@ pub fn spawn_initial_scene(
     // Spawn the Food Spawner at the top of the screen
     commands.spawn((
         Position { x: 0.0, y: 200.0 },
-        Dimensions { width: 48.0, height: 48.0 },
+        Dimensions {
+            width: 48.0,
+            height: 48.0,
+        },
         food::FoodSpawner,
         Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.2, 0.6, 0.2, 1.0)))),
@@ -222,7 +297,10 @@ pub fn spawn_initial_scene(
     // Spawn the Ingredient Spawner beside the Food Spawner
     commands.spawn((
         Position { x: 128.0, y: 200.0 },
-        Dimensions { width: 48.0, height: 48.0 },
+        Dimensions {
+            width: 48.0,
+            height: 48.0,
+        },
         ingredient::IngredientSpawner,
         Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.6, 0.6, 0.2, 1.0)))),
@@ -232,7 +310,10 @@ pub fn spawn_initial_scene(
     // Spawn a Cutting Board beside the Ingredient Spawner
     commands.spawn((
         Position { x: 256.0, y: 200.0 },
-        Dimensions { width: 64.0, height: 64.0 },
+        Dimensions {
+            width: 64.0,
+            height: 64.0,
+        },
         cutting_board::CuttingBoard::default(),
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.8, 0.5, 0.3, 1.0)))),
@@ -261,8 +342,14 @@ pub fn spawn_initial_scene(
         // Seat markers: a circle mesh at each seat position.
         for seat_pos in table_seat_positions {
             commands.spawn((
-                Position { x: seat_pos.x, y: seat_pos.y },
-                Dimensions { width: 32.0, height: 32.0 },
+                Position {
+                    x: seat_pos.x,
+                    y: seat_pos.y,
+                },
+                Dimensions {
+                    width: 32.0,
+                    height: 32.0,
+                },
                 Mesh2d(mesh_assets.add(Circle::new(16.0))),
                 MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.9, 0.9, 0.9, 1.0)))),
                 Transform::from_xyz(seat_pos.x, seat_pos.y, -1.0),
@@ -277,35 +364,47 @@ pub fn spawn_initial_scene(
         let worker_id = commands
             .spawn((
                 Position { x, y },
-                Dimensions { width: 32.0, height: 64.0 },
+                Dimensions {
+                    width: 32.0,
+                    height: 64.0,
+                },
                 Worker {
                     role: Role::Server,
                     is_busy: false,
                     home: Vec2::new(x, y),
                 },
-                Movement { speed: 100.0, direction: 0.0, target: None },
+                Movement {
+                    speed: 100.0,
+                    direction: 0.0,
+                    target: None,
+                },
                 Transform::from_xyz(x, y, 0.0),
                 Visibility::default(),
             ))
             .id();
-        commands
-            .entity(worker_id)
-            .with_children(|parent| {
-                common::spawn_person(
-                    parent,
-                    Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)),
-                    &mut mesh_assets,
-                    &mut material_assets,
-                );
-            });
+        commands.entity(worker_id).with_children(|parent| {
+            common::spawn_person(
+                parent,
+                Color::Srgba(Srgba::new(0.0, 0.0, 1.0, 1.0)),
+                &mut mesh_assets,
+                &mut material_assets,
+            );
+        });
 
-        let name = name_pool.get_unique_name(worker_id).unwrap_or_else(|| format!("Worker {}", i));
+        let name = name_pool
+            .get_unique_name(worker_id)
+            .unwrap_or_else(|| format!("Worker {}", i));
         commands.entity(worker_id).insert(EntityName(name));
     }
 
     // Spawn 3 patrons in the bottom half
     let mut rng = rand::thread_rng();
-    let cravings = [Craving::Taco, Craving::Pizza, Craving::Hamburger, Craving::Fries];
+    let cravings = [
+        Craving::Taco,
+        Craving::Pizza,
+        Craving::Hamburger,
+        Craving::Fries,
+    ];
     for i in 0..3 {
         let direction = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
         let speed = rng.gen_range(50.0..150.0);
@@ -315,7 +414,10 @@ pub fn spawn_initial_scene(
         let patron_id = commands
             .spawn((
                 Position { x, y },
-                Dimensions { width: 32.0, height: 64.0 },
+                Dimensions {
+                    width: 32.0,
+                    height: 64.0,
+                },
                 Patron {
                     state: PatronState::Idle,
                     hunger: 50.0,
@@ -323,27 +425,34 @@ pub fn spawn_initial_scene(
                     craving: cravings[rng.gen_range(0..4)],
                 },
                 Transform::from_xyz(x, y, 0.0),
-                Movement { speed, direction, target: None },
+                Movement {
+                    speed,
+                    direction,
+                    target: None,
+                },
                 Visibility::default(),
             ))
             .id();
-        commands
-            .entity(patron_id)
-            .with_children(|parent| {
-                common::spawn_person(
-                    parent,
-                    Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)),
-                    &mut mesh_assets,
-                    &mut material_assets,
-                );
-            });
+        commands.entity(patron_id).with_children(|parent| {
+            common::spawn_person(
+                parent,
+                Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)),
+                &mut mesh_assets,
+                &mut material_assets,
+            );
+        });
 
-        let name = name_pool.get_unique_name(patron_id).unwrap_or_else(|| format!("Patron {}", i));
+        let name = name_pool
+            .get_unique_name(patron_id)
+            .unwrap_or_else(|| format!("Patron {}", i));
         commands.entity(patron_id).insert(EntityName(name));
     }
 }
 
-fn handle_input(mut next_state: ResMut<NextState<GameStates>>, button_input: Res<ButtonInput<KeyCode>>) {
+fn handle_input(
+    mut next_state: ResMut<NextState<GameStates>>,
+    button_input: Res<ButtonInput<KeyCode>>,
+) {
     let keys = [
         KeyCode::Space,
         KeyCode::Enter,
