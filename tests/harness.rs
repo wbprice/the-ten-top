@@ -32,6 +32,7 @@ use ten_top::patron;
 use ten_top::patron::{Craving, Patron, PatronState};
 use ten_top::register::{Register, RegisterQueue, WaitingQueue};
 use ten_top::table;
+use ten_top::wages::{Paid, WageLedger};
 use ten_top::worker::{self, Worker};
 
 /// Builds the harness `App`: `MinimalPlugins` + `AssetPlugin` +
@@ -75,6 +76,8 @@ pub fn build_app() -> App {
         .register_type::<ten_top::trash_can::TakingOut>()
         .register_type::<DayClock>()
         .register_type::<DayPhase>()
+        .register_type::<WageLedger>()
+        .register_type::<Paid>()
         .register_type::<Money>()
         .register_type::<MessSpawnChance>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
@@ -85,6 +88,7 @@ pub fn build_app() -> App {
         .insert_resource(ten_top::trash_can::TrashLevel::default())
         .insert_resource(DayClock::default())
         .insert_resource(DayPhase::default())
+        .insert_resource(WageLedger::default())
         .add_systems(Startup, spawn_fake_window);
     app
 }

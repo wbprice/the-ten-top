@@ -14,6 +14,7 @@ mod register;
 mod splash_page;
 mod table;
 mod trash_can;
+mod wages;
 mod worker;
 
 use common::EntityName;
@@ -56,6 +57,8 @@ fn main() {
         .register_type::<trash_can::TakingOut>()
         .register_type::<day::DayClock>()
         .register_type::<day::DayPhase>()
+        .register_type::<wages::WageLedger>()
+        .register_type::<wages::Paid>()
         .register_type::<Money>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(
@@ -69,6 +72,7 @@ fn main() {
                 init_mess_spawn_chance,
                 init_trash_level,
                 init_day_clock,
+                init_wages,
                 setup_day_clock,
                 setup_money_counter,
                 splash_page::despawn_title_screen,
@@ -178,6 +182,10 @@ fn init_trash_level(mut commands: Commands) {
 fn init_day_clock(mut commands: Commands) {
     commands.insert_resource(day::DayClock::default());
     commands.insert_resource(day::DayPhase::default());
+}
+
+fn init_wages(mut commands: Commands) {
+    commands.insert_resource(wages::WageLedger::default());
 }
 
 fn setup_day_clock(mut commands: Commands) {

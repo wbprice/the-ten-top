@@ -23,7 +23,7 @@
 - [x] Trash cans exist to clean up messes
 - [x] Sometimes the trash needs to be taken out
 - [x] Day-time system
-- [ ] Wage system for employees
+- [x] Wage system for employees
 - [ ] Month-time system, need to pay rent
 - [ ] A-star navigation around impassable objects
 - [x] Add a headless test harness: a `headless_probe` binary (or `#[cfg(test)]` tests) using `MinimalPlugins` + fake `Window` + `ManualDuration` time, so systems can be exercised without a display — reusable for future specs instead of one-off probes.

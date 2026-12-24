@@ -20,13 +20,18 @@ pub struct DayClockText;
 /// and switches to `Closing`. When `Closing` and everyone has gone home,
 /// starts the next day.
 pub fn day_clock_system(
+    mut commands: Commands,
     time: Res<Time>,
     mut clock: ResMut<DayClock>,
     mut phase: ResMut<DayPhase>,
     patrons: Query<&Patron, Without<Despawning>>,
-    workers: Query<(&Worker, &Movement, &Position)>,
+    workers: Query<Entity, With<Worker>>,
+    worker_state: Query<(&Worker, &Movement, &Position)>,
     mut spawner_timer: Option<ResMut<PatronSpawnerTimer>>,
     mut trash_level: ResMut<TrashLevel>,
+    mut money: ResMut<crate::game_state::Money>,
+    mut ledger: Option<ResMut<crate::wages::WageLedger>>,
+    mut name_pool: ResMut<crate::common::name_pool::NamePool>,
 ) {
     match *phase {
         DayPhase::Open => {
@@ -38,7 +43,7 @@ pub fn day_clock_system(
         }
         DayPhase::Closing => {
             let no_patrons = patrons.iter().count() == 0;
-            let all_workers_home = workers.iter().all(|(w, m, pos)| {
+            let all_workers_home = worker_state.iter().all(|(w, m, pos)| {
                 !w.is_busy && m.target.is_none() && Vec2::new(pos.x, pos.y).distance(w.home) <= 1.0
             });
             if no_patrons && all_workers_home {
@@ -49,6 +54,16 @@ pub fn day_clock_system(
                     **timer = PatronSpawnerTimer::default();
                 }
                 trash_level.0 = 0;
+                if let Some(mut ledger) = ledger.as_mut()
+                    && clock.day >= ledger.next_payday
+                {
+                    crate::wages::systems::run_payday(
+                        &mut commands,
+                        &mut money,
+                        &mut ledger,
+                        workers.iter().collect(),
+                    );
+                }
             }
         }
     }
@@ -162,8 +177,28 @@ pub fn day_close_workers_system(
 }
 
 /// Updates the HUD clock text only when the formatted string changes.
-pub fn day_clock_ui_system(clock: Res<DayClock>, mut query: Query<&mut Text, With<DayClockText>>) {
-    let expected = format_clock(clock.day, clock.elapsed);
+/// Adds "Payday in N days" when the next payday is within 2 days.
+pub fn day_clock_ui_system(
+    clock: Res<DayClock>,
+    ledger: Option<Res<crate::wages::WageLedger>>,
+    mut query: Query<&mut Text, With<DayClockText>>,
+) {
+    let mut expected = format_clock(clock.day, clock.elapsed);
+    if let Some(ledger) = ledger
+        && ledger.next_payday >= clock.day
+        && ledger.next_payday - clock.day <= 2
+    {
+        expected = format!(
+            "{} — Payday in {} day{}",
+            expected,
+            ledger.next_payday - clock.day,
+            if ledger.next_payday - clock.day == 1 {
+                ""
+            } else {
+                "s"
+            }
+        );
+    }
     for mut text in query.iter_mut() {
         if text.0 != expected {
             text.0 = expected.clone();
