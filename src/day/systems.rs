@@ -21,6 +21,7 @@ pub struct DayClockText;
 /// starts the next day.
 pub fn day_clock_system(
     mut commands: Commands,
+    mut next_state: ResMut<NextState<crate::game_state::GameStates>>,
     time: Res<Time>,
     mut clock: ResMut<DayClock>,
     mut phase: ResMut<DayPhase>,
@@ -31,6 +32,7 @@ pub fn day_clock_system(
     mut trash_level: ResMut<TrashLevel>,
     mut money: ResMut<crate::game_state::Money>,
     mut ledger: Option<ResMut<crate::wages::WageLedger>>,
+    mut rent_ledger: Option<ResMut<crate::rent::RentLedger>>,
     mut name_pool: ResMut<crate::common::name_pool::NamePool>,
 ) {
     match *phase {
@@ -54,7 +56,21 @@ pub fn day_clock_system(
                     **timer = PatronSpawnerTimer::default();
                 }
                 trash_level.0 = 0;
-                if let Some(mut ledger) = ledger.as_mut()
+                // Rent first: if the bank seizes the restaurant, no
+                // payday runs on the same day.
+                let mut seized = false;
+                if let Some(mut rent_ledger) = rent_ledger.as_mut()
+                    && clock.day >= rent_ledger.next_rent_due
+                {
+                    seized = !crate::rent::systems::pay_rent(
+                        &mut commands,
+                        &mut next_state,
+                        &mut money,
+                        &mut rent_ledger,
+                    );
+                }
+                if !seized
+                    && let Some(mut ledger) = ledger.as_mut()
                     && clock.day >= ledger.next_payday
                 {
                     crate::wages::systems::run_payday(
@@ -181,6 +197,7 @@ pub fn day_close_workers_system(
 pub fn day_clock_ui_system(
     clock: Res<DayClock>,
     ledger: Option<Res<crate::wages::WageLedger>>,
+    rent_ledger: Option<Res<crate::rent::RentLedger>>,
     mut query: Query<&mut Text, With<DayClockText>>,
 ) {
     let mut expected = format_clock(clock.day, clock.elapsed);
@@ -193,6 +210,18 @@ pub fn day_clock_ui_system(
             expected,
             ledger.next_payday - clock.day,
             if ledger.next_payday - clock.day == 1 {
+                ""
+            } else {
+                "s"
+            }
+        );
+    }
+    if let Some(rent_ledger) = rent_ledger && rent_ledger.next_rent_due >= clock.day {
+        expected = format!(
+            "{} — Rent due in {} day{}",
+            expected,
+            rent_ledger.next_rent_due - clock.day,
+            if rent_ledger.next_rent_due - clock.day == 1 {
                 ""
             } else {
                 "s"

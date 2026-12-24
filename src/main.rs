@@ -29,6 +29,10 @@ fn main() {
         .add_plugins(DefaultPlugins)
         .init_state::<GameStates>()
         .init_resource::<NamePool>()
+        // DayPhase must exist from startup: `resource_equals::<DayPhase>`
+        // conditions are evaluated every frame, including TitleScreen,
+        // before `init_day_clock` runs on LevelOne entry.
+        .init_resource::<day::DayPhase>()
         .register_type::<Position>()
         .register_type::<Dimensions>()
         .register_type::<Worker>()
@@ -59,6 +63,8 @@ fn main() {
         .register_type::<day::DayPhase>()
         .register_type::<wages::WageLedger>()
         .register_type::<wages::Paid>()
+        .register_type::<RentLedger>()
+        .register_type::<GameOverScreen>()
         .register_type::<Money>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(
@@ -73,6 +79,7 @@ fn main() {
                 init_trash_level,
                 init_day_clock,
                 init_wages,
+                init_rent,
                 setup_day_clock,
                 setup_money_counter,
                 splash_page::despawn_title_screen,
@@ -83,6 +90,7 @@ fn main() {
             (
                 (
                     handle_input.run_if(in_state(GameStates::TitleScreen)),
+                    handle_game_over_input.run_if(in_state(GameStates::GameOver)),
                     patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
                     patron::systems::patron_patience_system.run_if(in_state(GameStates::LevelOne)),
                     (
@@ -194,7 +202,7 @@ fn setup_day_clock(mut commands: Commands) {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
             align_items: AlignItems::FlexEnd,
-            justify_content: JustifyContent::FlexEnd,
+            justify_content: JustifyContent::FlexStart,
             display: Display::Flex,
             flex_direction: FlexDirection::Column,
             margin: UiRect::all(Val::Px(16.0)),
@@ -457,11 +465,47 @@ pub fn spawn_initial_scene(
     }
 }
 
+fn init_rent(mut commands: Commands) {
+    commands.insert_resource(RentLedger::default());
+}
+
 fn handle_input(
     mut next_state: ResMut<NextState<GameStates>>,
     button_input: Res<ButtonInput<KeyCode>>,
 ) {
-    let keys = [
+    if button_input.any_pressed(keys()) {
+        next_state.set(GameStates::LevelOne);
+    }
+}
+
+fn handle_game_over_input(
+    mut next_state: ResMut<NextState<GameStates>>,
+    mut money: ResMut<Money>,
+    mut clock: ResMut<day::DayClock>,
+    mut phase: ResMut<day::DayPhase>,
+    mut wage_ledger: ResMut<wages::WageLedger>,
+    mut rent_ledger: ResMut<RentLedger>,
+    button_input: Res<ButtonInput<KeyCode>>,
+    mut commands: Commands,
+    game_over_query: Query<Entity, With<GameOverScreen>>,
+) {
+    if !button_input.any_pressed(keys()) {
+        return;
+    }
+    for entity in game_over_query.iter() {
+        commands.entity(entity).despawn();
+    }
+    *money = Money::default();
+    *clock = day::DayClock::default();
+    *phase = day::DayPhase::default();
+    *wage_ledger = wages::WageLedger::default();
+    *rent_ledger = RentLedger::default();
+    next_state.set(GameStates::TitleScreen);
+    splash_page::spawn_splash_page(&mut commands);
+}
+
+fn keys() -> [KeyCode; 10] {
+    [
         KeyCode::Space,
         KeyCode::Enter,
         KeyCode::KeyW,
@@ -472,9 +516,5 @@ fn handle_input(
         KeyCode::ArrowDown,
         KeyCode::ArrowLeft,
         KeyCode::ArrowRight,
-    ];
-
-    if button_input.any_pressed(keys) {
-        next_state.set(GameStates::LevelOne);
-    }
+    ]
 }

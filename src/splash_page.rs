@@ -7,6 +7,10 @@ pub struct TitleScreenUI;
 pub fn setup_splash_page(
     mut commands: Commands,
 ) {
+    spawn_splash_page(&mut commands);
+}
+
+pub fn spawn_splash_page(commands: &mut Commands) {
     // Camera
     commands.spawn(bevy::camera::Camera2d);
 

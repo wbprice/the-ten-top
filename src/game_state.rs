@@ -6,6 +6,7 @@ pub enum GameStates {
     #[default]
     TitleScreen,
     LevelOne,
+    GameOver,
 }
 
 #[derive(Resource)]

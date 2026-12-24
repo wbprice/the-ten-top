@@ -31,6 +31,7 @@ use ten_top::mess;
 use ten_top::patron;
 use ten_top::patron::{Craving, Patron, PatronState};
 use ten_top::register::{Register, RegisterQueue, WaitingQueue};
+use ten_top::rent::{GameOverScreen, RentLedger};
 use ten_top::table;
 use ten_top::wages::{Paid, WageLedger};
 use ten_top::worker::{self, Worker};
@@ -78,6 +79,8 @@ pub fn build_app() -> App {
         .register_type::<DayPhase>()
         .register_type::<WageLedger>()
         .register_type::<Paid>()
+        .register_type::<RentLedger>()
+        .register_type::<GameOverScreen>()
         .register_type::<Money>()
         .register_type::<MessSpawnChance>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
@@ -89,6 +92,7 @@ pub fn build_app() -> App {
         .insert_resource(DayClock::default())
         .insert_resource(DayPhase::default())
         .insert_resource(WageLedger::default())
+        .insert_resource(RentLedger::default())
         .add_systems(Startup, spawn_fake_window);
     app
 }
@@ -185,6 +189,7 @@ pub fn spawn_scene(app: &mut App) {
             init_food_spawner_timer,
             init_ingredient_spawner_timer,
             setup_day_clock,
+            init_rent,
         ),
     );
 }
@@ -199,7 +204,7 @@ fn setup_day_clock(mut commands: Commands) {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
             align_items: AlignItems::FlexEnd,
-            justify_content: JustifyContent::FlexEnd,
+            justify_content: JustifyContent::FlexStart,
             display: Display::Flex,
             flex_direction: FlexDirection::Column,
             margin: UiRect::all(Val::Px(16.0)),
@@ -220,6 +225,10 @@ fn setup_day_clock(mut commands: Commands) {
 
 fn init_food_spawner_timer(mut commands: Commands) {
     commands.insert_resource(food::FoodSpawnerTimer::default());
+}
+
+fn init_rent(mut commands: Commands) {
+    commands.insert_resource(RentLedger::default());
 }
 
 fn init_ingredient_spawner_timer(mut commands: Commands) {
