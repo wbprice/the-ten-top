@@ -61,24 +61,12 @@ binary used for 032-messes.
   via repeated trials or direct state setup.
 - Changing any game behavior; the harness only observes it.
 
-## Blocking Questions (answer before tasks.md)
-1. **Harness form**: (a) a shared `tests/` integration crate via a
-   new `src/lib.rs` re-exporting the modules, (b) `#[cfg(test)]`
-   modules inside `src/patron/systems.rs` / `src/worker/systems.rs`,
-   or (c) a kept `src/bin/headless_probe.rs` that becomes the harness
-   library? Recommendation: (a) — keeps tests separate from game
-   code and lets every future spec reuse one `harness` module.
-2. **Scene scope**: should the harness `spawn_scene` duplicate the
-   full `spawn_initial_scene` (register, spawners, cutting board,
-   tables, workers, patrons), or only the subset tests need
-   (tables + workers + one patron)? Recommendation: full scene,
-   copied once into the harness, so end-to-end tests are possible
-   without per-test scaffolding.
-3. **Mess-spawn test strategy**: the 30% roll makes a single-run
-   assertion flaky. Options: (a) run N trials and assert at least
-   one mess spawns (statistical, e.g. 20 trials), (b) directly
-   spawn a seated EatIn patron with a finished `DiningTimer` and
-   run `patron_leaving_system` repeatedly until a mess appears
-   (still statistical), or (c) make the roll testable by adding a
-   `MessSpawnChance` resource the harness can set to 1.0.
-   Recommendation: (c) — deterministic, no RNG dependency.
+## Decisions (answered 2026-12-24)
+1. Harness form: (a) — new `src/lib.rs` re-exporting the modules, with
+   integration tests in `tests/`. Keeps tests separate from game code.
+2. Scene scope: full `spawn_scene` — register, food/ingredient
+   spawners, cutting board, 3 tables with seat markers, 2 workers,
+   3 patrons, equivalent to `spawn_initial_scene` in `src/main.rs`.
+3. Mess-roll test strategy: (c) — add a `MessSpawnChance` resource
+   (default 0.30) that `patron_leaving_system` reads; the harness
+   sets it to 1.0 so the mess-spawn test is deterministic.
