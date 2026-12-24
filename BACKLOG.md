@@ -26,7 +26,7 @@
 - [ ] Wage system for employees
 - [ ] Month-time system, need to pay rent
 - [ ] A-star navigation around impassable objects
-- [ ] Add a headless test harness: a `headless_probe` binary (or `#[cfg(test)]` tests) using `MinimalPlugins` + fake `Window` + `ManualDuration` time, so systems can be exercised without a display — reusable for future specs instead of one-off probes.
+- [x] Add a headless test harness: a `headless_probe` binary (or `#[cfg(test)]` tests) using `MinimalPlugins` + fake `Window` + `ManualDuration` time, so systems can be exercised without a display — reusable for future specs instead of one-off probes.
 - [ ] Food truck graphics
 - [ ] Counter graphics
 - [ ] Sidewalk graphics

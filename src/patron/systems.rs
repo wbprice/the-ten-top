@@ -55,6 +55,7 @@ pub fn patron_leaving_system(
     table_query: Query<(&Table, &Position)>,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
+    mess_chance: Res<crate::game_state::MessSpawnChance>,
 ) {
     let window = window_query.iter().next().expect("Window not found");
     let half_width = window.width() / 2.0;
@@ -101,7 +102,7 @@ pub fn patron_leaving_system(
                 commands.entity(entity).remove::<Seated>();
                 commands.entity(entity).remove::<DiningTimer>();
                 if let Some(seated) = seated {
-                    if rand::thread_rng().gen_bool(0.30) {
+                    if rand::thread_rng().gen_bool(mess_chance.0 as f64) {
                         if let Ok((_, table_pos)) = table_query.get(seated.table) {
                             commands.spawn((
                                 crate::mess::Mess::default(),

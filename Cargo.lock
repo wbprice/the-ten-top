@@ -5183,6 +5183,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "bevy_sprite",
+ "bevy_state",
  "rand 0.8.8",
 ]
 

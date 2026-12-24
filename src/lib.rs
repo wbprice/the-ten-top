@@ -1,0 +1,15 @@
+// Library crate exposing the game modules for integration tests.
+// src/main.rs keeps its own `mod` declarations, so the binary is
+// unaffected; tests use `ten_top::...` paths.
+pub mod common;
+pub mod cutting_board;
+pub mod food;
+pub mod game_state;
+pub mod ingredient;
+pub mod mess;
+pub mod patron;
+pub mod recipe;
+pub mod register;
+pub mod splash_page;
+pub mod table;
+pub mod worker;

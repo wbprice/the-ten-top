@@ -19,3 +19,14 @@ impl Default for PatronSpawnerTimer {
 
 #[derive(Resource, Default, Reflect)]
 pub struct Money(pub u32);
+
+/// Probability that a seated patron leaves a mess when leaving.
+/// Tests set this to 1.0 for deterministic assertions.
+#[derive(Resource, Reflect, Clone, Copy, Debug)]
+pub struct MessSpawnChance(pub f32);
+
+impl Default for MessSpawnChance {
+    fn default() -> Self {
+        Self(0.30)
+    }
+}

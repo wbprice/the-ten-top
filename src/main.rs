@@ -15,7 +15,7 @@ mod register;
 mod mess;
 
 use common::{Position, Dimensions, Role, Movement, name_pool::NamePool};
-use game_state::{GameStates, PatronSpawnerTimer, Money};
+use game_state::{GameStates, PatronSpawnerTimer, Money, MessSpawnChance};
 use common::EntityName;
 use patron::{Patron, ThoughtBubble, BubbleTimer, Craving, PatronState, OrderTimer};
 use worker::{Worker, systems as worker_systems};
@@ -57,6 +57,7 @@ fn main() {
             init_food_spawner_timer,
             init_ingredient_spawner_timer,
             init_money,
+            init_mess_spawn_chance,
             setup_money_counter,
             splash_page::despawn_title_screen,
         ))
@@ -123,6 +124,10 @@ fn init_ingredient_spawner_timer(mut commands: Commands) {
 
 fn init_money(mut commands: Commands) {
     commands.insert_resource(Money::default());
+}
+
+fn init_mess_spawn_chance(mut commands: Commands) {
+    commands.insert_resource(MessSpawnChance::default());
 }
 
 #[derive(Component)]

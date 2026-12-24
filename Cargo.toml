@@ -7,3 +7,4 @@ edition = "2024"
 bevy = { version = "0.20.1", features = ["bevy_text", "bevy_feathers", "debug"] }
 rand = "0.8"
 bevy_sprite = "0.20.1"
+bevy_state = "0.20.1"
