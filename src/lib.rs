@@ -11,6 +11,7 @@ pub mod mess;
 pub mod patron;
 pub mod recipe;
 pub mod register;
+pub mod rent;
 pub mod splash_page;
 pub mod table;
 pub mod trash_can;

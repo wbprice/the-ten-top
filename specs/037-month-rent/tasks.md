@@ -1,0 +1,7 @@
+# Tasks: Month-Time & Rent
+
+- [x] Task 1: `src/rent/mod.rs` (new) + `src/lib.rs` — `RentLedger { next_rent_due: u32, rent: u32, month: u32 }` (default `next_rent_due: 31`, `rent: 200`, `month: 1`), `MONTH_DAYS: u32 = 30`, `RENT: u32 = 200`, `GameOverScreen` component. Export `rent` from `lib.rs`. | Test: `cargo check` | Verify: `cargo check`
+- [x] Task 2: `src/rent/systems.rs` (new) — `pay_rent` helper called from `day_clock_system`'s day-advance branch *before* `run_payday`: if `Money >= rent`, deduct and advance `next_rent_due`/`month`; else set `NextState<GameStates>` to `GameOver` and spawn the seizure screen. `GameStates::GameOver` added to `src/game_state.rs`. | Test: `cargo check` | Verify: `cargo check`
+- [x] Task 3: `src/main.rs` + `tests/harness.rs` — Register `RentLedger`/`GameOverScreen`, insert `RentLedger::default()` on `LevelOne`, add `GameOver` to `GameStates` (harness state too), extend `day_clock_ui_system` with "Rent due in N days" (<=3 days), and `handle_input` restart from `GameOver` resetting `Money`/`DayClock`/`WageLedger`/`RentLedger` to `TitleScreen`. | Test: `cargo test --test harness` | Verify: `cargo test --test harness`
+- [x] Task 4: `tests/rent.rs` — Headless tests: rent paid when funded; seizure when short; no rent before due; rent before wages on same day; rent warning in clock. | Test: all rent tests pass | Verify: `cargo test`
+- [x] Task 5: `BACKLOG.md` — Check off "Month-time system, need to pay rent". | Verify: `grep` shows checked.

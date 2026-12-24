@@ -11,6 +11,7 @@ mod mess;
 mod patron;
 mod recipe;
 mod register;
+mod rent;
 mod splash_page;
 mod table;
 mod trash_can;
@@ -22,6 +23,7 @@ use common::{Dimensions, Movement, Position, Role, name_pool::NamePool};
 use game_state::{GameStates, MessSpawnChance, Money, PatronSpawnerTimer};
 use patron::{BubbleTimer, Craving, OrderTimer, Patron, PatronState, ThoughtBubble};
 use register::{Register, RegisterQueue};
+use rent::{GameOverScreen, RentLedger};
 use worker::{Worker, systems as worker_systems};
 
 fn main() {
