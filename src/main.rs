@@ -13,6 +13,7 @@ mod splash_page;
 mod worker;
 mod register;
 mod mess;
+mod trash_can;
 
 use common::{Position, Dimensions, Role, Movement, name_pool::NamePool};
 use game_state::{GameStates, PatronSpawnerTimer, Money, MessSpawnChance};
@@ -49,6 +50,9 @@ fn main() {
         .register_type::<cutting_board::CuttingBoard>()
         .register_type::<table::Table>()
         .register_type::<table::Seated>()
+        .register_type::<trash_can::TrashCan>()
+        .register_type::<trash_can::TrashLevel>()
+        .register_type::<trash_can::TakingOut>()
         .register_type::<Money>()
         .add_systems(Startup, splash_page::setup_splash_page)
         .add_systems(OnEnter(GameStates::LevelOne), (
@@ -58,6 +62,7 @@ fn main() {
             init_ingredient_spawner_timer,
             init_money,
             init_mess_spawn_chance,
+            init_trash_level,
             setup_money_counter,
             splash_page::despawn_title_screen,
         ))
@@ -93,6 +98,7 @@ fn main() {
             worker_systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
             worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
             worker_systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
+            worker_systems::worker_take_out_system.run_if(in_state(GameStates::LevelOne)),
             worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
             money_counter_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
@@ -128,6 +134,10 @@ fn init_money(mut commands: Commands) {
 
 fn init_mess_spawn_chance(mut commands: Commands) {
     commands.insert_resource(MessSpawnChance::default());
+}
+
+fn init_trash_level(mut commands: Commands) {
+    commands.insert_resource(trash_can::TrashLevel::default());
 }
 
 #[derive(Component)]
@@ -187,6 +197,16 @@ pub fn spawn_initial_scene(
         Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(1.0, 0.7, 0.7, 1.0)))),
         Transform::from_xyz(0.0, 0.0, 0.0),
+    ));
+
+    // Trash can beside the tables: patrons deposit here after dining in.
+    commands.spawn((
+        Position { x: 320.0, y: -120.0 },
+        Dimensions { width: 32.0, height: 32.0 },
+        trash_can::TrashCan,
+        Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
+        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.3, 0.3, 0.3, 1.0)))),
+        Transform::from_xyz(320.0, -120.0, 0.0),
     ));
 
     // Spawn the Food Spawner at the top of the screen

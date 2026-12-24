@@ -56,9 +56,18 @@ pub fn patron_leaving_system(
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
     mess_chance: Res<crate::game_state::MessSpawnChance>,
+    mut trash_level: ResMut<crate::trash_can::TrashLevel>,
+    trash_can_query: Query<&Position, With<crate::trash_can::TrashCan>>,
 ) {
     let window = window_query.iter().next().expect("Window not found");
     let half_width = window.width() / 2.0;
+    // Trash can position; falls back to the scene default if no can is
+    // spawned (tests that only exercise the split still get a target).
+    let can_pos = trash_can_query
+        .iter()
+        .next()
+        .map(|p| Vec2::new(p.x, p.y))
+        .unwrap_or(Vec2::new(320.0, -120.0));
 
     for (entity, mut patron, mut movement, pos) in patron_query.iter_mut() {
         match patron.state {
@@ -95,14 +104,23 @@ pub fn patron_leaving_system(
                 // Capture the seat before removing Seated, so a mess can
                 // be spawned there.
                 let seated = seated_query.get(entity).ok().cloned();
-                patron.state = PatronState::Leaving;
+                let is_eat_in = matches!(
+                    meal_choice_query.get(entity),
+                    Ok(choice) if choice.0 == MealChoiceKind::EatIn
+                );
                 // QueuePosition takes precedence over Movement.target in
                 // patron_movement_system; drop it so the exit target is used.
                 commands.entity(entity).remove::<QueuePosition>();
                 commands.entity(entity).remove::<Seated>();
                 commands.entity(entity).remove::<DiningTimer>();
-                if let Some(seated) = seated {
-                    if rand::thread_rng().gen_bool(mess_chance.0 as f64) {
+                // EatIn diners split: MessSpawnChance (30%) leave a mess
+                // and walk offscreen; the rest carry trash to the can.
+                // Take-to-go / unseated patrons leave immediately as before.
+                let carry_trash = is_eat_in && seated.is_some();
+                let leave_mess = carry_trash
+                    && rand::thread_rng().gen_bool(mess_chance.0 as f64);
+                if leave_mess {
+                    if let Some(seated) = seated {
                         if let Ok((_, table_pos)) = table_query.get(seated.table) {
                             commands.spawn((
                                 crate::mess::Mess::default(),
@@ -120,8 +138,23 @@ pub fn patron_leaving_system(
                             );
                         }
                     }
+                    patron.state = PatronState::Leaving;
+                    movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
+                } else if carry_trash {
+                    patron.state = PatronState::ToTrashCan;
+                    movement.target = Some(can_pos);
+                } else {
+                    patron.state = PatronState::Leaving;
+                    movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
                 }
-                movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
+            }
+            PatronState::ToTrashCan => {
+                // Only deposit when adjacent to the can; then walk offscreen.
+                if Vec2::new(pos.x, pos.y).distance(can_pos) <= 1.0 {
+                    trash_level.0 = (trash_level.0 + 10).min(100);
+                    patron.state = PatronState::Leaving;
+                    movement.target = Some(Vec2::new(half_width + 100.0, pos.y));
+                }
             }
             PatronState::Leaving => {
                 if pos.x > half_width + 32.0 {
@@ -418,6 +451,7 @@ pub fn thought_bubble_render_system(
             PatronState::Ordering => Color::srgb(0.0, 1.0, 1.0),
             PatronState::Waiting => Color::srgb(0.6, 0.0, 0.6),
             PatronState::Dining => Color::srgb(1.0, 0.75, 0.8),
+            PatronState::ToTrashCan => Color::srgb(0.9, 0.6, 0.2),
             PatronState::Leaving => Color::srgb(0.5, 0.5, 0.5),
         };
 

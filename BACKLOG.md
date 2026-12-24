@@ -20,8 +20,8 @@
 - [x] Add table entities of various sizes that have 2-6 seats
 - [x] Characters are people shaped: have clear heads and bodies
 - [x] Patrons sometimes messes, workers need to clean them up
-- [ ] Trash cans exist to clean up messes
-- [ ] Sometimes the trash needs to be taken out
+- [x] Trash cans exist to clean up messes
+- [x] Sometimes the trash needs to be taken out
 - [ ] Day-time system
 - [ ] Wage system for employees
 - [ ] Month-time system, need to pay rent

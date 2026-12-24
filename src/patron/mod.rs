@@ -10,6 +10,7 @@ pub enum PatronState {
     Ordering,
     Waiting,
     Dining,
+    ToTrashCan,
     Leaving,
 }
 

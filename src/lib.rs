@@ -12,4 +12,5 @@ pub mod recipe;
 pub mod register;
 pub mod splash_page;
 pub mod table;
+pub mod trash_can;
 pub mod worker;

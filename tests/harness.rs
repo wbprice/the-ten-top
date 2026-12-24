@@ -65,6 +65,9 @@ pub fn build_app() -> App {
         .register_type::<cutting_board::CuttingBoard>()
         .register_type::<table::Table>()
         .register_type::<table::Seated>()
+        .register_type::<ten_top::trash_can::TrashCan>()
+        .register_type::<ten_top::trash_can::TrashLevel>()
+        .register_type::<ten_top::trash_can::TakingOut>()
         .register_type::<Money>()
         .register_type::<MessSpawnChance>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
@@ -72,6 +75,7 @@ pub fn build_app() -> App {
         )))
         .insert_resource(Money::default())
         .insert_resource(MessSpawnChance::default())
+        .insert_resource(ten_top::trash_can::TrashLevel::default())
         .add_systems(Startup, spawn_fake_window);
     app
 }
@@ -121,6 +125,7 @@ pub fn register_systems(app: &mut App) {
             worker::systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
             worker::systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
             worker::systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
+            worker::systems::worker_take_out_system.run_if(in_state(GameStates::LevelOne)),
             worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
             patron::systems::speech_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
@@ -235,6 +240,19 @@ fn spawn_scene_system(
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.8, 0.5, 0.3, 1.0)))),
         Transform::from_xyz(256.0, 200.0, 0.0),
+    ));
+
+    // Trash can beside the tables.
+    commands.spawn((
+        Position { x: 320.0, y: -120.0 },
+        Dimensions {
+            width: 32.0,
+            height: 32.0,
+        },
+        ten_top::trash_can::TrashCan,
+        Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
+        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.3, 0.3, 0.3, 1.0)))),
+        Transform::from_xyz(320.0, -120.0, 0.0),
     ));
 
     // Tables in the bottom half: one 2-seat, one 4-seat, one 6-seat.

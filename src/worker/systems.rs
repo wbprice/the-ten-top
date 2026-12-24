@@ -39,7 +39,14 @@ pub fn worker_serving_system(
 pub fn worker_delivery_system(
     mut commands: Commands,
     mut money: ResMut<Money>,
-    mut worker_query: Query<(Entity, &mut Worker, &mut Movement, &Position, Option<&mut Delivery>)>,
+    mut worker_query: Query<(
+        Entity,
+        &mut Worker,
+        &mut Movement,
+        &Position,
+        Option<&mut Delivery>,
+        Option<&crate::trash_can::TakingOut>,
+    )>,
     mut register_query: Query<(&mut WaitingQueue,)>,
     food_query: Query<(Entity, &Food, &Position)>,
     mut patron_query: Query<(Entity, &mut Patron, &Position, Option<&FoodRequest>)>,
@@ -48,10 +55,15 @@ pub fn worker_delivery_system(
     // deferred insert, or an earlier assignment this run).
     let mut claimed: std::collections::HashSet<Entity> = worker_query
         .iter()
-        .filter_map(|(_, _, _, _, delivery)| delivery.as_ref().map(|d| d.food))
+        .filter_map(|(_, _, _, _, delivery, _)| delivery.as_ref().map(|d| d.food))
         .collect();
 
-    for (worker_ent, mut worker, mut movement, worker_pos, delivery) in worker_query.iter_mut() {
+    for (worker_ent, mut worker, mut movement, worker_pos, delivery, taking_out) in
+        worker_query.iter_mut()
+    {
+        if taking_out.is_some() {
+            continue;
+        }
         if delivery.is_some() {
             let delivery = delivery.unwrap();
             let food_pos = food_query.get(delivery.food).ok().map(|(_, _, pos)| *pos);
@@ -201,6 +213,93 @@ pub fn worker_cleaning_system(
                     break;
                 }
             }
+        }
+    }
+}
+
+pub fn worker_take_out_system(
+    mut commands: Commands,
+    time: Res<Time>,
+    window_query: Query<&Window>,
+    mut trash_level: ResMut<crate::trash_can::TrashLevel>,
+    trash_can_query: Query<&Position, With<crate::trash_can::TrashCan>>,
+    mut worker_query: Query<(
+        Entity,
+        &mut Worker,
+        &mut Movement,
+        &Position,
+        Option<&Delivery>,
+        Option<&Serving>,
+        Option<&Cleaning>,
+        Option<&mut crate::trash_can::TakingOut>,
+    )>,
+) {
+    let Some(can_pos) = trash_can_query.iter().next().map(|p| Vec2::new(p.x, p.y)) else {
+        return;
+    };
+    let half_width = window_query
+        .iter()
+        .next()
+        .map(|w| w.width() / 2.0)
+        .unwrap_or(640.0);
+
+    // One take-out at a time: skip assignment if one is already in flight.
+    let any_taking_out = worker_query.iter().any(|(_, _, _, _, _, _, _, taking_out)| taking_out.is_some());
+
+    for (worker_ent, mut worker, mut movement, worker_pos, delivery, serving, cleaning, taking_out) in
+        worker_query.iter_mut()
+    {
+        if let Some(mut taking_out) = taking_out {
+            match taking_out.phase {
+                crate::trash_can::TakingOutPhase::ToCan => {
+                    if Vec2::new(worker_pos.x, worker_pos.y).distance(can_pos) <= 1.0 {
+                        // Adjacent: take the trash out, then walk offscreen.
+                        trash_level.0 = 0;
+                        taking_out.phase = crate::trash_can::TakingOutPhase::Offscreen;
+                        movement.target = Some(Vec2::new(half_width + 100.0, worker_pos.y));
+                    }
+                }
+                crate::trash_can::TakingOutPhase::Offscreen => {
+                    // Wait offscreen, then head home. The timer only ticks
+                    // once the worker is past the despawn threshold.
+                    if worker_pos.x > half_width + 32.0 {
+                        taking_out.wait.tick(time.delta());
+                        if taking_out.wait.is_finished() {
+                            taking_out.phase = crate::trash_can::TakingOutPhase::ReturningHome;
+                            movement.target = Some(worker.home);
+                        }
+                    }
+                }
+                crate::trash_can::TakingOutPhase::ReturningHome => {
+                    if Vec2::new(worker_pos.x, worker_pos.y).distance(worker.home) <= 1.0 {
+                        movement.target = None;
+                        worker.is_busy = false;
+                        commands.entity(worker_ent).remove::<crate::trash_can::TakingOut>();
+                    }
+                }
+            }
+            continue;
+        }
+
+        if !any_taking_out
+            && trash_level.0 > 80
+            && !worker.is_busy
+            && delivery.is_none()
+            && serving.is_none()
+            && cleaning.is_none()
+        {
+            let mut rng = rand::thread_rng();
+            worker.is_busy = true;
+            movement.target = Some(can_pos);
+            commands.entity(worker_ent).insert(crate::trash_can::TakingOut {
+                phase: crate::trash_can::TakingOutPhase::ToCan,
+                wait: Timer::from_seconds(
+                    rng.gen_range(2.0..=5.0),
+                    bevy::prelude::TimerMode::Once,
+                ),
+            });
+            // Only one assignment per frame.
+            break;
         }
     }
 }
