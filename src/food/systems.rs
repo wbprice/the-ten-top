@@ -8,7 +8,7 @@ pub fn food_spawner_system(
     mut commands: Commands,
     time: Res<Time>,
     mut timer: ResMut<FoodSpawnerTimer>,
-    food_query: Query<&Food>,
+    food_query: Query<(&Food, &Position)>,
     register_query: Query<&Register>,
     spawner_query: Query<&Position, With<crate::food::FoodSpawner>>,
     mut mesh_assets: ResMut<Assets<Mesh>>,
@@ -17,7 +17,16 @@ pub fn food_spawner_system(
     if !timer.0.tick(time.delta()).just_finished() {
         return;
     }
-    if !food_query.is_empty() {
+    let Some(spawner_pos) = spawner_query.iter().next() else {
+        return;
+    };
+    // The single-item limit applies to the spawner itself, not to
+    // food anywhere: a carried food is no longer on the spawner,
+    // so a second food may spawn while the first is in transit.
+    if food_query
+        .iter()
+        .any(|(_, pos)| Vec2::new(pos.x, pos.y).distance(Vec2::new(spawner_pos.x, spawner_pos.y)) <= 24.0)
+    {
         return;
     }
     let Some(register) = register_query.iter().next() else {
@@ -29,9 +38,6 @@ pub fn food_spawner_system(
         .get(rng.gen_range(0..register.cravings.len()))
         .copied()
         .unwrap_or(crate::patron::Craving::Taco);
-    let Some(spawner_pos) = spawner_query.iter().next() else {
-        return;
-    };
     commands.spawn((
         Position { x: spawner_pos.x, y: spawner_pos.y },
         Dimensions { width: 32.0, height: 32.0 },

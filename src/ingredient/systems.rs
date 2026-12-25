@@ -7,7 +7,7 @@ pub fn ingredient_spawner_system(
     mut commands: Commands,
     time: Res<Time>,
     mut timer: ResMut<IngredientSpawnerTimer>,
-    ingredient_query: Query<&Ingredient>,
+    ingredient_query: Query<(&Ingredient, &Position)>,
     spawner_query: Query<&Position, With<crate::ingredient::IngredientSpawner>>,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
@@ -15,12 +15,17 @@ pub fn ingredient_spawner_system(
     if !timer.0.tick(time.delta()).just_finished() {
         return;
     }
-    if !ingredient_query.is_empty() {
-        return;
-    }
     let Some(spawner_pos) = spawner_query.iter().next() else {
         return;
     };
+    // The single-item limit applies to the spawner itself, not to
+    // ingredients anywhere: one taken off the spawner (e.g. onto
+    // the cutting board) frees it for the next spawn.
+    if ingredient_query.iter().any(|(_, pos)| {
+        Vec2::new(pos.x, pos.y).distance(Vec2::new(spawner_pos.x, spawner_pos.y)) <= 24.0
+    }) {
+        return;
+    }
     let mut rng = rand::thread_rng();
     let kinds = [
         IngredientKind::Tomato,

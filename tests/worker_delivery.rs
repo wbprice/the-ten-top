@@ -104,6 +104,18 @@ fn position(app: &App, entity: Entity) -> Vec2 {
     Vec2::new(pos.x, pos.y)
 }
 
+fn worker_busy(app: &App, entity: Entity) -> bool {
+    app.world().get::<Worker>(entity).unwrap().is_busy
+}
+
+fn has_delivery(app: &App, entity: Entity) -> bool {
+    app.world().get::<Delivery>(entity).is_some()
+}
+
+fn has_mess(app: &App, entity: Entity) -> bool {
+    app.world().get::<ten_top::mess::Mess>(entity).is_some()
+}
+
 #[test]
 fn test_delivery_end_to_end() {
     let mut app = harness::build_app();
@@ -172,4 +184,81 @@ fn test_delivery_end_to_end() {
         "worker is home or has a new destination"
     );
     assert_eq!(app.world().get_resource::<Money>().unwrap().0, 10, "money +10");
+}
+
+#[test]
+fn test_two_workers_deliver_in_parallel() {
+    let mut app = harness::build_app();
+    // Two waiting patrons, each with a request matching a food.
+    let patron_a = spawn_patron(&mut app, 64.0, 0.0);
+    app.world_mut()
+        .entity_mut(patron_a)
+        .insert(FoodRequest { craving: Craving::Taco });
+    let patron_b = spawn_patron(&mut app, 128.0, 0.0);
+    app.world_mut()
+        .entity_mut(patron_b)
+        .insert(FoodRequest { craving: Craving::Taco });
+    // Two matching foods (one per worker).
+    let food_a = spawn_food(&mut app, 0.0, 200.0, Craving::Taco);
+    let food_b = spawn_food(&mut app, 32.0, 200.0, Craving::Taco);
+    let worker_a = spawn_worker(&mut app, -100.0, 100.0);
+    let worker_b = spawn_worker(&mut app, 100.0, 100.0);
+    let _register = spawn_register(&mut app, vec![patron_a, patron_b]);
+
+    app.add_systems(
+        Update,
+        (
+            worker_systems::worker_delivery_system,
+            worker_systems::worker_movement_system,
+            worker_systems::worker_carry_sync_system,
+            ten_top::patron::systems::patron_movement_system,
+            ten_top::common::nav::compute_path,
+            worker_systems::worker_idle_system,
+        )
+            .chain(),
+    );
+    app.insert_resource(ten_top::common::nav::NavGrid::from_obstacles(&[]));
+
+    // Both workers should be assigned a delivery on the first frame.
+    harness::step(&mut app);
+    assert!(
+        has_delivery(&app, worker_a) && has_delivery(&app, worker_b),
+        "both workers should have a delivery after one step"
+    );
+    assert!(
+        worker_busy(&app, worker_a) && worker_busy(&app, worker_b),
+        "both workers busy in parallel"
+    );
+    assert_ne!(
+        app.world().get::<Delivery>(worker_a).unwrap().food,
+        app.world().get::<Delivery>(worker_b).unwrap().food,
+        "workers must not claim the same food"
+    );
+
+    // Step until both patrons are dining.
+    for _ in 0..600 {
+        harness::step(&mut app);
+        let a_dining = app.world().get::<Patron>(patron_a).unwrap().state == PatronState::Dining;
+        let b_dining = app.world().get::<Patron>(patron_b).unwrap().state == PatronState::Dining;
+        if a_dining && b_dining {
+            break;
+        }
+    }
+    assert_eq!(
+        app.world().get::<Patron>(patron_a).unwrap().state,
+        PatronState::Dining
+    );
+    assert_eq!(
+        app.world().get::<Patron>(patron_b).unwrap().state,
+        PatronState::Dining
+    );
+    assert_eq!(
+        app.world().get_resource::<Money>().unwrap().0,
+        20,
+        "two deliveries earn $20"
+    );
+    assert!(
+        app.world().get::<Food>(food_a).is_none() && app.world().get::<Food>(food_b).is_none(),
+        "both foods despawned on delivery"
+    );
 }
