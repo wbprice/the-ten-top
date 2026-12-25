@@ -8,18 +8,53 @@ use crate::food::craving_color;
 use crate::game_state::PatronSpawnerTimer;
 
 pub fn patron_movement_system(
+    mut commands: Commands,
     time: Res<Time>,
     window_query: Query<&Window>,
-    mut query: Query<(&mut Position, &mut Transform, &Movement, Option<&QueuePosition>)>,
+    mut query: Query<(
+        Entity,
+        &mut Position,
+        &mut Transform,
+        &Movement,
+        Option<&QueuePosition>,
+        Option<&mut crate::common::nav::Path>,
+    )>,
 ) {
-    let window = window_query.iter().next().expect("Window not found");
-    let half_width = window.width() / 2.0;
+    let _window = window_query.iter().next().expect("Window not found");
     let dt = time.delta_secs();
 
-    for (mut pos, mut transform, movement, queue_pos) in query.iter_mut() {
+    for (entity, mut pos, mut transform, movement, queue_pos, mut path) in query.iter_mut() {
+        // QueuePosition targets are assigned directly (queue slots
+        // sit outside obstacles) and bypass path following.
         let target_pos = queue_pos.map(|q| q.target).or(movement.target);
+        let mut arrived = false;
 
-        if let Some(target) = target_pos {
+        if let (Some(_target), Some(mut path)) = (target_pos, path.as_mut()) {
+            // Walk the stored waypoints in order. On arrival the
+            // path is cleared; `Movement.target` is left for the
+            // consuming systems (leaving, delivery) as before.
+            if path.waypoints.is_empty() {
+                commands.entity(entity).remove::<crate::common::nav::Path>();
+            } else if let Some(waypoint) = path.waypoints.first() {
+                let diff = *waypoint - Vec2::new(pos.x, pos.y);
+                if diff.length() <= 1.0 {
+                    path.waypoints.remove(0);
+                    if path.waypoints.is_empty() {
+                        arrived = true;
+                    }
+                } else {
+                    let dir = diff.normalize();
+                    pos.x += dir.x * movement.speed * dt;
+                    pos.y += dir.y * movement.speed * dt;
+                }
+            }
+            if arrived {
+                commands.entity(entity).remove::<crate::common::nav::Path>();
+            }
+        } else if let Some(target) = target_pos {
+            // QueuePosition targets (no path, queue slots) walk a
+            // direct line. Idle patrons get destinations from
+            // `wander_system` and arrive here via `Path`.
             let diff = target - Vec2::new(pos.x, pos.y);
             if diff.length() > 1.0 {
                 let dir = diff.normalize();
@@ -27,13 +62,9 @@ pub fn patron_movement_system(
                 pos.y += dir.y * movement.speed * dt;
             }
         } else {
-            pos.x += movement.direction * movement.speed * dt;
-
-            if pos.x > half_width {
-                pos.x = -half_width;
-            } else if pos.x < -half_width {
-                pos.x = half_width;
-            }
+            // No target: idle. `wander_system` assigns a destination
+            // before `compute_path` runs, so this is a no-op in
+            // practice; `direction` is kept for spawn randomness.
         }
 
         transform.translation.x = pos.x;

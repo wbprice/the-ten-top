@@ -1,4 +1,6 @@
+use crate::common::{Dimensions, Movement, Position};
 use bevy::prelude::*;
+use rand::Rng;
 
 /// Cell size of the navigation grid, in pixels.
 pub const CELL_SIZE: f32 = 32.0;
@@ -95,37 +97,184 @@ impl NavGrid {
     }
 }
 
+/// A computed route for an entity with a `Movement.target`.
+/// `target` records the destination the path was computed for;
+/// `waypoints` are world-space points to walk in order, the last
+/// being the exact target.
+#[derive(Component, Reflect, Clone, Debug, PartialEq)]
+pub struct Path {
+    pub target: Vec2,
+    pub waypoints: Vec<Vec2>,
+}
+
+/// Hatch preview for a character's `Path`: dash meshes along the
+/// route, rebuilt when the path changes and despawned on arrival.
+/// `waypoints` records what the hatch was drawn from.
+#[derive(Component, Reflect, Clone, Debug, PartialEq)]
+pub struct Hatch {
+    pub owner: Entity,
+    pub waypoints: Vec<Vec2>,
+}
+
+/// Builds the `NavGrid` resource from the spawned scene: every entity
+/// with `Position` + `Dimensions` that is impassable (tables,
+/// register, food/ingredient spawners, cutting board, trash can).
+/// Seat markers and characters carry `Position` + `Dimensions` too,
+/// so they are excluded by filtering on the obstacle components.
+/// Runs on the first `Update` after `LevelOne` entry — one frame
+/// after the scene's deferred spawns flush — and only once.
+/// Obstacles do not move after spawn, so no rebuild is needed.
+pub fn build_nav_grid(
+    mut commands: Commands,
+    grid: Option<Res<NavGrid>>,
+    obstacle_query: Query<
+        (&Position, &Dimensions),
+        Or<(
+            With<crate::table::Table>,
+            With<crate::register::Register>,
+            With<crate::food::FoodSpawner>,
+            With<crate::ingredient::IngredientSpawner>,
+            With<crate::cutting_board::CuttingBoard>,
+            With<crate::trash_can::TrashCan>,
+        )>,
+    >,
+) {
+    if grid.is_some() {
+        return;
+    }
+    let obstacles: Vec<Rect> = obstacle_query
+        .iter()
+        .map(|(pos, dims)| Rect {
+            center: (pos.x, pos.y),
+            half_extents: (dims.width / 2.0, dims.height / 2.0),
+        })
+        .collect();
+    commands.insert_resource(NavGrid::from_obstacles(&obstacles));
+}
+
+/// Computes `Path` for entities whose `Movement.target` changed:
+/// entities with a target but no `Path`, or a stale `Path` whose
+/// stored `target` differs from the current `Movement.target`.
+///
+/// Off-window targets (the exit walk) and entities already within
+/// 1.0 of the target skip pathing; a `None` result clears the
+/// `Movement.target` instead of walking through obstacles.
+pub fn compute_path(
+    mut commands: Commands,
+    grid: Option<Res<NavGrid>>,
+    mut query: Query<
+        (Entity, &mut Movement, &Position, Option<&Path>),
+        Without<crate::common::Despawning>,
+    >,
+) {
+    let Some(grid) = grid else { return };
+    for (entity, mut movement, pos, path) in query.iter_mut() {
+        let Some(target) = movement.target else {
+            continue;
+        };
+        // Already there: no path needed (arrival handling is the
+        // movement systems' job).
+        if Vec2::new(pos.x, pos.y).distance(target) <= 1.0 {
+            continue;
+        }
+        if path.is_some_and(|p| p.target == target) {
+            continue;
+        }
+        match find_path(&grid, (pos.x, pos.y), (target.x, target.y)) {
+            Some(waypoints) => {
+                let waypoints: Vec<Vec2> = waypoints
+                    .into_iter()
+                    .map(|(x, y)| Vec2::new(x, y))
+                    .collect();
+                commands.entity(entity).insert(Path { target, waypoints });
+            }
+            None => {
+                movement.target = None;
+                if path.is_some() {
+                    commands.entity(entity).remove::<Path>();
+                }
+            }
+        }
+    }
+}
+
+/// Gives target-less characters a random walkable destination so
+/// idle movement also routes via A*: patrons no longer wander
+/// horizontally through obstacles, and workers walk around instead
+/// of standing still until assigned. Runs before `compute_path`,
+/// which turns the destination into a `Path`.
+///
+/// Destinations are walkable cell centers in the middle 70% of the
+/// window (x in -448..448, y in -252..252). Characters with a
+/// `Path`, a `Movement.target`, or a `QueuePosition` keep their
+/// current assignment; a new destination is picked only when the
+/// previous one is reached, so a walk is not interrupted.
+pub fn wander_system(
+    grid: Option<Res<NavGrid>>,
+    mut query: Query<
+        (
+            &mut Movement,
+            &Position,
+            Option<&Path>,
+            Option<&crate::patron::QueuePosition>,
+        ),
+        Without<crate::common::Despawning>,
+    >,
+) {
+    let Some(grid) = grid else { return };
+    let mut rng = rand::thread_rng();
+    for (mut movement, pos, path, queue_pos) in query.iter_mut() {
+        if movement.target.is_some() || path.is_some() || queue_pos.is_some() {
+            continue;
+        }
+        let (start_cell, start_in) = NavGrid::world_to_grid((pos.x, pos.y));
+        if !start_in {
+            continue;
+        }
+        let dest = loop {
+            let cx = rng.gen_range(-14..=13);
+            let cy = rng.gen_range(-8..=7);
+            let cell = GridCoord { x: cx, y: cy };
+            if !grid.is_blocked(cell) && cell != start_cell {
+                break NavGrid::grid_to_world(cell);
+            }
+        };
+        movement.target = Some(Vec2::new(dest.0, dest.1));
+    }
+}
+
 /// Finds a 4-directional A* path from `start` to `goal` on `grid`.
 /// Returns waypoints as world-space cell centers, with the exact `goal`
 /// appended as the final waypoint. The start cell is treated as
 /// walkable even if blocked (the character is already there).
-/// Returns `None` when the goal cell is blocked or unreachable.
+/// The goal cell is allowed to be blocked (seats sit at the inflated
+/// rect boundary) — only its neighbours must be walkable, so an
+/// enclosed goal still returns `None`.
+/// Returns `None` when the goal is outside the window or unreachable.
 pub fn find_path(grid: &NavGrid, start: (f32, f32), goal: (f32, f32)) -> Option<Vec<(f32, f32)>> {
     let (start_cell, start_in) = NavGrid::world_to_grid(start);
     let (goal_cell, goal_in) = NavGrid::world_to_grid(goal);
-    if !start_in || !goal_in || grid.is_blocked(goal_cell) {
+    if !start_in || !goal_in {
         return None;
     }
     if start_cell == goal_cell {
         return Some(vec![goal]);
     }
 
-    let idx = |c: GridCoord| -> usize {
-        (c.y + 11) as usize * COLS + (c.x + 20) as usize
-    };
-    let heuristic = |a: GridCoord, b: GridCoord| -> i32 {
-        (a.x - b.x).abs() + (a.y - b.y).abs()
-    };
+    let idx = |c: GridCoord| -> usize { (c.y + 11) as usize * COLS + (c.x + 20) as usize };
+    let heuristic = |a: GridCoord, b: GridCoord| -> i32 { (a.x - b.x).abs() + (a.y - b.y).abs() };
 
     // g-score per cell; came_from maps a cell to its parent.
     let mut g_score: Vec<Option<i32>> = vec![None; COLS * ROWS];
     let mut came_from: Vec<Option<GridCoord>> = vec![None; COLS * ROWS];
-    let mut open: std::collections::BinaryHeap<
-        std::cmp::Reverse<(i32, GridCoord)>,
-    > = std::collections::BinaryHeap::new();
+    let mut open: std::collections::BinaryHeap<std::cmp::Reverse<(i32, GridCoord)>> =
+        std::collections::BinaryHeap::new();
 
     g_score[idx(start_cell)] = Some(0);
-    open.push(std::cmp::Reverse((heuristic(start_cell, goal_cell), start_cell)));
+    open.push(std::cmp::Reverse((
+        heuristic(start_cell, goal_cell),
+        start_cell,
+    )));
 
     while let Some(std::cmp::Reverse((_, current))) = open.pop() {
         if current == goal_cell {
@@ -138,24 +287,34 @@ pub fn find_path(grid: &NavGrid, start: (f32, f32), goal: (f32, f32)) -> Option<
                 node = parent;
             }
             cells.reverse();
-            let mut waypoints: Vec<(f32, f32)> = cells
-                .into_iter()
-                .map(NavGrid::grid_to_world)
-                .collect();
+            let mut waypoints: Vec<(f32, f32)> =
+                cells.into_iter().map(NavGrid::grid_to_world).collect();
             waypoints.push(goal);
             return Some(waypoints);
         }
         let current_g = g_score[idx(current)].unwrap();
         for neighbor in [
-            GridCoord { x: current.x + 1, y: current.y },
-            GridCoord { x: current.x - 1, y: current.y },
-            GridCoord { x: current.x, y: current.y + 1 },
-            GridCoord { x: current.x, y: current.y - 1 },
+            GridCoord {
+                x: current.x + 1,
+                y: current.y,
+            },
+            GridCoord {
+                x: current.x - 1,
+                y: current.y,
+            },
+            GridCoord {
+                x: current.x,
+                y: current.y + 1,
+            },
+            GridCoord {
+                x: current.x,
+                y: current.y - 1,
+            },
         ] {
             if neighbor == start_cell {
                 continue;
             }
-            if grid.is_blocked(neighbor) {
+            if grid.is_blocked(neighbor) && neighbor != goal_cell {
                 continue;
             }
             let tentative_g = current_g + 1;
@@ -170,4 +329,104 @@ pub fn find_path(grid: &NavGrid, start: (f32, f32), goal: (f32, f32)) -> Option<
         }
     }
     None
+}
+
+/// Renders hatched dashes along each character's `Path` as 1px-wide
+/// gray `Mesh2d` rectangles rotated to each segment's angle, at
+/// z = -1. Rebuilds when the path changes (new target) and despawns
+/// the hatch on arrival (path cleared).
+pub fn hatch_render_system(
+    mut commands: Commands,
+    mut mesh_assets: ResMut<Assets<Mesh>>,
+    mut material_assets: ResMut<Assets<ColorMaterial>>,
+    hatch_query: Query<(Entity, &Hatch), With<Hatch>>,
+    character_query: Query<(Entity, &Path), Without<Hatch>>,
+) {
+    // Despawn hatches whose owner no longer has a Path (arrival, or
+    // the character entity was despawned). Children despawn with the
+    // parent via ChildOf.
+    let mut stale: Vec<Entity> = Vec::new();
+    for (entity, hatch) in hatch_query.iter() {
+        if character_query.get(hatch.owner).is_err() {
+            stale.push(entity);
+        }
+    }
+    for entity in stale {
+        commands.entity(entity).despawn();
+    }
+
+    let gray = Color::srgb(0.5, 0.5, 0.5);
+    for (entity, path) in character_query.iter() {
+        // Existing hatch: rebuild only when the waypoints changed.
+        let existing = hatch_query
+            .iter()
+            .find(|(_, h)| h.owner == entity)
+            .map(|(e, h)| (e, h.waypoints.clone()));
+        match existing {
+            Some((_, waypoints)) if waypoints == path.waypoints => {}
+            Some((hatch_entity, _)) => {
+                commands.entity(hatch_entity).despawn();
+                spawn_hatch(
+                    &mut commands,
+                    &mut mesh_assets,
+                    &mut material_assets,
+                    entity,
+                    &path.waypoints,
+                    gray,
+                );
+            }
+            None => {
+                spawn_hatch(
+                    &mut commands,
+                    &mut mesh_assets,
+                    &mut material_assets,
+                    entity,
+                    &path.waypoints,
+                    gray,
+                );
+            }
+        }
+    }
+}
+
+fn spawn_hatch(
+    commands: &mut Commands,
+    mesh_assets: &mut Assets<Mesh>,
+    material_assets: &mut Assets<ColorMaterial>,
+    owner: Entity,
+    waypoints: &[Vec2],
+    gray: Color,
+) {
+    // One hatch parent per character; dashes are children.
+    let parent = commands
+        .spawn((
+            Hatch {
+                owner,
+                waypoints: waypoints.to_vec(),
+            },
+            Transform::from_xyz(0.0, 0.0, -1.0),
+            Visibility::default(),
+        ))
+        .id();
+    for segment in waypoints.windows(2) {
+        let (a, b) = (segment[0], segment[1]);
+        let len = a.distance(b);
+        let angle = (b - a).y.atan2((b - a).x);
+        // 8px dashes with 8px gaps along the segment.
+        let mut d = 0.0;
+        while d < len {
+            let dash_len = 8.0f32.min(len - d);
+            let offset = d + dash_len / 2.0;
+            let center = a + (b - a) / len * offset;
+            commands.entity(parent).with_children(|child| {
+                child.spawn((
+                    Mesh2d(mesh_assets.add(Rectangle::new(dash_len, 1.0))),
+                    MeshMaterial2d(material_assets.add(gray)),
+                    Transform::from_rotation(Quat::from_rotation_z(angle))
+                        .with_translation(Vec3::new(center.x, center.y, -1.0)),
+                ));
+            });
+            d += 16.0;
+        }
+    }
 }

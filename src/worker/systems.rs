@@ -304,6 +304,50 @@ pub fn worker_take_out_system(
     }
 }
 
+pub fn worker_movement_system(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut query: Query<(
+        Entity,
+        &mut Position,
+        &mut Transform,
+        &Movement,
+        Option<&mut crate::common::nav::Path>,
+    )>,
+) {
+    let dt = time.delta_secs();
+    for (entity, mut pos, mut transform, movement, mut path) in query.iter_mut() {
+        let Some(target) = movement.target else { continue };
+        // Walk the stored waypoints in order; clear the path on
+        // arrival (the consuming systems clear `Movement.target`).
+        if let Some(path) = path.as_mut() {
+            if path.waypoints.is_empty() {
+                commands.entity(entity).remove::<crate::common::nav::Path>();
+            } else if let Some(waypoint) = path.waypoints.first() {
+                let diff = *waypoint - Vec2::new(pos.x, pos.y);
+                if diff.length() <= 1.0 {
+                    path.waypoints.remove(0);
+                    if path.waypoints.is_empty() {
+                        commands.entity(entity).remove::<crate::common::nav::Path>();
+                    }
+                } else {
+                    let dir = diff.normalize();
+                    pos.x += dir.x * movement.speed * dt;
+                    pos.y += dir.y * movement.speed * dt;
+                }
+            }
+        } else if Vec2::new(pos.x, pos.y).distance(target) > 1.0 {
+            // Direct-line fallback until compute_path runs.
+            let diff = target - Vec2::new(pos.x, pos.y);
+            let dir = diff.normalize();
+            pos.x += dir.x * movement.speed * dt;
+            pos.y += dir.y * movement.speed * dt;
+        }
+        transform.translation.x = pos.x;
+        transform.translation.y = pos.y;
+    }
+}
+
 pub fn worker_carry_sync_system(
     mut set: ParamSet<(
         Query<(&Position, &Delivery), With<Worker>>,

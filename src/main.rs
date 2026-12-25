@@ -58,6 +58,9 @@ fn main() {
         .register_type::<cutting_board::CuttingBoard>()
         .register_type::<table::Table>()
         .register_type::<table::Seated>()
+        .register_type::<common::nav::NavGrid>()
+        .register_type::<common::nav::Path>()
+        .register_type::<common::nav::Hatch>()
         .register_type::<trash_can::TrashCan>()
         .register_type::<trash_can::TrashLevel>()
         .register_type::<trash_can::TakingOut>()
@@ -91,6 +94,13 @@ fn main() {
             Update,
             (
                 (
+                    (
+                        common::nav::build_nav_grid.run_if(in_state(GameStates::LevelOne)),
+                        common::nav::wander_system.run_if(in_state(GameStates::LevelOne)),
+                        common::nav::compute_path.run_if(in_state(GameStates::LevelOne)),
+                        common::nav::hatch_render_system.run_if(in_state(GameStates::LevelOne)),
+                    )
+                        .chain(),
                     handle_input.run_if(in_state(GameStates::TitleScreen)),
                     handle_game_over_input.run_if(in_state(GameStates::GameOver)),
                     patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
@@ -136,6 +146,7 @@ fn main() {
                 )
                     .chain(),
                 (
+                    worker_systems::worker_movement_system.run_if(in_state(GameStates::LevelOne)),
                     worker_systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
                     worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
                     worker_systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),

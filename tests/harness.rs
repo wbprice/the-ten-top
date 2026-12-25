@@ -17,11 +17,14 @@ use bevy::time::TimeUpdateStrategy;
 use rand::Rng;
 
 use ten_top::common::name_pool::NamePool;
+use ten_top::common::nav::{
+    build_nav_grid, compute_path, hatch_render_system, wander_system, Hatch, NavGrid, Path,
+};
 use ten_top::common::{Dimensions, EntityName, Movement, Position, Role};
 use ten_top::cutting_board;
 use ten_top::day::systems::{
-    DayClockText, day_clock_system, day_clock_ui_system, day_close_patrons_system,
-    day_close_workers_system,
+    day_clock_system, day_clock_ui_system, day_close_patrons_system, day_close_workers_system,
+    DayClockText,
 };
 use ten_top::day::{self, DayClock, DayPhase};
 use ten_top::food;
@@ -72,6 +75,9 @@ pub fn build_app() -> App {
         .register_type::<cutting_board::CuttingBoard>()
         .register_type::<table::Table>()
         .register_type::<table::Seated>()
+        .register_type::<NavGrid>()
+        .register_type::<Path>()
+        .register_type::<Hatch>()
         .register_type::<ten_top::trash_can::TrashCan>()
         .register_type::<ten_top::trash_can::TrashLevel>()
         .register_type::<ten_top::trash_can::TakingOut>()
@@ -109,6 +115,13 @@ pub fn register_systems(app: &mut App) {
         Update,
         (
             (
+                (
+                    build_nav_grid.run_if(in_state(GameStates::LevelOne)),
+                    wander_system.run_if(in_state(GameStates::LevelOne)),
+                    compute_path.run_if(in_state(GameStates::LevelOne)),
+                    hatch_render_system.run_if(in_state(GameStates::LevelOne)),
+                )
+                    .chain(),
                 patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
                 patron::systems::patron_patience_system.run_if(in_state(GameStates::LevelOne)),
                 (
@@ -145,6 +158,7 @@ pub fn register_systems(app: &mut App) {
             )
                 .chain(),
             (
+                worker::systems::worker_movement_system.run_if(in_state(GameStates::LevelOne)),
                 worker::systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
                 worker::systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
                 worker::systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
