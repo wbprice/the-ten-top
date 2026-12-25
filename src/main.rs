@@ -96,7 +96,9 @@ fn main() {
                 (
                     (
                         common::nav::build_nav_grid.run_if(in_state(GameStates::LevelOne)),
-                        common::nav::wander_system.run_if(in_state(GameStates::LevelOne)),
+                        worker_systems::worker_idle_system
+                            .run_if(in_state(GameStates::LevelOne))
+                            .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
                         common::nav::compute_path.run_if(in_state(GameStates::LevelOne)),
                         common::nav::hatch_render_system.run_if(in_state(GameStates::LevelOne)),
                     )
@@ -149,13 +151,20 @@ fn main() {
                     worker_systems::worker_movement_system.run_if(in_state(GameStates::LevelOne)),
                     worker_systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
                     worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
-                    worker_systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
-                    worker_systems::worker_take_out_system.run_if(in_state(GameStates::LevelOne)),
+                    worker_systems::worker_cleaning_system
+                        .run_if(in_state(GameStates::LevelOne))
+                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
+                    worker_systems::worker_take_out_system
+                        .run_if(in_state(GameStates::LevelOne))
+                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
                     worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
                     day::systems::day_clock_system.run_if(in_state(GameStates::LevelOne)),
+                    day::systems::reset_scene_system.run_if(in_state(GameStates::LevelOne)),
                     day::systems::day_close_patrons_system.run_if(in_state(GameStates::LevelOne)),
                     day::systems::day_close_workers_system.run_if(in_state(GameStates::LevelOne)),
                     day::systems::day_clock_ui_system.run_if(in_state(GameStates::LevelOne)),
+                    day::systems::fade_overlay_system.run_if(in_state(GameStates::LevelOne)),
+                    day::systems::day_banner_system.run_if(in_state(GameStates::LevelOne)),
                 )
                     .chain(),
                 money_counter_system.run_if(in_state(GameStates::LevelOne)),
@@ -232,6 +241,40 @@ fn setup_day_clock(mut commands: Commands) {
                 TextColor(Color::WHITE),
             ));
         });
+    // Full-screen black fade overlay, above all other UI. Alpha is
+    // driven by `fade_overlay_system` from 0.0 (Open) to 1.0
+    // (Closing) and back.
+    commands.spawn((
+        Node {
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            ..Default::default()
+        },
+        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.0)),
+        ZIndex(999),
+        day::FadeOverlay,
+    ));
+    // "Day N" banner, shown behind the black screen on the next-day
+    // advance and hidden once the fade-in completes. Below the
+    // overlay (z 900 < 999) so it is revealed as the fade lifts.
+    commands.spawn((
+        Node {
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            ..Default::default()
+        },
+        Text::new("Day 1"),
+        TextFont {
+            font_size: FontSize::Px(48.0),
+            ..Default::default()
+        },
+        TextColor(Color::WHITE),
+        ZIndex(900),
+        Visibility::Hidden,
+        day::DayBanner,
+    ));
 }
 
 #[derive(Component)]
@@ -436,9 +479,20 @@ pub fn spawn_initial_scene(
     ];
     for i in 0..3 {
         let direction = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
-        let speed = rng.gen_range(50.0..150.0);
-        let x = -100.0 + (i as f32 * 100.0);
-        let y = -100.0;
+        // Default patrons walk at half the previous pace.
+        let speed = rng.gen_range(25.0..75.0);
+        // Unattracted patrons walk straight across the screen.
+        // Spawn at 740 (past the window edge), target 840 (past
+        // the 790 despawn threshold) so they walk across.
+        // Idle patrons render only in the bottom 128px: y in
+        // [-360, -232).
+        let x = if direction > 0.0 { -740.0 } else { 740.0 };
+        let y = rng.gen_range(-360.0..-232.0);
+        let target = if direction > 0.0 {
+            Vec2::new(840.0, y)
+        } else {
+            Vec2::new(-840.0, y)
+        };
 
         let patron_id = commands
             .spawn((
@@ -457,7 +511,7 @@ pub fn spawn_initial_scene(
                 Movement {
                     speed,
                     direction,
-                    target: None,
+                    target: Some(target),
                 },
                 Visibility::default(),
             ))

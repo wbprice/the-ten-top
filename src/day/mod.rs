@@ -14,6 +14,11 @@ pub const FADE_DURATION: f32 = 2.0;
 #[derive(Component)]
 pub struct FadeOverlay;
 
+/// Marker for the "Day N" banner shown behind the black screen on
+/// the next-day advance, hidden once the fade-in completes.
+#[derive(Component)]
+pub struct DayBanner;
+
 /// Day counter and elapsed time within the current day.
 #[derive(Resource, Reflect, Clone, Copy, Debug)]
 pub struct DayClock {

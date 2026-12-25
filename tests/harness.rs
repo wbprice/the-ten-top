@@ -18,13 +18,13 @@ use rand::Rng;
 
 use ten_top::common::name_pool::NamePool;
 use ten_top::common::nav::{
-    build_nav_grid, compute_path, hatch_render_system, wander_system, Hatch, NavGrid, Path,
+    build_nav_grid, compute_path, hatch_render_system, Hatch, NavGrid, Path,
 };
 use ten_top::common::{Dimensions, EntityName, Movement, Position, Role};
 use ten_top::cutting_board;
 use ten_top::day::systems::{
-    day_clock_system, day_clock_ui_system, day_close_patrons_system, day_close_workers_system,
-    DayClockText,
+    day_banner_system, day_clock_system, day_clock_ui_system, day_close_patrons_system,
+    day_close_workers_system, fade_overlay_system, reset_scene_system, DayClockText,
 };
 use ten_top::day::{self, DayClock, DayPhase};
 use ten_top::food;
@@ -117,7 +117,9 @@ pub fn register_systems(app: &mut App) {
             (
                 (
                     build_nav_grid.run_if(in_state(GameStates::LevelOne)),
-                    wander_system.run_if(in_state(GameStates::LevelOne)),
+                    worker::systems::worker_idle_system
+                        .run_if(in_state(GameStates::LevelOne))
+                        .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                     compute_path.run_if(in_state(GameStates::LevelOne)),
                     hatch_render_system.run_if(in_state(GameStates::LevelOne)),
                 )
@@ -161,13 +163,20 @@ pub fn register_systems(app: &mut App) {
                 worker::systems::worker_movement_system.run_if(in_state(GameStates::LevelOne)),
                 worker::systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
                 worker::systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
-                worker::systems::worker_cleaning_system.run_if(in_state(GameStates::LevelOne)),
-                worker::systems::worker_take_out_system.run_if(in_state(GameStates::LevelOne)),
+                worker::systems::worker_cleaning_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+                worker::systems::worker_take_out_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
                 day_clock_system.run_if(in_state(GameStates::LevelOne)),
+                reset_scene_system.run_if(in_state(GameStates::LevelOne)),
                 day_close_patrons_system.run_if(in_state(GameStates::LevelOne)),
                 day_close_workers_system.run_if(in_state(GameStates::LevelOne)),
                 day_clock_ui_system.run_if(in_state(GameStates::LevelOne)),
+                fade_overlay_system.run_if(in_state(GameStates::LevelOne)),
+                day_banner_system.run_if(in_state(GameStates::LevelOne)),
             )
                 .chain(),
             patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
@@ -235,6 +244,40 @@ fn setup_day_clock(mut commands: Commands) {
                 TextColor(Color::WHITE),
             ));
         });
+    // Full-screen black fade overlay, above all other UI. Alpha is
+    // driven by `fade_overlay_system` from 0.0 (Open) to 1.0
+    // (Closing) and back.
+    commands.spawn((
+        Node {
+            width: bevy::ui::Val::Percent(100.0),
+            height: bevy::ui::Val::Percent(100.0),
+            ..Default::default()
+        },
+        bevy::ui::BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.0)),
+        bevy::ui::ZIndex(999),
+        day::FadeOverlay,
+    ));
+    // "Day N" banner, shown behind the black screen on the next-day
+    // advance and hidden once the fade-in completes. Below the
+    // overlay (z 900 < 999) so it is revealed as the fade lifts.
+    commands.spawn((
+        Node {
+            width: bevy::ui::Val::Percent(100.0),
+            height: bevy::ui::Val::Percent(100.0),
+            align_items: bevy::ui::AlignItems::Center,
+            justify_content: bevy::ui::JustifyContent::Center,
+            ..Default::default()
+        },
+        Text::new("Day 1"),
+        TextFont {
+            font_size: FontSize::Px(48.0),
+            ..Default::default()
+        },
+        TextColor(Color::WHITE),
+        bevy::ui::ZIndex(900),
+        Visibility::Hidden,
+        day::DayBanner,
+    ));
 }
 
 fn init_food_spawner_timer(mut commands: Commands) {
@@ -419,7 +462,7 @@ fn spawn_scene_system(
     ];
     for i in 0..3 {
         let direction = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
-        let speed = rng.gen_range(50.0..150.0);
+        let speed = rng.gen_range(25.0..75.0);
         let x = -100.0 + (i as f32 * 100.0);
         let y = -100.0;
 

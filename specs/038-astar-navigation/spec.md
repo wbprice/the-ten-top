@@ -39,12 +39,14 @@ return-home) actually move them.
   use `QueuePosition` for queue slots (unchanged); A* applies only to
   `Movement.target`-driven movement (seats, trash can, exit, register).
 - WHEN a character has no `Movement.target` (idle) THE SYSTEM SHALL
-  assign a random walkable destination in the middle 70% of the
-  window via `wander_system` (run before `compute_path`), so idle
-  movement also routes via A* instead of walking straight through
-  obstacles; idle patrons no longer wander horizontally through
-  tables, and idle workers walk around instead of standing still.
-  A new destination is picked only when the previous one is reached.
+  give it a useful destination instead of a random one: unattracted
+  patrons spawn offscreen on one side and walk straight across to
+  the opposite offscreen point (despawning past the far edge), and
+  idle workers are assigned the farthest useful station (register,
+  cutting board, food/ingredient spawner, or home) via
+  `worker_idle_system`. Off-window targets skip `compute_path` so
+  patrons actually enter the window; in-window idle targets route
+  via A* instead of walking straight through obstacles.
 
 ## Hatch Rendering
 - WHEN a character has a `Path` THE SYSTEM SHALL render hatched

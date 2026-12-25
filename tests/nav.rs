@@ -9,8 +9,8 @@ mod harness;
 
 use bevy::prelude::*;
 use ten_top::common::nav::{
-    build_nav_grid, compute_path, find_path, hatch_render_system, wander_system, GridCoord, Hatch,
-    NavGrid, Path, Rect,
+    build_nav_grid, compute_path, find_path, hatch_render_system, GridCoord, Hatch, NavGrid, Path,
+    Rect,
 };
 use ten_top::common::{Dimensions, Movement, Position, Role};
 use ten_top::patron::{systems as patron_systems, Craving, Patron, PatronState};
@@ -424,72 +424,271 @@ fn test_path_recomputed_only_on_target_change() {
 }
 
 #[test]
-fn test_idle_patron_wanders_via_astar() {
+fn test_unattracted_patron_crosses_screen() {
+    // Spawned offscreen west with a target east, like
+    // `patron_spawning_system` / `spawn_initial_scene`: compute_path
+    // must leave the out-of-window target alone so the patron
+    // actually walks in instead of freezing at x = -740.
+    // A table blocks the direct row (inflated rect x in [-64, 64],
+    // y in [-188, -92]), so the crossing must detour around it.
     let mut app = harness::build_app();
-    // A wall at x=0 blocks the direct row; the only gap is cell
-    // (0, 0). An idle patron west of it must detour through the gap.
-    app.insert_resource(wall_grid());
-    // Start on the blocked row (y=40, cell (x, 1)); the only
-    // route east goes through the gap at cell (0, 0), y=8.
-    let patron = spawn_patron(&mut app, -300.0, 40.0, 100.0);
+    app.insert_resource(NavGrid::from_obstacles(&[Rect {
+        center: (0.0, -140.0),
+        half_extents: (48.0, 32.0),
+    }]));
+    // Half the previous default pace.
+    let patron = spawn_patron(&mut app, -740.0, -100.0, 50.0);
+    // Target past the 790 despawn threshold, as in spawn code.
+    set_target(&mut app, patron, Vec2::new(840.0, -100.0));
     app.add_systems(
         Update,
         (
-            wander_system,
             compute_path,
             patron_systems::patron_movement_system,
+            patron_systems::patron_leaving_system,
         )
             .chain(),
     );
 
-    // The destination is random, so assert the invariant instead:
-    // the computed Path exists and every intermediate waypoint is
-    // a walkable cell (A* routed it, not a direct line).
-    harness::step(&mut app);
-    let grid = app.world().get_resource::<NavGrid>().unwrap();
-    let path = app.world().get::<Path>(patron).expect("idle patron has a path");
-    assert!(!path.waypoints.is_empty());
-    for w in &path.waypoints[..path.waypoints.len() - 1] {
-        let (coord, in_bounds) = NavGrid::world_to_grid((w.x, w.y));
-        assert!(in_bounds, "waypoint {} in bounds", w.x);
-        assert!(!grid.is_blocked(coord), "waypoint {:?} walkable", w);
-    }
-    // The patron starts walking toward the destination.
     harness::step(&mut app);
     assert!(
-        position(&app, patron) != Vec2::new(-300.0, 40.0),
-        "idle patron moves along the path"
+        app.world()
+            .get::<Movement>(patron)
+            .unwrap()
+            .target
+            .is_some(),
+        "out-of-window target is preserved"
+    );
+    // 33s at 50px/s covers the 1580px crossing; the patron is
+    // marked Despawning once past x = 790.
+    let mut despawning = false;
+    let mut detoured = false;
+    for _ in 0..2000 {
+        harness::step(&mut app);
+        let p = position(&app, patron);
+        // Never inside the inflated table rect.
+        assert!(
+            !(p.x >= -64.0 && p.x <= 64.0 && p.y >= -188.0 && p.y <= -92.0),
+            "patron walked through the table at {:?}",
+            p
+        );
+        // The detour: y deviates from the -100 spawn row while
+        // crossing the table's x range.
+        if p.x > -64.0 && p.x < 64.0 && (p.y + 100.0).abs() > 1.0 {
+            detoured = true;
+        }
+        if app.world().get::<ten_top::common::Despawning>(patron).is_some() {
+            despawning = true;
+            break;
+        }
+    }
+    assert!(despawning, "patron marked Despawning past the opposite edge");
+    assert!(detoured, "patron detoured around the table");
+    // The patron must have entered the window before despawning:
+    // at least one step had it inside x in -640..640.
+    assert!(position(&app, patron).x > 640.0, "patron walked past the far edge");
+}
+
+#[test]
+fn test_idle_patron_stays_in_bottom_128px() {
+    // Idle patrons render only in the bottom 128px of the screen
+    // (y in [-360, -232)); the crossing target keeps them on their
+    // spawn row, and the A* detour around the table stays inside
+    // the band.
+    let mut app = harness::build_app();
+    app.insert_resource(NavGrid::from_obstacles(&[Rect {
+        center: (0.0, -140.0),
+        half_extents: (48.0, 32.0),
+    }]));
+    // Half the previous default pace; spawn row inside the band.
+    let patron = spawn_patron(&mut app, -740.0, -300.0, 50.0);
+    set_target(&mut app, patron, Vec2::new(840.0, -300.0));
+    app.add_systems(
+        Update,
+        (
+            compute_path,
+            patron_systems::patron_movement_system,
+            patron_systems::patron_leaving_system,
+        )
+            .chain(),
+    );
+
+    let mut despawning = false;
+    for _ in 0..2000 {
+        harness::step(&mut app);
+        let p = position(&app, patron);
+        assert!(
+            p.y >= -360.0 && p.y < -232.0,
+            "Idle patron left the bottom 128px band at {:?}",
+            p
+        );
+        if app.world().get::<ten_top::common::Despawning>(patron).is_some() {
+            despawning = true;
+            break;
+        }
+    }
+    assert!(
+        despawning,
+        "patron crossed the screen within the bottom 128px band"
     );
 }
 
 #[test]
-fn test_idle_worker_wanders() {
+fn test_idle_worker_goes_to_station() {
     let mut app = harness::build_app();
     app.insert_resource(NavGrid::from_obstacles(&[]));
     let worker = spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-100.0, 100.0));
+    // Register is the farthest station from the worker's home.
+    // Front-of-station spot: (300, 100 - 16 - 32) = (300, 52).
+    app.world_mut().spawn((
+        Position { x: 300.0, y: 100.0 },
+        Dimensions {
+            width: 32.0,
+            height: 32.0,
+        },
+        ten_top::register::Register {
+            cravings: vec![Craving::Taco],
+        },
+        ten_top::register::RegisterQueue {
+            queue: Vec::new(),
+            spacing: 24.0,
+        },
+    ));
     app.add_systems(
         Update,
-        (wander_system, compute_path, worker_systems::worker_movement_system).chain(),
+        (
+            worker_systems::worker_idle_system,
+            compute_path,
+            worker_systems::worker_movement_system,
+        )
+            .chain(),
     );
 
-    let mut moved = false;
-    for _ in 0..60 {
+    harness::step(&mut app);
+    assert_eq!(
+        app.world().get::<Movement>(worker).unwrap().target,
+        Some(Vec2::new(300.0, 52.0)),
+        "idle worker assigned the front of the farthest station"
+    );
+    // 7s at 100px/s covers the ~524px A* detour to (300, 52).
+    for _ in 0..420 {
         harness::step(&mut app);
-        if position(&app, worker).distance(Vec2::new(-100.0, 100.0)) > 1.0 {
-            moved = true;
+        if position(&app, worker).distance(Vec2::new(300.0, 52.0)) <= 1.0 {
             break;
         }
     }
-    assert!(moved, "idle worker picks a destination and walks");
+    assert!(
+        position(&app, worker).distance(Vec2::new(300.0, 52.0)) <= 1.0,
+        "idle worker reaches the front of the station"
+    );
+}
+
+#[test]
+fn test_idle_workers_take_distinct_stations() {
+    let mut app = harness::build_app();
+    app.insert_resource(NavGrid::from_obstacles(&[]));
+    let worker1 = spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-100.0, 100.0));
+    let worker2 = spawn_worker(&mut app, 0.0, 100.0, Vec2::new(0.0, 100.0));
+    // Two stations: register at (300, 100) and cutting board at
+    // (-300, 100). Front spots: (300, 52) and (-300, 36).
+    app.world_mut().spawn((
+        Position { x: 300.0, y: 100.0 },
+        Dimensions {
+            width: 32.0,
+            height: 32.0,
+        },
+        ten_top::register::Register {
+            cravings: vec![Craving::Taco],
+        },
+        ten_top::register::RegisterQueue {
+            queue: Vec::new(),
+            spacing: 24.0,
+        },
+    ));
+    app.world_mut().spawn((
+        Position { x: -300.0, y: 100.0 },
+        Dimensions {
+            width: 64.0,
+            height: 64.0,
+        },
+        ten_top::cutting_board::CuttingBoard::default(),
+    ));
+    app.add_systems(
+        Update,
+        (
+            worker_systems::worker_idle_system,
+            compute_path,
+            worker_systems::worker_movement_system,
+        )
+            .chain(),
+    );
+
+    harness::step(&mut app);
+    let t1 = app.world().get::<Movement>(worker1).unwrap().target;
+    let t2 = app.world().get::<Movement>(worker2).unwrap().target;
+    assert!(t1.is_some() && t2.is_some(), "both workers assigned");
+    assert_ne!(t1, t2, "workers take distinct stations");
+    assert!(
+        t1.unwrap().distance(Vec2::new(300.0, 52.0)) < 1.0
+            || t1.unwrap().distance(Vec2::new(-300.0, 36.0)) < 1.0,
+        "worker1 at a front-of-station spot"
+    );
+    assert!(
+        t2.unwrap().distance(Vec2::new(300.0, 52.0)) < 1.0
+            || t2.unwrap().distance(Vec2::new(-300.0, 36.0)) < 1.0,
+        "worker2 at a front-of-station spot"
+    );
 }
 
 fn spawn_character_with_path(app: &mut App, waypoints: Vec<Vec2>) -> Entity {
     let patron = spawn_patron(app, -100.0, 0.0, 100.0);
+    // Hatch tests need a non-Idle patron (Idle gets no hatch).
+    app.world_mut()
+        .entity_mut(patron)
+        .get_mut::<Patron>()
+        .unwrap()
+        .state = PatronState::SeekingRegister;
     app.world_mut().entity_mut(patron).insert(Path {
         target: *waypoints.last().unwrap(),
         waypoints,
     });
     patron
+}
+
+#[test]
+fn test_hatch_not_drawn_for_idle_patron() {
+    let mut app = harness::build_app();
+    // spawn_character_with_path sets SeekingRegister; reset to Idle.
+    let patron = spawn_character_with_path(
+        &mut app,
+        vec![Vec2::new(-100.0, 0.0), Vec2::new(100.0, 0.0)],
+    );
+    app.world_mut()
+        .entity_mut(patron)
+        .get_mut::<Patron>()
+        .unwrap()
+        .state = PatronState::Idle;
+    app.add_systems(Update, hatch_render_system);
+    harness::step(&mut app);
+
+    let mut q = app.world_mut().query::<&Hatch>();
+    assert_eq!(
+        q.iter(&app.world()).count(),
+        0,
+        "no hatch for an Idle patron"
+    );
+    // Non-Idle patrons still get hatches.
+    app.world_mut()
+        .entity_mut(patron)
+        .get_mut::<Patron>()
+        .unwrap()
+        .state = PatronState::SeekingRegister;
+    harness::step(&mut app);
+    assert_eq!(
+        q.iter(&app.world()).count(),
+        1,
+        "hatch appears once the patron is no longer Idle"
+    );
 }
 
 #[test]
@@ -567,3 +766,4 @@ fn test_hatch_removed_on_arrival() {
         "no hatch remains after arrival"
     );
 }
+

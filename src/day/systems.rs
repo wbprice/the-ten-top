@@ -29,6 +29,8 @@ pub fn day_clock_system(
     workers: Query<Entity, With<Worker>>,
     worker_state: Query<(&Worker, &Movement, &Position)>,
     mut spawner_timer: Option<ResMut<PatronSpawnerTimer>>,
+    mut food_timer: Option<ResMut<crate::food::FoodSpawnerTimer>>,
+    mut ingredient_timer: Option<ResMut<crate::ingredient::IngredientSpawnerTimer>>,
     mut trash_level: ResMut<TrashLevel>,
     mut money: ResMut<crate::game_state::Money>,
     mut ledger: Option<ResMut<crate::wages::WageLedger>>,
@@ -54,6 +56,12 @@ pub fn day_clock_system(
                 *phase = DayPhase::Open;
                 if let Some(timer) = spawner_timer.as_mut() {
                     **timer = PatronSpawnerTimer::default();
+                }
+                if let Some(timer) = food_timer.as_mut() {
+                    **timer = crate::food::FoodSpawnerTimer::default();
+                }
+                if let Some(timer) = ingredient_timer.as_mut() {
+                    **timer = crate::ingredient::IngredientSpawnerTimer::default();
                 }
                 trash_level.0 = 0;
                 // Rent first: if the bank seizes the restaurant, no
@@ -85,6 +93,58 @@ pub fn day_clock_system(
     }
 }
 
+/// Resets transient scene state for the next day, behind the black
+/// screen: despawn food/ingredients/messes, clear queues, remove
+/// `Path`/`Hatch`. Stations, workers, `Money`, and ledgers are kept.
+/// Runs once per day advance, guarded by `last_reset_day`: it fires
+/// on the first frame after `day_clock_system` increments the day,
+/// never on ordinary `Open` frames. Spawner timers are reset by
+/// `day_clock_system` itself.
+pub fn reset_scene_system(
+    mut commands: Commands,
+    clock: Res<DayClock>,
+    mut last_reset_day: Local<u32>,
+    mut set: ParamSet<(
+        Query<Entity, With<crate::food::Food>>,
+        Query<Entity, With<crate::ingredient::Ingredient>>,
+        Query<Entity, With<crate::mess::Mess>>,
+        Query<&mut RegisterQueue>,
+        Query<&mut WaitingQueue>,
+        Query<(Entity, &crate::common::nav::Path)>,
+        Query<(Entity, &crate::common::nav::Hatch)>,
+    )>,
+) {
+    // Run only on the frame the day advanced (day > last seen).
+    // `Local` persists across frames, so this fires once per day
+    // and never on ordinary `Open` frames.
+    if clock.day <= *last_reset_day {
+        return;
+    }
+    *last_reset_day = clock.day;
+
+    for entity in set.p0().iter() {
+        commands.entity(entity).despawn();
+    }
+    for entity in set.p1().iter() {
+        commands.entity(entity).despawn();
+    }
+    for entity in set.p2().iter() {
+        commands.entity(entity).despawn();
+    }
+    for mut queue in set.p3().iter_mut() {
+        queue.queue.clear();
+    }
+    for mut queue in set.p4().iter_mut() {
+        queue.queue.clear();
+    }
+    for (entity, _) in set.p5().iter() {
+        commands.entity(entity).remove::<crate::common::nav::Path>();
+    }
+    for (entity, _) in set.p6().iter() {
+        commands.entity(entity).despawn();
+    }
+}
+
 /// Drives the full-screen black fade overlay: while `Closing`, alpha
 /// rises toward 1.0 over `FADE_DURATION`; while `Open`, alpha falls
 /// toward 0.0. Clamps at both ends; a no-op when the overlay is
@@ -112,6 +172,41 @@ pub fn fade_overlay_system(
         };
         if next != current {
             bg.0 = Color::srgba(0.0, 0.0, 0.0, next);
+        }
+    }
+}
+
+/// Shows the "Day N" banner when the next day begins, and hides it
+/// once the fade-in completes (overlay alpha reaches 0.0). The
+/// banner sits between the world and the fade overlay (z 900 < 999),
+/// so it is visible behind the black screen and revealed as the
+/// fade lifts. Runs after `fade_overlay_system` so the alpha read
+/// reflects the current frame.
+pub fn day_banner_system(
+    clock: Res<DayClock>,
+    mut last_banner_day: Local<Option<u32>>,
+    overlay_query: Query<&bevy::ui::BackgroundColor, With<FadeOverlay>>,
+    mut banner_query: Query<(&mut Text, &mut Visibility), With<crate::day::DayBanner>>,
+) {
+    // First run records the current day; a later day advance
+    // (clock.day greater than the recorded day) shows the banner.
+    if last_banner_day.is_none() {
+        *last_banner_day = Some(clock.day);
+        return;
+    }
+    if clock.day > last_banner_day.unwrap() {
+        *last_banner_day = Some(clock.day);
+        for (mut text, mut visibility) in banner_query.iter_mut() {
+            text.0 = format!("Day {}", clock.day);
+            *visibility = Visibility::Visible;
+        }
+    }
+    // Hide once the fade-in has completed.
+    if let Ok(bg) = overlay_query.single()
+        && bg.0.alpha() <= 0.0
+    {
+        for (_, mut visibility) in banner_query.iter_mut() {
+            *visibility = Visibility::Hidden;
         }
     }
 }
@@ -195,6 +290,7 @@ pub fn day_close_workers_system(
         Entity,
         &mut Worker,
         &mut Movement,
+        &Position,
         Option<&Delivery>,
         Option<&Serving>,
         Option<&Cleaning>,
@@ -204,7 +300,7 @@ pub fn day_close_workers_system(
     if *phase != DayPhase::Closing {
         return;
     }
-    for (entity, worker, mut movement, delivery, serving, cleaning, taking_out) in
+    for (entity, worker, mut movement, pos, delivery, serving, cleaning, taking_out) in
         worker_query.iter_mut()
     {
         if delivery.is_some() {
@@ -219,7 +315,14 @@ pub fn day_close_workers_system(
         if taking_out.is_some() {
             commands.entity(entity).remove::<TakingOut>();
         }
-        movement.target = Some(worker.home);
+        // Only assign a home target while the worker is still
+        // travelling there. Assigning every frame would undo the
+        // arrival `worker_delivery_system` performs (target = None,
+        // is_busy = false) and block the next-day transition.
+        let at_home = Vec2::new(pos.x, pos.y).distance(worker.home) <= 1.0;
+        if !at_home && movement.target != Some(worker.home) {
+            movement.target = Some(worker.home);
+        }
     }
 }
 

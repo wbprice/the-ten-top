@@ -53,8 +53,8 @@ pub fn patron_movement_system(
             }
         } else if let Some(target) = target_pos {
             // QueuePosition targets (no path, queue slots) walk a
-            // direct line. Idle patrons get destinations from
-            // `wander_system` and arrive here via `Path`.
+            // direct line. Crossing patrons also walk a direct
+            // line: their off-window target skips `compute_path`.
             let diff = target - Vec2::new(pos.x, pos.y);
             if diff.length() > 1.0 {
                 let dir = diff.normalize();
@@ -62,9 +62,8 @@ pub fn patron_movement_system(
                 pos.y += dir.y * movement.speed * dt;
             }
         } else {
-            // No target: idle. `wander_system` assigns a destination
-            // before `compute_path` runs, so this is a no-op in
-            // practice; `direction` is kept for spawn randomness.
+            // No target: idle. Patrons always have a crossing
+            // target at spawn; this is a no-op in practice.
         }
 
         transform.translation.x = pos.x;
@@ -189,6 +188,16 @@ pub fn patron_leaving_system(
             }
             PatronState::Leaving => {
                 if pos.x > half_width + 32.0 {
+                    commands.entity(entity).insert(crate::common::Despawning);
+                }
+            }
+            PatronState::Idle => {
+                // Unattracted patrons walk straight across the
+                // screen; despawn once past the opposite edge.
+                // The threshold is past the spawn point
+                // (half_width + 100) so a patron is never
+                // despawned on the frame it spawns.
+                if pos.x > half_width + 150.0 || pos.x < -half_width - 150.0 {
                     commands.entity(entity).insert(crate::common::Despawning);
                 }
             }
@@ -343,19 +352,36 @@ pub fn patron_spawning_system(
         let mut rng = rand::thread_rng();
         
         let direction = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
-        let speed = rng.gen_range(50.0..150.0);
+        // Default patrons walk at half the previous pace.
+        let speed = rng.gen_range(25.0..75.0);
         let cravings = [Craving::Taco, Craving::Pizza, Craving::Hamburger, Craving::Fries];
         
         let half_width = window.width() / 2.0;
         let half_height = window.height() / 2.0;
-        let x = if direction > 0.0 { -half_width } else { half_width };
+        // Unattracted patrons walk straight across the screen: spawn
+        // offscreen on one side and head to the opposite offscreen
+        // point. Attraction overwrites the target when hunger rises.
+        let x = if direction > 0.0 {
+            -half_width - 100.0
+        } else {
+            half_width + 100.0
+        };
         
-        let y_min = -half_height + 32.0;
-        let y_max = -half_height + (window.height() / 4.0) - 32.0;
+        // Idle patrons render only in the bottom 128px of the
+        // screen: y in [-half_height, -half_height + 128).
+        let y_min = -half_height;
+        let y_max = -half_height + 128.0;
         let y = if y_max > y_min {
             rng.gen_range(y_min..y_max)
         } else {
-            -half_height + 32.0
+            y_min
+        };
+        // Target is past the despawn threshold (half_width + 150)
+        // so the patron keeps walking until marked Despawning.
+        let target = if direction > 0.0 {
+            Vec2::new(half_width + 200.0, y)
+        } else {
+            Vec2::new(-half_width - 200.0, y)
         };
 
         let patron_id = commands
@@ -369,7 +395,11 @@ pub fn patron_spawning_system(
                     craving: cravings[rng.gen_range(0..4)],
                 },
                 Transform::from_xyz(x, y, 0.0),
-                Movement { speed, direction, target: None },
+                Movement {
+                    speed,
+                    direction,
+                    target: Some(target),
+                },
                 Visibility::default(),
             ))
             .id();

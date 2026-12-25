@@ -73,8 +73,8 @@ fn count_clock_text(app: &mut App) -> usize {
 }
 
 fn clock_text(app: &mut App) -> String {
-    let mut q = app.world_mut().query::<&Text>();
-    q.iter(&app.world()).next().unwrap().0.clone()
+    let mut q = app.world_mut().query::<(&Text, &DayClockText)>();
+    q.iter(&app.world()).next().unwrap().0.0.clone()
 }
 
 #[test]

@@ -1,6 +1,5 @@
 use crate::common::{Dimensions, Movement, Position};
 use bevy::prelude::*;
-use rand::Rng;
 
 /// Cell size of the navigation grid, in pixels.
 pub const CELL_SIZE: f32 = 32.0;
@@ -156,8 +155,12 @@ pub fn build_nav_grid(
 /// entities with a target but no `Path`, or a stale `Path` whose
 /// stored `target` differs from the current `Movement.target`.
 ///
-/// Off-window targets (the exit walk) and entities already within
-/// 1.0 of the target skip pathing; a `None` result clears the
+/// Off-window starts/targets (crossing patrons, exit walks) are
+/// clamped into the window before A* runs, so the route detours
+/// around obstacles instead of cutting a straight line through
+/// them; the true off-window target is appended as the final
+/// waypoint. A `None` result for a clamped route falls back to a
+/// direct line; a `None` result for an in-window target clears
 /// `Movement.target` instead of walking through obstacles.
 pub fn compute_path(
     mut commands: Commands,
@@ -180,8 +183,27 @@ pub fn compute_path(
         if path.is_some_and(|p| p.target == target) {
             continue;
         }
-        match find_path(&grid, (pos.x, pos.y), (target.x, target.y)) {
-            Some(waypoints) => {
+        // Clamp off-window endpoints into the grid so A* routes
+        // around obstacles; the true target is appended last.
+        let start = (
+            pos.x.clamp(-HALF_WIDTH + 1.0, HALF_WIDTH - 1.0),
+            pos.y.clamp(-HALF_HEIGHT + 1.0, HALF_HEIGHT - 1.0),
+        );
+        let goal = (
+            target.x.clamp(-HALF_WIDTH + 1.0, HALF_WIDTH - 1.0),
+            target.y.clamp(-HALF_HEIGHT + 1.0, HALF_HEIGHT - 1.0),
+        );
+        if start == goal {
+            // Both endpoints outside on the same side: no route to
+            // compute; the movement system walks the direct line.
+            continue;
+        }
+        let off_window = start != (pos.x, pos.y) || goal != (target.x, target.y);
+        match find_path(&grid, start, goal) {
+            Some(mut waypoints) => {
+                if off_window {
+                    waypoints.push((target.x, target.y));
+                }
                 let waypoints: Vec<Vec2> = waypoints
                     .into_iter()
                     .map(|(x, y)| Vec2::new(x, y))
@@ -189,59 +211,26 @@ pub fn compute_path(
                 commands.entity(entity).insert(Path { target, waypoints });
             }
             None => {
-                movement.target = None;
-                if path.is_some() {
-                    commands.entity(entity).remove::<Path>();
+                // A clamped route is unreachable: keep the target
+                // for a direct-line fallback (crossing/exit walks).
+                // An in-window target with no route is unreachable:
+                // clear it rather than walking through obstacles.
+                if !off_window {
+                    movement.target = None;
+                    if path.is_some() {
+                        commands.entity(entity).remove::<Path>();
+                    }
                 }
             }
         }
     }
 }
 
-/// Gives target-less characters a random walkable destination so
-/// idle movement also routes via A*: patrons no longer wander
-/// horizontally through obstacles, and workers walk around instead
-/// of standing still until assigned. Runs before `compute_path`,
-/// which turns the destination into a `Path`.
-///
-/// Destinations are walkable cell centers in the middle 70% of the
-/// window (x in -448..448, y in -252..252). Characters with a
-/// `Path`, a `Movement.target`, or a `QueuePosition` keep their
-/// current assignment; a new destination is picked only when the
-/// previous one is reached, so a walk is not interrupted.
-pub fn wander_system(
-    grid: Option<Res<NavGrid>>,
-    mut query: Query<
-        (
-            &mut Movement,
-            &Position,
-            Option<&Path>,
-            Option<&crate::patron::QueuePosition>,
-        ),
-        Without<crate::common::Despawning>,
-    >,
-) {
-    let Some(grid) = grid else { return };
-    let mut rng = rand::thread_rng();
-    for (mut movement, pos, path, queue_pos) in query.iter_mut() {
-        if movement.target.is_some() || path.is_some() || queue_pos.is_some() {
-            continue;
-        }
-        let (start_cell, start_in) = NavGrid::world_to_grid((pos.x, pos.y));
-        if !start_in {
-            continue;
-        }
-        let dest = loop {
-            let cx = rng.gen_range(-14..=13);
-            let cy = rng.gen_range(-8..=7);
-            let cell = GridCoord { x: cx, y: cy };
-            if !grid.is_blocked(cell) && cell != start_cell {
-                break NavGrid::grid_to_world(cell);
-            }
-        };
-        movement.target = Some(Vec2::new(dest.0, dest.1));
-    }
-}
+/// Idle movement is handled per character type: unattracted
+/// patrons get an opposite-edge crossing target at spawn
+/// (`patron_spawning_system`), and idle workers pick the farthest
+/// useful station via `worker::systems::worker_idle_system`.
+/// Both route through `compute_path` when the target is in-window.
 
 /// Finds a 4-directional A* path from `start` to `goal` on `grid`.
 /// Returns waypoints as world-space cell centers, with the exact `goal`
@@ -334,20 +323,25 @@ pub fn find_path(grid: &NavGrid, start: (f32, f32), goal: (f32, f32)) -> Option<
 /// Renders hatched dashes along each character's `Path` as 1px-wide
 /// gray `Mesh2d` rectangles rotated to each segment's angle, at
 /// z = -1. Rebuilds when the path changes (new target) and despawns
-/// the hatch on arrival (path cleared).
+/// the hatch on arrival (path cleared). Patrons in `Idle` state
+/// (crossing the screen) get no hatch.
 pub fn hatch_render_system(
     mut commands: Commands,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
     hatch_query: Query<(Entity, &Hatch), With<Hatch>>,
     character_query: Query<(Entity, &Path), Without<Hatch>>,
+    patron_query: Query<&crate::patron::Patron, Without<Hatch>>,
 ) {
     // Despawn hatches whose owner no longer has a Path (arrival, or
-    // the character entity was despawned). Children despawn with the
-    // parent via ChildOf.
+    // the character entity was despawned), or has become Idle.
+    // Children despawn with the parent via ChildOf.
     let mut stale: Vec<Entity> = Vec::new();
     for (entity, hatch) in hatch_query.iter() {
-        if character_query.get(hatch.owner).is_err() {
+        let owner_idle = patron_query
+            .get(hatch.owner)
+            .is_ok_and(|p| p.state == crate::patron::PatronState::Idle);
+        if character_query.get(hatch.owner).is_err() || owner_idle {
             stale.push(entity);
         }
     }
@@ -357,6 +351,13 @@ pub fn hatch_render_system(
 
     let gray = Color::srgb(0.5, 0.5, 0.5);
     for (entity, path) in character_query.iter() {
+        // Idle patrons (crossing the screen) get no hatch.
+        if patron_query
+            .get(entity)
+            .is_ok_and(|p| p.state == crate::patron::PatronState::Idle)
+        {
+            continue;
+        }
         // Existing hatch: rebuild only when the waypoints changed.
         let existing = hatch_query
             .iter()

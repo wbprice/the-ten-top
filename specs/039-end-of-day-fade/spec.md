@@ -25,9 +25,24 @@ back in over 2 seconds.
   - keep stations (register, tables, spawners, cutting board, trash can)
     and workers in place; workers already home stay home.
   - run payday/rent as today, after the reset.
-- WHEN the next day starts THE SYSTEM SHALL fade the overlay back from
-  alpha 1.0 to 0.0 over 2.0 seconds. The overlay reaches exactly 1.0
-  before any reset happens, and exactly 0.0 when the day is open again.
+- WHEN the next day starts THE SYSTEM SHALL restart the scene (transient
+  reset behind the black screen), display a "Day N" banner behind the
+  black screen, then fade the overlay back from alpha 1.0 to 0.0 over
+  2.0 seconds. The banner is a `DayBanner` text entity at `ZIndex(900)`
+  (below the overlay's 999); it shows on the day advance and hides
+  once the fade-in completes (overlay alpha reaches 0.0).
+- `day_close_workers_system` SHALL assign a home target only while the
+  worker is still travelling home; assigning every frame would undo
+  the arrival `worker_delivery_system` performs (`target = None`,
+  `is_busy = false`) and block the next-day transition. `worker_idle_system`
+  runs only while `Open` so it cannot pull a worker off home.
+- `worker_delivery_system` SHALL clear `target`/`is_busy` on home
+  arrival regardless of `is_busy` (the close may already have freed
+  the worker); a home target left set blocks the next-day gate.
+- `worker_cleaning_system` and `worker_take_out_system` SHALL run
+  only while `Open`: during `Closing` a worker would claim a mess
+  (`is_busy = true`) or take out trash, never freeing the worker
+  for the next-day gate.
 - WHEN the overlay is at alpha 1.0 THE SYSTEM SHALL NOT fade further;
   WHEN it is at alpha 0.0 (during `Open`) THE SYSTEM SHALL NOT fade.
 

@@ -135,8 +135,10 @@ pub fn worker_delivery_system(
                     movement.target = Some(worker.home);
                 }
             }
-        } else if worker.is_busy && movement.target == Some(worker.home) {
-            // Returning home: clear the target and free the worker on arrival.
+        } else if movement.target == Some(worker.home) {
+            // Returning home: clear the target and free the worker on
+            // arrival. `is_busy` may already be false (e.g. a close
+            // freed the worker); arrival still needs the target gone.
             if Vec2::new(worker_pos.x, worker_pos.y).distance(worker.home) <= 1.0 {
                 movement.target = None;
                 worker.is_busy = false;
@@ -301,6 +303,99 @@ pub fn worker_take_out_system(
             // Only one assignment per frame.
             break;
         }
+    }
+}
+
+/// Assigns an idle worker (no task, no target, no `Path`) to the
+/// farthest useful station — register, cutting board, food or
+/// ingredient spawner, or home — so they walk to a place that
+/// matters instead of a random destination. Real task systems
+/// (delivery, cleaning, take-out, serving) overwrite the target
+/// when assigned; the worker stands at the station until then.
+///
+/// Stations are standing spots in *front* of the station (south,
+/// toward the bottom of the screen), not on top of it, so workers
+/// do not overlap the station mesh. Distinct workers take
+/// distinct stations: a station already claimed by another idle
+/// worker is skipped, so two workers do not stack on one spot.
+pub fn worker_idle_system(
+    commands: Commands,
+    mut worker_query: Query<
+        (
+            Entity,
+            &mut Worker,
+            &mut Movement,
+            &Position,
+            Option<&crate::common::nav::Path>,
+            Option<&Delivery>,
+            Option<&Serving>,
+            Option<&Cleaning>,
+            Option<&crate::trash_can::TakingOut>,
+        ),
+        With<Worker>,
+    >,
+    register_query: Query<(&Position, &crate::common::Dimensions), With<crate::register::Register>>,
+    cutting_board_query: Query<
+        (&Position, &crate::common::Dimensions),
+        With<crate::cutting_board::CuttingBoard>,
+    >,
+    food_spawner_query: Query<
+        (&Position, &crate::common::Dimensions),
+        With<crate::food::FoodSpawner>,
+    >,
+    ingredient_spawner_query: Query<
+        (&Position, &crate::common::Dimensions),
+        With<crate::ingredient::IngredientSpawner>,
+    >,
+) {
+    // Collect front-of-station standing spots in priority order.
+    // `home` is always available as a fallback.
+    let mut stations: Vec<Vec2> = Vec::new();
+    for (pos, dims) in register_query.iter() {
+        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
+    }
+    for (pos, dims) in cutting_board_query.iter() {
+        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
+    }
+    for (pos, dims) in food_spawner_query.iter() {
+        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
+    }
+    for (pos, dims) in ingredient_spawner_query.iter() {
+        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
+    }
+    // Stations already claimed by other idle workers in this pass.
+    let mut claimed: Vec<Vec2> = Vec::new();
+    for (entity, worker, mut movement, pos, path, delivery, serving, cleaning, taking_out) in
+        worker_query.iter_mut()
+    {
+        if worker.is_busy
+            || movement.target.is_some()
+            || path.is_some()
+            || delivery.is_some()
+            || serving.is_some()
+            || cleaning.is_some()
+            || taking_out.is_some()
+        {
+            continue;
+        }
+        let here = Vec2::new(pos.x, pos.y);
+        let mut best: Option<Vec2> = None;
+        let mut best_dist = -1.0;
+        for station in stations.iter().chain(std::iter::once(&worker.home)) {
+            if claimed.iter().any(|c| c.distance(*station) < 1.0) {
+                continue;
+            }
+            let d = here.distance(*station);
+            if d > best_dist {
+                best_dist = d;
+                best = Some(*station);
+            }
+        }
+        if let Some(station) = best {
+            movement.target = Some(station);
+            claimed.push(station);
+        }
+        let _ = entity;
     }
 }
 

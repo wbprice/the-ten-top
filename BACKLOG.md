@@ -8,10 +8,10 @@
 - [x] When a patron is first in line at the register, they can put in a request for a food item
 - [x] When a patron makes the order, they leave the ordering queue and join a waiting queue.
 - [x] Taking the order should not be instant, it should take between 3 seconds and 8 seconds.
-- [ ] When a food item is available, the worker should pick it up and hand it to the patron. The food item remains visible and travels along with the worker until it is given to the patron
-- [ ] After a worker gives the patron the food item, they walk off screen. The worker and food item are despawned.
+- [x] When a food item is available, the worker should pick it up and hand it to the patron. The food item remains visible and travels along with the worker until it is given to the patron
+- [x] After a worker gives the patron the food item, they walk off screen. The worker and food item are despawned.
 - [x] Implement a money system. A money counter is displayed in the top left. It starts at zero. Every time a worker makes an order, the money counter goes up by 10. In the future, food items will cost different amounts of money.
-- [ ] There should be speech bubbles in addition to thought bubbles. Speech bubbles are used to model conversation between patrons and workers. There are many use cases for this, but here is the first: When a patron is making an order, the speech bubble contains an icon related to the craving and a question mark emoji. The worker responds by displaying a speech bubble with the craving and the OK emoji.
+- [x] There should be speech bubbles in addition to thought bubbles. Speech bubbles are used to model conversation between patrons and workers. There are many use cases for this, but here is the first: When a patron is making an order, the speech bubble contains an icon related to the craving and a question mark emoji. The worker responds by displaying a speech bubble with the craving and the OK emoji.
 - [x] Thought bubbles should appear roughly half as frequently as they do now
 - [x] Create ingredient spawners. Ingredient spawners behave the same as food spawners, but produce ingredient entities instead of food items
 - [x] Create cutting boards. Cutting boards hold one or more ingredients and are required to create food items
@@ -27,6 +27,7 @@
 - [x] Month-time system, need to pay rent
 - [x] A-star navigation around impassable objects
 - [x] Add a headless test harness: a `headless_probe` binary (or `#[cfg(test)]` tests) using `MinimalPlugins` + fake `Window` + `ManualDuration` time, so systems can be exercised without a display — reusable for future specs instead of one-off probes.
+- [x] End-of-day fade & scene reset
 - [ ] Food truck graphics
 - [ ] Counter graphics
 - [ ] Sidewalk graphics
