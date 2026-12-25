@@ -5,6 +5,15 @@ pub mod systems;
 /// Length of one day in game seconds.
 pub const DAY_LENGTH: f32 = 300.0;
 
+/// Seconds the screen takes to fade in (Closing) or out (next day).
+pub const FADE_DURATION: f32 = 2.0;
+
+/// Marker for the full-screen black fade overlay entity. Alpha is
+/// driven by `BackgroundColor`; the overlay is spawned once on
+/// `LevelOne` entry and is never despawned.
+#[derive(Component)]
+pub struct FadeOverlay;
+
 /// Day counter and elapsed time within the current day.
 #[derive(Resource, Reflect, Clone, Copy, Debug)]
 pub struct DayClock {
