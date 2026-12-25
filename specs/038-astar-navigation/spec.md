@@ -39,6 +39,19 @@ return-home) actually move them.
   use `QueuePosition` for queue slots (unchanged); A* applies only to
   `Movement.target`-driven movement (seats, trash can, exit, register).
 
+## Hatch Rendering
+- WHEN a character has a `Path` THE SYSTEM SHALL render hatched
+  lines along the path polyline: 8px dashes with 8px gaps, drawn as
+  2px-wide yellow `Mesh2d` rectangles rotated to each segment's angle,
+  at z = -1 (below characters). The hatch is a world-space route
+  preview: it does not follow the character.
+- WHEN the `Path` changes (new target) THE SYSTEM SHALL rebuild the
+  hatch for that character; WHEN the `Path` is cleared (arrival) THE
+  SYSTEM SHALL despawn the hatch.
+- WHEN a hatch entity is spawned THE SYSTEM SHALL record its `owner`
+  (the character entity) and the `waypoints` it was drawn from, so a
+  stale hatch can be detected without recomputing the path.
+
 ## Edge Cases & Errors
 - Target inside an obstacle rect: the path is empty; the character
   stops and `Movement.target` is cleared.
@@ -58,6 +71,17 @@ return-home) actually move them.
 - A* for the offscreen exit target (half_width + 100): the exit walk
   goes straight out and is not pathfinding (no obstacles past the
   window edge).
+
+## Testability (hatches)
+- `test_hatch_draws_for_path`: spawn a character with a `Path` of
+  3 waypoints; step `hatch_render_system`; assert a `Hatch` entity
+  exists with one child per segment and dash positions along the
+  segment.
+- `test_hatch_rebuilt_on_new_path`: change the character's `Path`;
+  step again; assert the old hatch is despawned and the new hatch
+  matches the new waypoints.
+- `test_hatch_removed_on_arrival`: clear the `Path`; step; assert no
+  hatch remains for that character.
 
 ## Testability
 Headless harness (`tests/harness.rs`, `ManualDuration(1/60s)`), no
