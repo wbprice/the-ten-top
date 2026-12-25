@@ -37,6 +37,7 @@ pub enum Role {
 }
 
 pub mod name_pool;
+pub mod nav;
 
 /// Spawns a person-shaped figure as children of the given parent:
 /// a circular head above a rectangular body. Children inherit the

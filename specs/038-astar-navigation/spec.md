@@ -42,7 +42,7 @@ return-home) actually move them.
 ## Hatch Rendering
 - WHEN a character has a `Path` THE SYSTEM SHALL render hatched
   lines along the path polyline: 8px dashes with 8px gaps, drawn as
-  2px-wide yellow `Mesh2d` rectangles rotated to each segment's angle,
+  1px-wide gray `Mesh2d` rectangles rotated to each segment's angle,
   at z = -1 (below characters). The hatch is a world-space route
   preview: it does not follow the character.
 - WHEN the `Path` changes (new target) THE SYSTEM SHALL rebuild the
