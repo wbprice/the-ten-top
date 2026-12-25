@@ -1,0 +1,7 @@
+# Tasks: End-of-Day Fade & Scene Reset
+
+- [ ] Task 1: `src/day/mod.rs` — `FadeOverlay` marker component + `FADE_DURATION: f32 = 2.0` const. | Test: none (type only) | Verify: `cargo check`
+- [ ] Task 2: `src/day/systems.rs` — `fade_overlay_system`: while `Closing`, raise overlay alpha by `dt / FADE_DURATION` toward 1.0; while `Open`, lower it toward 0.0; clamp at both ends. Query `(&mut BackgroundColor, &FadeOverlay)`. | Test: `test_fade_in_on_closing`, `test_fade_out_on_next_day`, `test_fade_does_not_start_while_open` (in `tests/day_time.rs`) | Verify: `cargo test --test day_time`
+- [ ] Task 3: `src/day/systems.rs` — `reset_scene_system` called from `day_clock_system` on next-day transition: despawn `Food`/`Ingredient`/`Mess` entities, clear `RegisterQueue`/`WaitingQueue`, reset `PatronSpawnerTimer`/`FoodSpawnerTimer`/`IngredientSpawnerTimer`, clear `TrashLevel`, remove `Path`/`Hatch`. Keep `Money`, ledgers, stations, workers. | Test: `test_next_day_resets_scene` (in `tests/day_time.rs`) | Verify: `cargo test --test day_time`
+- [ ] Task 4: `src/main.rs` + `tests/harness.rs` — spawn `FadeOverlay` node (full-screen black `Node` at `z_index: 999`) in `setup_day_clock`; register `fade_overlay_system` in `Update` gated to `LevelOne`. | Test: `test_fade_in_on_closing` (via `register_systems`) | Verify: `cargo test --test day_time`
+- [ ] Task 5: `specs/039-end-of-day-fade/spec.md` + `BACKLOG.md` — mark Task 1–4 complete; add "End-of-day fade & scene reset" checked off. | Verify: `grep` shows checked.
