@@ -27,7 +27,7 @@ pub struct Rect {
 
 /// A cell coordinate in grid space. `x` runs -20..19 (west to east),
 /// `y` runs -11..10 (south to north); cell (0, 0) center is (16, 8).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Ord, PartialOrd)]
 pub struct GridCoord {
     pub x: i32,
     pub y: i32,
@@ -93,4 +93,81 @@ impl NavGrid {
             coord.y as f32 * CELL_SIZE + 8.0,
         )
     }
+}
+
+/// Finds a 4-directional A* path from `start` to `goal` on `grid`.
+/// Returns waypoints as world-space cell centers, with the exact `goal`
+/// appended as the final waypoint. The start cell is treated as
+/// walkable even if blocked (the character is already there).
+/// Returns `None` when the goal cell is blocked or unreachable.
+pub fn find_path(grid: &NavGrid, start: (f32, f32), goal: (f32, f32)) -> Option<Vec<(f32, f32)>> {
+    let (start_cell, start_in) = NavGrid::world_to_grid(start);
+    let (goal_cell, goal_in) = NavGrid::world_to_grid(goal);
+    if !start_in || !goal_in || grid.is_blocked(goal_cell) {
+        return None;
+    }
+    if start_cell == goal_cell {
+        return Some(vec![goal]);
+    }
+
+    let idx = |c: GridCoord| -> usize {
+        (c.y + 11) as usize * COLS + (c.x + 20) as usize
+    };
+    let heuristic = |a: GridCoord, b: GridCoord| -> i32 {
+        (a.x - b.x).abs() + (a.y - b.y).abs()
+    };
+
+    // g-score per cell; came_from maps a cell to its parent.
+    let mut g_score: Vec<Option<i32>> = vec![None; COLS * ROWS];
+    let mut came_from: Vec<Option<GridCoord>> = vec![None; COLS * ROWS];
+    let mut open: std::collections::BinaryHeap<
+        std::cmp::Reverse<(i32, GridCoord)>,
+    > = std::collections::BinaryHeap::new();
+
+    g_score[idx(start_cell)] = Some(0);
+    open.push(std::cmp::Reverse((heuristic(start_cell, goal_cell), start_cell)));
+
+    while let Some(std::cmp::Reverse((_, current))) = open.pop() {
+        if current == goal_cell {
+            // Reconstruct: walk parents back to the start, drop the
+            // start cell, convert to world centers, append the goal.
+            let mut cells = Vec::new();
+            let mut node = current;
+            while let Some(parent) = came_from[idx(node)] {
+                cells.push(node);
+                node = parent;
+            }
+            cells.reverse();
+            let mut waypoints: Vec<(f32, f32)> = cells
+                .into_iter()
+                .map(NavGrid::grid_to_world)
+                .collect();
+            waypoints.push(goal);
+            return Some(waypoints);
+        }
+        let current_g = g_score[idx(current)].unwrap();
+        for neighbor in [
+            GridCoord { x: current.x + 1, y: current.y },
+            GridCoord { x: current.x - 1, y: current.y },
+            GridCoord { x: current.x, y: current.y + 1 },
+            GridCoord { x: current.x, y: current.y - 1 },
+        ] {
+            if neighbor == start_cell {
+                continue;
+            }
+            if grid.is_blocked(neighbor) {
+                continue;
+            }
+            let tentative_g = current_g + 1;
+            if g_score[idx(neighbor)].is_none() || tentative_g < g_score[idx(neighbor)].unwrap() {
+                g_score[idx(neighbor)] = Some(tentative_g);
+                came_from[idx(neighbor)] = Some(current);
+                open.push(std::cmp::Reverse((
+                    tentative_g + heuristic(neighbor, goal_cell),
+                    neighbor,
+                )));
+            }
+        }
+    }
+    None
 }
