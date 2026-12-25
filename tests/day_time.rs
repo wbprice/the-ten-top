@@ -5,8 +5,10 @@ mod harness;
 
 use bevy::prelude::*;
 use ten_top::common::{Dimensions, Movement, Position, Role};
-use ten_top::day::systems::{day_clock_system, day_close_patrons_system, day_close_workers_system};
-use ten_top::day::{DAY_LENGTH, DayClock, DayPhase, format_clock};
+use ten_top::day::systems::{
+    day_clock_system, day_close_patrons_system, day_close_workers_system, fade_overlay_system,
+};
+use ten_top::day::{DAY_LENGTH, FADE_DURATION, DayClock, DayPhase, FadeOverlay, format_clock};
 use ten_top::game_state::{MessSpawnChance, PatronSpawnerTimer};
 use ten_top::mess::Mess;
 use ten_top::patron::{
@@ -161,6 +163,88 @@ fn test_next_day_starts_when_empty() {
     assert_eq!(c.elapsed, 0.0, "clock reset");
     assert_eq!(phase(&app), DayPhase::Open);
     assert_eq!(app.world().get_resource::<TrashLevel>().unwrap().0, 0);
+}
+
+fn spawn_overlay(app: &mut App) -> Entity {
+    app.world_mut()
+        .spawn((
+            bevy::ui::Node {
+                width: bevy::ui::Val::Percent(100.0),
+                height: bevy::ui::Val::Percent(100.0),
+                ..Default::default()
+            },
+            bevy::ui::BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.0)),
+            FadeOverlay,
+        ))
+        .id()
+}
+
+fn overlay_alpha(app: &App, entity: Entity) -> f32 {
+    app.world()
+        .get::<bevy::ui::BackgroundColor>(entity)
+        .unwrap()
+        .0
+        .alpha()
+}
+
+#[test]
+fn test_fade_in_on_closing() {
+    let mut app = harness::build_app();
+    harness::enter_level_one(&mut app);
+    set_phase(&mut app, DayPhase::Closing);
+    let overlay = spawn_overlay(&mut app);
+    app.add_systems(Update, fade_overlay_system);
+
+    // 120 frames at 1/60s = FADE_DURATION (2s).
+    for _ in 0..120 {
+        harness::step(&mut app);
+    }
+    assert_eq!(
+        overlay_alpha(&app, overlay),
+        1.0,
+        "overlay fully black after FADE_DURATION"
+    );
+    harness::step(&mut app);
+    assert_eq!(overlay_alpha(&app, overlay), 1.0, "alpha clamps at 1.0");
+}
+
+#[test]
+fn test_fade_out_on_next_day() {
+    let mut app = harness::build_app();
+    harness::enter_level_one(&mut app);
+    set_phase(&mut app, DayPhase::Open);
+    let overlay = spawn_overlay(&mut app);
+    app.world_mut()
+        .entity_mut(overlay)
+        .get_mut::<bevy::ui::BackgroundColor>()
+        .unwrap()
+        .0 = Color::srgba(0.0, 0.0, 0.0, 1.0);
+    app.add_systems(Update, fade_overlay_system);
+
+    for _ in 0..120 {
+        harness::step(&mut app);
+    }
+    assert_eq!(
+        overlay_alpha(&app, overlay),
+        0.0,
+        "overlay transparent after FADE_DURATION"
+    );
+    harness::step(&mut app);
+    assert_eq!(overlay_alpha(&app, overlay), 0.0, "alpha clamps at 0.0");
+}
+
+#[test]
+fn test_fade_does_not_start_while_open() {
+    let mut app = harness::build_app();
+    harness::enter_level_one(&mut app);
+    set_phase(&mut app, DayPhase::Open);
+    let overlay = spawn_overlay(&mut app);
+    app.add_systems(Update, fade_overlay_system);
+
+    for _ in 0..120 {
+        harness::step(&mut app);
+    }
+    assert_eq!(overlay_alpha(&app, overlay), 0.0, "no fade while Open");
 }
 
 #[test]

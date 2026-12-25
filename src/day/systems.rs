@@ -1,5 +1,5 @@
 use crate::common::{Despawning, Movement, Position};
-use crate::day::{DAY_LENGTH, DayClock, DayPhase, format_clock};
+use crate::day::{DAY_LENGTH, FADE_DURATION, DayClock, DayPhase, FadeOverlay, format_clock};
 use crate::game_state::{MessSpawnChance, PatronSpawnerTimer};
 use crate::patron::{
     DiningTimer, FoodRequest, MealChoice, MealChoiceKind, OrderTimer, Patron, PatronState,
@@ -81,6 +81,37 @@ pub fn day_clock_system(
                     );
                 }
             }
+        }
+    }
+}
+
+/// Drives the full-screen black fade overlay: while `Closing`, alpha
+/// rises toward 1.0 over `FADE_DURATION`; while `Open`, alpha falls
+/// toward 0.0. Clamps at both ends; a no-op when the overlay is
+/// already at its target.
+pub fn fade_overlay_system(
+    time: Res<Time>,
+    phase: Res<DayPhase>,
+    mut query: Query<&mut bevy::ui::BackgroundColor, With<FadeOverlay>>,
+) {
+    let dt = time.delta_secs();
+    for mut bg in query.iter_mut() {
+        let current = bg.0.alpha();
+        let step = dt / FADE_DURATION;
+        // Snap to the endpoint when within epsilon, so repeated
+        // accumulation lands exactly on 0.0 / 1.0.
+        let next = match *phase {
+            DayPhase::Closing => {
+                let n = current + step;
+                if (1.0 - n).abs() < 1e-6 || n >= 1.0 { 1.0 } else { n }
+            }
+            DayPhase::Open => {
+                let n = current - step;
+                if n.abs() < 1e-6 || n <= 0.0 { 0.0 } else { n }
+            }
+        };
+        if next != current {
+            bg.0 = Color::srgba(0.0, 0.0, 0.0, next);
         }
     }
 }
