@@ -405,9 +405,15 @@ fn test_closing_advances_when_patron_leaves_and_worker_home() {
         .unwrap()
         .target = Some(Vec2::new(-100.0, 100.0));
 
+    // Movement follows `Path` waypoints; compute_path needs the
+    // NavGrid built from the scene first, as in main.rs. Without
+    // them the patron and worker never move and the day never
+    // advances.
     app.add_systems(
         Update,
         (
+            ten_top::common::nav::build_nav_grid,
+            ten_top::common::nav::compute_path,
             patron_systems::patron_movement_system,
             patron_systems::patron_leaving_system,
             patron_systems::name_cleanup_system,
