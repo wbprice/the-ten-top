@@ -9,13 +9,13 @@ mod harness;
 
 use bevy::prelude::*;
 use ten_top::common::nav::{
-    build_nav_grid, compute_path, find_path, hatch_render_system, GridCoord, Hatch, NavGrid, Path,
-    Rect,
+    GridCoord, Hatch, NavGrid, Path, Rect, build_nav_grid, compute_path, find_path,
+    hatch_render_system,
 };
 use ten_top::common::{Dimensions, Movement, Position, Role};
-use ten_top::patron::{systems as patron_systems, Craving, Patron, PatronState};
+use ten_top::patron::{Craving, Patron, PatronState, systems as patron_systems};
 use ten_top::table::Table;
-use ten_top::worker::{systems as worker_systems, Worker};
+use ten_top::worker::{Worker, systems as worker_systems};
 
 #[test]
 fn test_nav_grid_blocks_obstacle_rect() {
@@ -334,6 +334,234 @@ fn test_nav_grid_built_from_scene() {
     );
 }
 
+fn wall_rects() -> Vec<Rect> {
+    // The five 32px wall segments spawned by main.rs / harness.
+    // The west/east walls stop at the top of the sidewalk
+    // (y = -232) and never extend onto the sidewalk band.
+    vec![
+        Rect {
+            center: (0.0, 344.0),
+            half_extents: (640.0, 16.0),
+        },
+        Rect {
+            center: (-624.0, 64.0),
+            half_extents: (16.0, 296.0),
+        },
+        Rect {
+            center: (624.0, 64.0),
+            half_extents: (16.0, 296.0),
+        },
+        Rect {
+            center: (-348.0, -248.0),
+            half_extents: (312.0, 16.0),
+        },
+        Rect {
+            center: (348.0, -248.0),
+            half_extents: (312.0, 16.0),
+        },
+    ]
+}
+
+#[test]
+fn test_wall_blocks_perimeter_with_entrance_gap() {
+    let grid = NavGrid::from_obstacles(&wall_rects());
+    // The front entrance is the two gap cells (-1, -8) at (-16, -248)
+    // and (0, -8) at (16, -248): the 32px gap in the wall, widened
+    // to 64px by the 16px inflation on each segment.
+    assert!(
+        !grid.is_blocked(GridCoord { x: -1, y: -8 }),
+        "entrance gap west cell"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: 0, y: -8 }),
+        "entrance gap east cell"
+    );
+    // Every other cell of the south wall's row is blocked.
+    assert!(
+        grid.is_blocked(GridCoord { x: -2, y: -8 }),
+        "south wall west"
+    );
+    assert!(
+        grid.is_blocked(GridCoord { x: 1, y: -8 }),
+        "south wall east"
+    );
+    assert!(
+        grid.is_blocked(GridCoord { x: -20, y: -8 }),
+        "south wall west end"
+    );
+    assert!(
+        grid.is_blocked(GridCoord { x: 19, y: -8 }),
+        "south wall east end"
+    );
+    // The wall's 32px thickness + 16px inflation blocks only the
+    // wall's center row: the rows above and below are walkable.
+    assert!(
+        !grid.is_blocked(GridCoord { x: -1, y: -7 }),
+        "row above wall"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: -1, y: -9 }),
+        "row below wall"
+    );
+    assert!(!grid.is_blocked(GridCoord { x: 0, y: -7 }), "row above gap");
+    assert!(!grid.is_blocked(GridCoord { x: 0, y: -9 }), "row below gap");
+    // North, west and east walls block their center rows/columns.
+    assert!(grid.is_blocked(GridCoord { x: 0, y: 10 }), "north wall");
+    assert!(grid.is_blocked(GridCoord { x: -20, y: 0 }), "west wall");
+    assert!(grid.is_blocked(GridCoord { x: 19, y: 0 }), "east wall");
+    assert!(
+        !grid.is_blocked(GridCoord { x: 0, y: 9 }),
+        "row below north wall"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: -19, y: 0 }),
+        "column east of west wall"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: 18, y: 0 }),
+        "column west of east wall"
+    );
+    // The interior is open away from the walls.
+    assert!(!grid.is_blocked(GridCoord { x: 0, y: 0 }), "interior open");
+    assert!(
+        !grid.is_blocked(GridCoord { x: -10, y: -5 }),
+        "interior open west"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: 10, y: -5 }),
+        "interior open east"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: 0, y: -10 }),
+        "sidewalk open"
+    );
+    // West/east walls stop at the sidewalk: their columns are
+    // walkable on the sidewalk rows (y = -10, -11), so patrons
+    // can cross the full bottom band.
+    assert!(
+        !grid.is_blocked(GridCoord { x: -20, y: -10 }),
+        "west wall off sidewalk"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: -20, y: -11 }),
+        "west wall off sidewalk bottom"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: 19, y: -10 }),
+        "east wall off sidewalk"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: 19, y: -11 }),
+        "east wall off sidewalk bottom"
+    );
+}
+
+#[test]
+fn test_wall_routes_through_entrance_gap() {
+    let grid = NavGrid::from_obstacles(&wall_rects());
+    // From the sidewalk (0, -300) to the register's doorstep
+    // (0, -56): the only route crosses the south wall through the
+    // entrance gap cells (-16, -248) and (16, -248).
+    let path = find_path(&grid, (0.0, -300.0), (0.0, -56.0)).expect("route through entrance");
+    assert!(
+        path.iter()
+            .any(|w| *w == (16.0, -248.0) || *w == (-16.0, -248.0)),
+        "path uses the entrance gap cell"
+    );
+    for w in &path[..path.len() - 1] {
+        let (coord, in_bounds) = NavGrid::world_to_grid(*w);
+        assert!(in_bounds, "waypoint {} in bounds", w.0);
+        assert!(!grid.is_blocked(coord), "waypoint {:?} walkable", w);
+    }
+    assert_eq!(*path.last().unwrap(), (0.0, -56.0), "goal is exact target");
+    // The reverse route exits through the same gap.
+    let exit = find_path(&grid, (0.0, -56.0), (0.0, -300.0)).expect("exit route");
+    assert!(
+        exit.iter()
+            .any(|w| *w == (16.0, -248.0) || *w == (-16.0, -248.0)),
+        "exit uses the entrance gap cell"
+    );
+}
+
+#[test]
+fn test_wall_blocks_sideways_crossing() {
+    let grid = NavGrid::from_obstacles(&wall_rects());
+    // Traffic on the sidewalk stays on the sidewalk: a west-to-east
+    // crossing along the sidewalk row is allowed and never enters
+    // the interior (the south wall row y = -248 is blocked except
+    // at the entrance, and the interior detour is longer).
+    let crossing =
+        find_path(&grid, (-300.0, -300.0), (300.0, -300.0)).expect("sidewalk crossing allowed");
+    assert!(
+        crossing
+            .iter()
+            .all(|w| w.1 <= -264.0 || *w == (16.0, -248.0) || *w == (-16.0, -248.0)),
+        "crossing stays on the sidewalk or uses the entrance"
+    );
+    // A patron on the sidewalk cannot reach the interior without
+    // entering through the gap: the route must pass an entrance
+    // cell.
+    let path = find_path(&grid, (-300.0, -300.0), (0.0, -56.0)).expect("sidewalk to interior");
+    assert!(
+        path.iter()
+            .any(|w| *w == (16.0, -248.0) || *w == (-16.0, -248.0)),
+        "sidewalk to interior via entrance only"
+    );
+    // The reverse (leaving the restaurant) exits through the gap.
+    let exit = find_path(&grid, (0.0, -56.0), (300.0, -300.0)).expect("interior to sidewalk");
+    assert!(
+        exit.iter()
+            .any(|w| *w == (16.0, -248.0) || *w == (-16.0, -248.0)),
+        "interior to sidewalk via entrance only"
+    );
+}
+
+#[test]
+fn test_wall_in_scene_blocks_traffic() {
+    // The full scene (walls + obstacles) built by build_nav_grid
+    // blocks the perimeter and leaves the entrance open.
+    let mut app = harness::build_app();
+    harness::spawn_scene(&mut app);
+    harness::register_systems(&mut app);
+    harness::enter_level_one(&mut app);
+    let grid = app
+        .world()
+        .get_resource::<NavGrid>()
+        .expect("NavGrid built on LevelOne")
+        .clone();
+    assert!(
+        !grid.is_blocked(GridCoord { x: -1, y: -8 }),
+        "entrance gap open"
+    );
+    assert!(
+        !grid.is_blocked(GridCoord { x: 0, y: -8 }),
+        "entrance gap open"
+    );
+    assert!(
+        grid.is_blocked(GridCoord { x: -2, y: -8 }),
+        "south wall sealed"
+    );
+    assert!(
+        grid.is_blocked(GridCoord { x: 1, y: -8 }),
+        "south wall sealed"
+    );
+    assert!(
+        grid.is_blocked(GridCoord { x: 0, y: 10 }),
+        "north wall sealed"
+    );
+    assert!(
+        grid.is_blocked(GridCoord { x: -20, y: 0 }),
+        "west wall sealed"
+    );
+    assert!(
+        grid.is_blocked(GridCoord { x: 19, y: 0 }),
+        "east wall sealed"
+    );
+    // Count the wall entities spawned by the scene.
+    let mut walls = app.world_mut().query::<&ten_top::scene::Wall>();
+    assert_eq!(walls.iter(&app.world()).count(), 5, "five wall segments");
+}
+
 #[test]
 fn test_patrons_walk_around_table() {
     let mut app = harness::build_app();
@@ -477,16 +705,26 @@ fn test_unattracted_patron_crosses_screen() {
         if p.x > -64.0 && p.x < 64.0 && (p.y + 100.0).abs() > 1.0 {
             detoured = true;
         }
-        if app.world().get::<ten_top::common::Despawning>(patron).is_some() {
+        if app
+            .world()
+            .get::<ten_top::common::Despawning>(patron)
+            .is_some()
+        {
             despawning = true;
             break;
         }
     }
-    assert!(despawning, "patron marked Despawning past the opposite edge");
+    assert!(
+        despawning,
+        "patron marked Despawning past the opposite edge"
+    );
     assert!(detoured, "patron detoured around the table");
     // The patron must have entered the window before despawning:
     // at least one step had it inside x in -640..640.
-    assert!(position(&app, patron).x > 640.0, "patron walked past the far edge");
+    assert!(
+        position(&app, patron).x > 640.0,
+        "patron walked past the far edge"
+    );
 }
 
 #[test]
@@ -522,7 +760,11 @@ fn test_idle_patron_stays_in_bottom_128px() {
             "Idle patron left the bottom 128px band at {:?}",
             p
         );
-        if app.world().get::<ten_top::common::Despawning>(patron).is_some() {
+        if app
+            .world()
+            .get::<ten_top::common::Despawning>(patron)
+            .is_some()
+        {
             despawning = true;
             break;
         }
@@ -606,7 +848,10 @@ fn test_idle_workers_take_distinct_stations() {
         },
     ));
     app.world_mut().spawn((
-        Position { x: -300.0, y: 100.0 },
+        Position {
+            x: -300.0,
+            y: 100.0,
+        },
         Dimensions {
             width: 64.0,
             height: 64.0,
@@ -766,4 +1011,3 @@ fn test_hatch_removed_on_arrival() {
         "no hatch remains after arrival"
     );
 }
-

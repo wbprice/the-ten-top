@@ -12,6 +12,7 @@ mod patron;
 mod recipe;
 mod register;
 mod rent;
+mod scene;
 mod splash_page;
 mod table;
 mod trash_can;
@@ -66,6 +67,7 @@ fn main() {
         .register_type::<trash_can::TakingOut>()
         .register_type::<day::DayClock>()
         .register_type::<day::DayPhase>()
+        .register_type::<day::systems::IntermissionTimer>()
         .register_type::<wages::WageLedger>()
         .register_type::<wages::Paid>()
         .register_type::<RentLedger>()
@@ -134,9 +136,12 @@ fn main() {
                     patron::systems::patron_attraction_system
                         .run_if(in_state(GameStates::LevelOne)),
                     patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
-                    food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
+                    food::systems::food_spawner_system
+                        .run_if(in_state(GameStates::LevelOne))
+                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
                     ingredient::systems::ingredient_spawner_system
-                        .run_if(in_state(GameStates::LevelOne)),
+                        .run_if(in_state(GameStates::LevelOne))
+                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
                     (
                         patron::systems::patron_ordering_system
                             .run_if(in_state(GameStates::LevelOne)),
@@ -159,6 +164,7 @@ fn main() {
                         .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
                     worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
                     day::systems::day_clock_system.run_if(in_state(GameStates::LevelOne)),
+                    day::systems::intermission_system.run_if(in_state(GameStates::LevelOne)),
                     day::systems::reset_scene_system.run_if(in_state(GameStates::LevelOne)),
                     day::systems::day_close_patrons_system.run_if(in_state(GameStates::LevelOne)),
                     day::systems::day_close_workers_system.run_if(in_state(GameStates::LevelOne)),
@@ -211,7 +217,12 @@ fn init_trash_level(mut commands: Commands) {
 
 fn init_day_clock(mut commands: Commands) {
     commands.insert_resource(day::DayClock::default());
-    commands.insert_resource(day::DayPhase::default());
+    // Start on the black screen: the day opens after the
+    // intermission hold (see `day_banner_system`).
+    commands.insert_resource(day::DayPhase::Intermission);
+    commands.insert_resource(day::systems::IntermissionTimer(
+        bevy::time::Timer::from_seconds(day::INTERMISSION_DURATION, bevy::time::TimerMode::Once),
+    ));
 }
 
 fn init_wages(mut commands: Commands) {
@@ -241,40 +252,54 @@ fn setup_day_clock(mut commands: Commands) {
                 TextColor(Color::WHITE),
             ));
         });
-    // Full-screen black fade overlay, above all other UI. Alpha is
-    // driven by `fade_overlay_system` from 0.0 (Open) to 1.0
-    // (Closing) and back.
+    // Full-screen black fade overlay, above all other UI. Starts
+    // fully black (alpha 1.0) so the first day opens behind the
+    // black screen; `fade_overlay_system` drives it from 1.0
+    // (Intermission) to 0.0 (Open) and back to 1.0 (Closing).
     commands.spawn((
         Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
             ..Default::default()
         },
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.0)),
+        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 1.0)),
         ZIndex(999),
         day::FadeOverlay,
     ));
-    // "Day N" banner, shown behind the black screen on the next-day
-    // advance and hidden once the fade-in completes. Below the
-    // overlay (z 900 < 999) so it is revealed as the fade lifts.
-    commands.spawn((
-        Node {
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
-            ..Default::default()
-        },
-        Text::new("Day 1"),
-        TextFont {
-            font_size: FontSize::Px(48.0),
-            ..Default::default()
-        },
-        TextColor(Color::WHITE),
-        ZIndex(900),
-        Visibility::Hidden,
-        day::DayBanner,
-    ));
+    // Intermission banner: centered vertically and horizontally
+    // on the black screen at the start of each day (with the rent
+    // countdown), above the overlay (z 1000 > 999) so the text is
+    // visible on the black screen, and hidden once the fade-in
+    // completes. The text is a child of the flex container so
+    // `AlignItems`/`JustifyContent` actually center it.
+    let banner_id = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                ..Default::default()
+            },
+            ZIndex(1000),
+            // Visible at spawn: the screen starts black and the text
+            // appears at the same time as the black.
+            Visibility::Visible,
+            day::DayBanner,
+        ))
+        .id();
+    commands.entity(banner_id).with_children(|parent| {
+        parent.spawn((
+            Text::new("Day 1"),
+            TextFont {
+                font_size: FontSize::Px(48.0),
+                ..Default::default()
+            },
+            TextColor(Color::WHITE),
+        ));
+    });
 }
 
 #[derive(Component)]
@@ -313,6 +338,77 @@ pub fn spawn_initial_scene(
     mut name_pool: ResMut<NamePool>,
 ) {
     let _window = window_query.iter().next().expect("Window not found");
+
+    // Food truck behind the counter (visual only: no Position /
+    // Dimensions, so it never enters the nav obstacle set).
+    let truck_id = commands
+        .spawn((
+            scene::FoodTruck,
+            Mesh2d(mesh_assets.add(Rectangle::new(512.0, 128.0))),
+            MeshMaterial2d(material_assets.add(Color::srgb(0.4, 0.6, 0.8))),
+            Transform::from_xyz(0.0, 288.0, -2.0),
+        ))
+        .id();
+    commands.entity(truck_id).with_children(|parent| {
+        parent.spawn((
+            Mesh2d(mesh_assets.add(Rectangle::new(128.0, 48.0))),
+            MeshMaterial2d(material_assets.add(Color::srgb(0.1, 0.1, 0.2))),
+            Transform::from_xyz(0.0, 0.0, 1.0),
+        ));
+    });
+
+    // Sidewalk strip across the bottom 128px (visual only).
+    commands.spawn((
+        scene::Sidewalk,
+        Mesh2d(mesh_assets.add(Rectangle::new(1280.0, 128.0))),
+        MeshMaterial2d(material_assets.add(Color::srgb(0.85, 0.85, 0.85))),
+        Transform::from_xyz(0.0, -296.0, -2.0),
+    ));
+
+    // Counter in front of the food truck (visual only).
+    commands.spawn((
+        scene::Counter,
+        Mesh2d(mesh_assets.add(Rectangle::new(256.0, 24.0))),
+        MeshMaterial2d(material_assets.add(Color::srgb(0.6, 0.4, 0.2))),
+        Transform::from_xyz(0.0, 128.0, -1.0),
+    ));
+
+    // Restaurant wall: a 32px-thick border around the interior.
+    // The north/west/east walls sit on the window bounds; the
+    // south wall sits at the top of the sidewalk band (y = -248),
+    // leaving the 128px sidewalk as outside traffic. The front
+    // entrance is a 32px gap in the south wall at x = 0 (the
+    // 64px-wide inflated gap leaves exactly the cells (-1, -8)
+    // and (0, -8) at (-16, -248) and (16, -248) walkable). Walls
+    // carry Position + Dimensions so
+    // `build_nav_grid` blocks A* across them. The west/east
+    // walls run from the top of the window down only to the top
+    // of the sidewalk (y = -232, the south wall's bottom edge)
+    // so they never extend onto the sidewalk; the south wall's
+    // inflation covers the vertical walls' end, so the corners
+    // stay sealed. z = 0, like the other obstacles.
+    for (x, y, width, height) in [
+        // North wall across the top of the window.
+        (0.0, 344.0, 1280.0, 32.0),
+        // West and east walls at the window bounds, from the top
+        // of the window to the top of the sidewalk (y = -232).
+        (-624.0, 64.0, 32.0, 592.0),
+        (624.0, 64.0, 32.0, 592.0),
+        // South wall: two segments flanking the 32px entrance gap
+        // at x = 0. Each segment is 624px wide, centered at
+        // ±(32 + 624 / 2) = ±348.
+        (-348.0, -248.0, 624.0, 32.0),
+        (348.0, -248.0, 624.0, 32.0),
+    ] {
+        commands.spawn((
+            scene::Wall,
+            Position { x, y },
+            Dimensions { width, height },
+            Mesh2d(mesh_assets.add(Rectangle::new(width, height))),
+            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.7, 0.55, 0.4, 1.0)))),
+            Transform::from_xyz(x, y, 0.0),
+        ));
+    }
 
     // Spawn the Register in the center of the screen
     commands.spawn((
@@ -484,10 +580,13 @@ pub fn spawn_initial_scene(
         // Unattracted patrons walk straight across the screen.
         // Spawn at 740 (past the window edge), target 840 (past
         // the 790 despawn threshold) so they walk across.
-        // Idle patrons render only in the bottom 128px: y in
-        // [-360, -232).
+        // Idle patrons render only in the bottom 128px, but the
+        // wall's 32px thickness at the top of the sidewalk band
+        // (y = -248) separates the interior from the sidewalk:
+        // crossing patrons walk a direct line, so their spawn
+        // row must stay south of the wall (y < -264).
         let x = if direction > 0.0 { -740.0 } else { 740.0 };
-        let y = rng.gen_range(-360.0..-232.0);
+        let y = rng.gen_range(-360.0..-264.0);
         let target = if direction > 0.0 {
             Vec2::new(840.0, y)
         } else {

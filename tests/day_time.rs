@@ -9,10 +9,11 @@ use bevy::prelude::*;
 use ten_top::common::{Dimensions, Movement, Position, Role};
 use ten_top::day::systems::{
     day_banner_system, day_clock_system, day_close_patrons_system, day_close_workers_system,
-    fade_overlay_system, reset_scene_system,
+    fade_overlay_system, intermission_system, reset_scene_system,
 };
 use ten_top::day::{
-    DAY_LENGTH, FADE_DURATION, DayBanner, DayClock, DayPhase, FadeOverlay, format_clock,
+    DAY_LENGTH, DayBanner, DayClock, DayPhase, FADE_DURATION, FadeOverlay, INTERMISSION_DURATION,
+    format_clock,
 };
 use ten_top::food::{Food, FoodSpawnerTimer};
 use ten_top::game_state::{MessSpawnChance, PatronSpawnerTimer};
@@ -24,7 +25,7 @@ use ten_top::patron::{
 use ten_top::register::{Register, RegisterQueue, WaitingQueue};
 use ten_top::table::{Seated, Table};
 use ten_top::trash_can::TrashLevel;
-use ten_top::worker::{systems as worker_systems, Delivery, Worker};
+use ten_top::worker::{Delivery, Worker, systems as worker_systems};
 
 fn set_clock(app: &mut App, day: u32, elapsed: f32) {
     app.insert_resource(DayClock { day, elapsed });
@@ -32,6 +33,18 @@ fn set_clock(app: &mut App, day: u32, elapsed: f32) {
 
 fn set_phase(app: &mut App, phase: DayPhase) {
     app.insert_resource(phase);
+}
+
+/// Steps `intermission_system` until the phase opens (the black-screen
+/// hold of `INTERMISSION_DURATION` seconds at 1/60s).
+fn open_from_intermission(app: &mut App) {
+    for _ in 0..(INTERMISSION_DURATION * 60.0) as usize + 2 {
+        if phase(app) == DayPhase::Open {
+            break;
+        }
+        harness::step(app);
+    }
+    assert_eq!(phase(app), DayPhase::Open, "intermission opens the day");
 }
 
 fn clock(app: &App) -> DayClock {
@@ -106,6 +119,7 @@ fn test_clock_ticks_and_closes() {
     let mut app = harness::build_app();
     harness::enter_level_one(&mut app);
     set_clock(&mut app, 1, DAY_LENGTH - 1.0 / 60.0);
+    set_phase(&mut app, DayPhase::Open);
     app.add_systems(Update, day_clock_system);
     app.update();
 
@@ -167,14 +181,17 @@ fn test_next_day_starts_when_empty() {
     // Worker already home, not busy, no target.
     spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-100.0, 100.0), false);
 
-    app.add_systems(Update, day_clock_system);
+    app.add_systems(Update, (day_clock_system, intermission_system).chain());
     app.update();
 
+    // The day advances behind the black screen into Intermission;
+    // the day opens only after the 3s hold.
     let c = clock(&app);
     assert_eq!(c.day, 2, "day advanced");
     assert_eq!(c.elapsed, 0.0, "clock reset");
-    assert_eq!(phase(&app), DayPhase::Open);
+    assert_eq!(phase(&app), DayPhase::Intermission);
     assert_eq!(app.world().get_resource::<TrashLevel>().unwrap().0, 0);
+    open_from_intermission(&mut app);
 }
 
 fn spawn_overlay(app: &mut App) -> Entity {
@@ -266,8 +283,14 @@ fn test_next_day_resets_scene() {
     set_clock(&mut app, 1, DAY_LENGTH);
     set_phase(&mut app, DayPhase::Closing);
     app.insert_resource(TrashLevel(90));
-    app.insert_resource(PatronSpawnerTimer(Timer::from_seconds(0.0, TimerMode::Repeating)));
-    app.insert_resource(FoodSpawnerTimer(Timer::from_seconds(0.0, TimerMode::Repeating)));
+    app.insert_resource(PatronSpawnerTimer(Timer::from_seconds(
+        0.0,
+        TimerMode::Repeating,
+    )));
+    app.insert_resource(FoodSpawnerTimer(Timer::from_seconds(
+        0.0,
+        TimerMode::Repeating,
+    )));
     app.insert_resource(IngredientSpawnerTimer(Timer::from_seconds(
         0.0,
         TimerMode::Repeating,
@@ -288,10 +311,8 @@ fn test_next_day_resets_scene() {
         },
         Position { x: 128.0, y: 200.0 },
     ));
-    app.world_mut().spawn((
-        Mess::default(),
-        Position { x: 0.0, y: -140.0 },
-    ));
+    app.world_mut()
+        .spawn((Mess::default(), Position { x: 0.0, y: -140.0 }));
     app.world_mut().spawn((
         Register {
             cravings: vec![Craving::Taco],
@@ -310,15 +331,25 @@ fn test_next_day_resets_scene() {
     // name_cleanup_system would), leaving no patrons.
     app.world_mut().despawn(patron);
 
-    app.add_systems(Update, (day_clock_system, reset_scene_system).chain());
+    app.add_systems(
+        Update,
+        (day_clock_system, intermission_system, reset_scene_system).chain(),
+    );
     app.update();
 
     let c = clock(&app);
     assert_eq!(c.day, 2, "day advanced");
     assert_eq!(c.elapsed, 0.0, "clock reset");
-    assert_eq!(phase(&app), DayPhase::Open);
+    // The reset runs behind the black screen, during Intermission.
+    assert_eq!(phase(&app), DayPhase::Intermission);
     assert_eq!(app.world().get_resource::<TrashLevel>().unwrap().0, 0);
-    assert_eq!(app.world().get_resource::<ten_top::game_state::Money>().unwrap().0, 500);
+    assert_eq!(
+        app.world()
+            .get_resource::<ten_top::game_state::Money>()
+            .unwrap()
+            .0,
+        500
+    );
 
     let mut fq = app.world_mut().query::<&Food>();
     assert_eq!(fq.iter(&app.world()).count(), 0, "food despawned");
@@ -393,10 +424,8 @@ fn test_closing_advances_when_patron_leaves_and_worker_home() {
         .unwrap()
         .target = Some(Vec2::new(840.0, -100.0));
     // A mess the idle worker would claim if cleaning ran during Closing.
-    app.world_mut().spawn((
-        Mess::default(),
-        Position { x: 0.0, y: -140.0 },
-    ));
+    app.world_mut()
+        .spawn((Mess::default(), Position { x: 0.0, y: -140.0 }));
     // Worker idle at close: is_busy=false, no task — as in the game.
     let worker = spawn_worker(&mut app, -50.0, 100.0, Vec2::new(-100.0, 100.0), false);
     app.world_mut()
@@ -419,11 +448,14 @@ fn test_closing_advances_when_patron_leaves_and_worker_home() {
             patron_systems::name_cleanup_system,
             worker_systems::worker_movement_system,
             worker_systems::worker_delivery_system,
-            worker_systems::worker_cleaning_system.run_if(resource_equals::<DayPhase>(DayPhase::Open)),
-            worker_systems::worker_take_out_system.run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+            worker_systems::worker_cleaning_system
+                .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+            worker_systems::worker_take_out_system
+                .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
             day_close_patrons_system,
             day_close_workers_system,
             day_clock_system,
+            intermission_system,
             reset_scene_system,
         )
             .chain(),
@@ -439,60 +471,121 @@ fn test_closing_advances_when_patron_leaves_and_worker_home() {
         }
     }
     assert!(advanced, "day advanced to 2 after patrons/workers left");
-    assert_eq!(phase(&app), DayPhase::Open);
+    // The day opens only after the black-screen hold elapses.
+    assert_eq!(phase(&app), DayPhase::Intermission);
+    open_from_intermission(&mut app);
 }
 
 #[test]
 fn test_day_banner_shows_on_next_day_and_hides_after_fade() {
-    // Sequence: day advances to 2 -> banner shows "Day 2" -> once
-    // the fade-in completes (alpha 0.0) the banner hides.
+    // Sequence: day advances to 2 -> Intermission -> banner shows
+    // "Day 2" with the rent countdown -> the 3s hold elapses, the
+    // fade lifts, and the banner hides.
     let mut app = harness::build_app();
     harness::enter_level_one(&mut app);
     set_clock(&mut app, 1, DAY_LENGTH);
     set_phase(&mut app, DayPhase::Closing);
+    // Rent due on day 31 (the harness default ledger).
+    app.insert_resource(ten_top::rent::RentLedger {
+        next_rent_due: 31,
+        rent: 200,
+        month: 1,
+    });
 
     // Overlay at full black (as after the fade-in), banner hidden.
+    // The banner must appear on the first `Closing` step — at the
+    // same time as the fade — so assert visibility before the
+    // day advances.
     let overlay = spawn_overlay(&mut app);
     app.world_mut()
         .entity_mut(overlay)
         .get_mut::<bevy::ui::BackgroundColor>()
         .unwrap()
         .0 = Color::srgba(0.0, 0.0, 0.0, 1.0);
+    // Worker home so the transition fires on the first step.
+    spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-100.0, 100.0), false);
+
+    // The banner is a centered flex container whose text is a
+    // child, as in `setup_day_clock`; `day_banner_system` updates
+    // the child text.
     let banner = app
         .world_mut()
         .spawn((
-            Text::new("Day 1"),
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                ..Default::default()
+            },
             Visibility::Hidden,
             DayBanner,
         ))
         .id();
-    // Worker home so the transition fires on the first step.
-    spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-100.0, 100.0), false);
+    let banner_text = app
+        .world_mut()
+        .spawn((
+            Text::new("Day 1"),
+            TextFont {
+                font_size: FontSize::Px(48.0),
+                ..Default::default()
+            },
+            TextColor(Color::WHITE),
+        ))
+        .id();
+    app.world_mut().entity_mut(banner).add_child(banner_text);
 
     app.add_systems(
         Update,
-        (day_clock_system, reset_scene_system, fade_overlay_system, day_banner_system).chain(),
+        (
+            day_clock_system,
+            intermission_system,
+            reset_scene_system,
+            fade_overlay_system,
+            day_banner_system,
+        )
+            .chain(),
     );
 
-    // Warm-up step at day 1: banner system records the current day.
-    set_phase(&mut app, DayPhase::Open);
-    set_clock(&mut app, 1, 0.0);
-    harness::step(&mut app);
-    assert_eq!(clock(&app).day, 1, "still day 1 after warm-up");
-    set_phase(&mut app, DayPhase::Closing);
-    set_clock(&mut app, 1, DAY_LENGTH);
-
+    // First step: the day advances (worker already home) and the
+    // banner appears on that same frame — at the same time as the
+    // black screen.
     harness::step(&mut app);
     assert_eq!(clock(&app).day, 2, "day advanced");
+    assert_eq!(phase(&app), DayPhase::Intermission, "black-screen hold");
     assert_eq!(
-        app.world().get::<Text>(banner).unwrap().0,
-        "Day 2",
-        "banner shows the new day"
+        app.world().get::<Visibility>(banner).unwrap(),
+        &Visibility::Visible,
+        "banner appears at the same time as the black"
+    );
+    assert_eq!(
+        app.world().get::<Text>(banner_text).unwrap().0,
+        "Day 2 — Rent due in 29 days",
+        "banner shows the new day and rent countdown"
     );
     assert_eq!(
         app.world().get::<Visibility>(banner).unwrap(),
         &Visibility::Visible,
         "banner visible behind the black screen"
+    );
+
+    // Hold: 180 frames at 1/60s = INTERMISSION_DURATION (3s). The
+    // overlay stays black while the hold runs.
+    for _ in 0..180 {
+        harness::step(&mut app);
+    }
+    assert_eq!(phase(&app), DayPhase::Open, "hold elapsed, day open");
+    // The fade lifts on the same frame the hold ends (the fade
+    // system runs after `intermission_system` in the chain), so
+    // alpha is already slightly below 1.0.
+    assert!(overlay_alpha(&app, overlay) > 0.9, "fade just lifting");
+    // The banner text fades with the black screen: its alpha
+    // tracks the overlay's.
+    assert!(
+        app.world().get::<TextColor>(banner_text).unwrap().0.alpha() > 0.9,
+        "banner text still opaque"
     );
 
     // Fade-in: 120 frames at 1/60s = FADE_DURATION (2s).
@@ -504,6 +597,137 @@ fn test_day_banner_shows_on_next_day_and_hides_after_fade() {
         app.world().get::<Visibility>(banner).unwrap(),
         &Visibility::Hidden,
         "banner hides once the fade lifts"
+    );
+    assert_eq!(
+        app.world().get::<TextColor>(banner_text).unwrap().0.alpha(),
+        0.0,
+        "banner text fully faded with the black screen"
+    );
+}
+
+#[test]
+fn test_banner_shows_while_fading_to_black() {
+    // While `Closing` (patrons still present, day not yet
+    // advanced), the banner appears on the first frame — at the
+    // same time as the fade — not only after the day advances.
+    let mut app = harness::build_app();
+    harness::enter_level_one(&mut app);
+    set_clock(&mut app, 1, DAY_LENGTH);
+    set_phase(&mut app, DayPhase::Closing);
+    app.insert_resource(ten_top::rent::RentLedger {
+        next_rent_due: 31,
+        rent: 200,
+        month: 1,
+    });
+    spawn_patron(&mut app, 0.0, -100.0, PatronState::Queuing);
+
+    let overlay = spawn_overlay(&mut app);
+    let banner = app
+        .world_mut()
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                ..Default::default()
+            },
+            Visibility::Hidden,
+            DayBanner,
+        ))
+        .id();
+    let banner_text = app
+        .world_mut()
+        .spawn((
+            Text::new("Day 1"),
+            TextFont {
+                font_size: FontSize::Px(48.0),
+                ..Default::default()
+            },
+            TextColor(Color::WHITE),
+        ))
+        .id();
+    app.world_mut().entity_mut(banner).add_child(banner_text);
+    app.add_systems(
+        Update,
+        (day_clock_system, fade_overlay_system, day_banner_system).chain(),
+    );
+
+    harness::step(&mut app);
+    assert_eq!(clock(&app).day, 1, "day not yet advanced");
+    assert_eq!(phase(&app), DayPhase::Closing, "still fading");
+    assert_eq!(
+        app.world().get::<Visibility>(banner).unwrap(),
+        &Visibility::Visible,
+        "banner appears at the same time as the fade"
+    );
+    assert_eq!(
+        app.world().get::<Text>(banner_text).unwrap().0,
+        "Day 1 — Rent due in 30 days",
+        "banner shows the current day while fading"
+    );
+    assert!(overlay_alpha(&app, overlay) > 0.0, "fade is in progress");
+}
+
+#[test]
+fn test_first_day_opens_behind_black_screen() {
+    // Startup: the harness starts in Intermission with the overlay
+    // at 1.0, so Day 1 opens behind the black screen with the
+    // rent countdown, and only after the 3s hold.
+    let mut app = harness::build_app();
+    harness::spawn_scene(&mut app);
+    harness::register_systems(&mut app);
+    harness::enter_level_one(&mut app);
+
+    assert_eq!(
+        phase(&app),
+        DayPhase::Intermission,
+        "Day 1 starts in Intermission"
+    );
+    // 180 frames at 1/60s = INTERMISSION_DURATION (3s).
+    for _ in 0..180 {
+        harness::step(&mut app);
+    }
+    assert_eq!(phase(&app), DayPhase::Open, "day opens after the hold");
+    // Fade-in: 120 frames at 1/60s = FADE_DURATION (2s).
+    for _ in 0..120 {
+        harness::step(&mut app);
+    }
+    let mut q = app.world_mut().query::<(&Visibility, &DayBanner)>();
+    let banner = q.iter(&app.world()).next().unwrap();
+    assert_eq!(
+        banner.0,
+        Visibility::Hidden,
+        "banner hidden once fade lifts"
+    );
+}
+
+#[test]
+fn test_intermission_banner_rent_text() {
+    use ten_top::day::intermission_banner_text;
+    assert_eq!(
+        intermission_banner_text(1, 31),
+        "Day 1 — Rent due in 30 days"
+    );
+    assert_eq!(
+        intermission_banner_text(30, 31),
+        "Day 30 — Rent due in 1 day"
+    );
+    assert_eq!(
+        intermission_banner_text(31, 31),
+        "Day 31 — Rent due in 0 days"
+    );
+    assert_eq!(
+        intermission_banner_text(32, 31),
+        "Day 32",
+        "past-due rent shows no countdown"
+    );
+    assert_eq!(
+        intermission_banner_text(2, 62),
+        "Day 2",
+        "rent beyond the current month shows no countdown"
     );
 }
 

@@ -18,13 +18,13 @@ use rand::Rng;
 
 use ten_top::common::name_pool::NamePool;
 use ten_top::common::nav::{
-    build_nav_grid, compute_path, hatch_render_system, Hatch, NavGrid, Path,
+    Hatch, NavGrid, Path, build_nav_grid, compute_path, hatch_render_system,
 };
 use ten_top::common::{Dimensions, EntityName, Movement, Position, Role};
 use ten_top::cutting_board;
 use ten_top::day::systems::{
-    day_banner_system, day_clock_system, day_clock_ui_system, day_close_patrons_system,
-    day_close_workers_system, fade_overlay_system, reset_scene_system, DayClockText,
+    DayClockText, day_banner_system, day_clock_system, day_clock_ui_system,
+    day_close_patrons_system, day_close_workers_system, fade_overlay_system, reset_scene_system,
 };
 use ten_top::day::{self, DayClock, DayPhase};
 use ten_top::food;
@@ -83,6 +83,7 @@ pub fn build_app() -> App {
         .register_type::<ten_top::trash_can::TakingOut>()
         .register_type::<DayClock>()
         .register_type::<DayPhase>()
+        .register_type::<ten_top::day::systems::IntermissionTimer>()
         .register_type::<WageLedger>()
         .register_type::<Paid>()
         .register_type::<RentLedger>()
@@ -96,7 +97,10 @@ pub fn build_app() -> App {
         .insert_resource(MessSpawnChance::default())
         .insert_resource(ten_top::trash_can::TrashLevel::default())
         .insert_resource(DayClock::default())
-        .insert_resource(DayPhase::default())
+        .insert_resource(DayPhase::Intermission)
+        .insert_resource(ten_top::day::systems::IntermissionTimer(
+            Timer::from_seconds(ten_top::day::INTERMISSION_DURATION, TimerMode::Once),
+        ))
         .insert_resource(WageLedger::default())
         .insert_resource(RentLedger::default())
         .add_systems(Startup, spawn_fake_window);
@@ -148,9 +152,12 @@ pub fn register_systems(app: &mut App) {
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
                 patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
-                food::systems::food_spawner_system.run_if(in_state(GameStates::LevelOne)),
+                food::systems::food_spawner_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 ingredient::systems::ingredient_spawner_system
-                    .run_if(in_state(GameStates::LevelOne)),
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 (
                     patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
                     patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
@@ -171,6 +178,7 @@ pub fn register_systems(app: &mut App) {
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
                 day_clock_system.run_if(in_state(GameStates::LevelOne)),
+                ten_top::day::systems::intermission_system.run_if(in_state(GameStates::LevelOne)),
                 reset_scene_system.run_if(in_state(GameStates::LevelOne)),
                 day_close_patrons_system.run_if(in_state(GameStates::LevelOne)),
                 day_close_workers_system.run_if(in_state(GameStates::LevelOne)),
@@ -244,40 +252,54 @@ fn setup_day_clock(mut commands: Commands) {
                 TextColor(Color::WHITE),
             ));
         });
-    // Full-screen black fade overlay, above all other UI. Alpha is
-    // driven by `fade_overlay_system` from 0.0 (Open) to 1.0
-    // (Closing) and back.
+    // Full-screen black fade overlay, above all other UI. Starts
+    // fully black (alpha 1.0) so the first day opens behind the
+    // black screen; `fade_overlay_system` drives it from 1.0
+    // (Intermission) to 0.0 (Open) and back to 1.0 (Closing).
     commands.spawn((
         Node {
             width: bevy::ui::Val::Percent(100.0),
             height: bevy::ui::Val::Percent(100.0),
             ..Default::default()
         },
-        bevy::ui::BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.0)),
+        bevy::ui::BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 1.0)),
         bevy::ui::ZIndex(999),
         day::FadeOverlay,
     ));
-    // "Day N" banner, shown behind the black screen on the next-day
-    // advance and hidden once the fade-in completes. Below the
-    // overlay (z 900 < 999) so it is revealed as the fade lifts.
-    commands.spawn((
-        Node {
-            width: bevy::ui::Val::Percent(100.0),
-            height: bevy::ui::Val::Percent(100.0),
-            align_items: bevy::ui::AlignItems::Center,
-            justify_content: bevy::ui::JustifyContent::Center,
-            ..Default::default()
-        },
-        Text::new("Day 1"),
-        TextFont {
-            font_size: FontSize::Px(48.0),
-            ..Default::default()
-        },
-        TextColor(Color::WHITE),
-        bevy::ui::ZIndex(900),
-        Visibility::Hidden,
-        day::DayBanner,
-    ));
+    // Intermission banner: centered vertically and horizontally
+    // on the black screen at the start of each day (with the rent
+    // countdown), above the overlay (z 1000 > 999) so the text is
+    // visible on the black screen, and hidden once the fade-in
+    // completes. The text is a child of the flex container so
+    // `AlignItems`/`JustifyContent` actually center it.
+    let banner_id = commands
+        .spawn((
+            Node {
+                width: bevy::ui::Val::Percent(100.0),
+                height: bevy::ui::Val::Percent(100.0),
+                align_items: bevy::ui::AlignItems::Center,
+                justify_content: bevy::ui::JustifyContent::Center,
+                display: bevy::ui::Display::Flex,
+                flex_direction: bevy::ui::FlexDirection::Column,
+                ..Default::default()
+            },
+            bevy::ui::ZIndex(1000),
+            // Visible at spawn: the screen starts black and the text
+            // appears at the same time as the black.
+            Visibility::Visible,
+            day::DayBanner,
+        ))
+        .id();
+    commands.entity(banner_id).with_children(|parent| {
+        parent.spawn((
+            Text::new("Day 1"),
+            TextFont {
+                font_size: FontSize::Px(48.0),
+                ..Default::default()
+            },
+            TextColor(Color::WHITE),
+        ));
+    });
 }
 
 fn init_food_spawner_timer(mut commands: Commands) {
@@ -298,6 +320,61 @@ fn spawn_scene_system(
     mut material_assets: ResMut<Assets<ColorMaterial>>,
     mut name_pool: ResMut<NamePool>,
 ) {
+    // Food truck behind the counter (visual only, mirrors main.rs).
+    let truck_id = commands
+        .spawn((
+            ten_top::scene::FoodTruck,
+            Mesh2d(mesh_assets.add(Rectangle::new(512.0, 128.0))),
+            MeshMaterial2d(material_assets.add(Color::srgb(0.4, 0.6, 0.8))),
+            Transform::from_xyz(0.0, 288.0, -2.0),
+        ))
+        .id();
+    commands.entity(truck_id).with_children(|parent| {
+        parent.spawn((
+            Mesh2d(mesh_assets.add(Rectangle::new(128.0, 48.0))),
+            MeshMaterial2d(material_assets.add(Color::srgb(0.1, 0.1, 0.2))),
+            Transform::from_xyz(0.0, 0.0, 1.0),
+        ));
+    });
+
+    // Sidewalk strip across the bottom 128px (visual only).
+    commands.spawn((
+        ten_top::scene::Sidewalk,
+        Mesh2d(mesh_assets.add(Rectangle::new(1280.0, 128.0))),
+        MeshMaterial2d(material_assets.add(Color::srgb(0.85, 0.85, 0.85))),
+        Transform::from_xyz(0.0, -296.0, -2.0),
+    ));
+
+    // Counter in front of the food truck (visual only).
+    commands.spawn((
+        ten_top::scene::Counter,
+        Mesh2d(mesh_assets.add(Rectangle::new(256.0, 24.0))),
+        MeshMaterial2d(material_assets.add(Color::srgb(0.6, 0.4, 0.2))),
+        Transform::from_xyz(0.0, 128.0, -1.0),
+    ));
+
+    // Restaurant wall: mirrors main.rs (5 segments, 32px thick).
+    // The south wall sits at the top of the sidewalk band (y = -248)
+    // with a 32px front entrance gap at x = 0. The west/east
+    // walls run from the top of the window to the top of the
+    // sidewalk (y = -232) only, never onto the sidewalk.
+    for (x, y, width, height) in [
+        (0.0, 344.0, 1280.0, 32.0),
+        (-624.0, 64.0, 32.0, 592.0),
+        (624.0, 64.0, 32.0, 592.0),
+        (-348.0, -248.0, 624.0, 32.0),
+        (348.0, -248.0, 624.0, 32.0),
+    ] {
+        commands.spawn((
+            ten_top::scene::Wall,
+            Position { x, y },
+            Dimensions { width, height },
+            Mesh2d(mesh_assets.add(Rectangle::new(width, height))),
+            MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.7, 0.55, 0.4, 1.0)))),
+            Transform::from_xyz(x, y, 0.0),
+        ));
+    }
+
     // Register at the center of the screen.
     commands.spawn((
         Position { x: 0.0, y: 0.0 },
@@ -520,6 +597,160 @@ mod tests {
         let mut q = app.world_mut().query::<&Window>();
         let window_count = q.iter(&app.world()).count();
         assert_eq!(window_count, 1);
+    }
+
+    /// Bounds of a mesh's `ATTRIBUTE_POSITION` vertices as `(min_x, min_y, max_x, max_y)`.
+    fn mesh_bounds(app: &mut App, entity: Entity) -> (f32, f32, f32, f32) {
+        let handle = app
+            .world()
+            .get::<Mesh2d>(entity)
+            .expect("entity has Mesh2d")
+            .0
+            .clone();
+        let mesh = app
+            .world()
+            .get_resource::<Assets<Mesh>>()
+            .expect("mesh assets")
+            .get(&handle)
+            .expect("mesh exists");
+        match mesh.attribute(Mesh::ATTRIBUTE_POSITION).expect("positions") {
+            bevy::mesh::VertexAttributeValues::Float32x3(values) => {
+                let (mut min_x, mut min_y) = (f32::INFINITY, f32::INFINITY);
+                let (mut max_x, mut max_y) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+                for [x, y, _] in values {
+                    min_x = min_x.min(*x);
+                    min_y = min_y.min(*y);
+                    max_x = max_x.max(*x);
+                    max_y = max_y.max(*y);
+                }
+                (min_x, min_y, max_x, max_y)
+            }
+            _ => panic!("expected Float32x3 positions"),
+        }
+    }
+
+    fn material_color(app: &mut App, entity: Entity) -> Color {
+        let handle = app
+            .world()
+            .get::<MeshMaterial2d<ColorMaterial>>(entity)
+            .expect("entity has MeshMaterial2d")
+            .0
+            .clone();
+        app.world()
+            .get_resource::<Assets<ColorMaterial>>()
+            .expect("material assets")
+            .get(&handle)
+            .expect("material exists")
+            .color
+    }
+
+    fn query_one<T: Component>(app: &mut App) -> Entity {
+        let mut q = app.world_mut().query_filtered::<Entity, With<T>>();
+        let results: Vec<Entity> = q.iter(app.world()).collect();
+        assert_eq!(
+            results.len(),
+            1,
+            "exactly one entity with {}",
+            stringify!(T)
+        );
+        results[0]
+    }
+
+    #[test]
+    fn test_truck_counter_sidewalk_spawn() {
+        let mut app = build_app();
+        spawn_scene(&mut app);
+        enter_level_one(&mut app);
+
+        // Food truck: 512x128 at (0, 288, -2), with a dark 128x48
+        // serving-window child at relative (0, 0, 1).
+        let truck = query_one::<ten_top::scene::FoodTruck>(&mut app);
+        let t = app
+            .world()
+            .get::<Transform>(truck)
+            .expect("truck transform");
+        assert_eq!(t.translation, Vec3::new(0.0, 288.0, -2.0));
+        assert_eq!(mesh_bounds(&mut app, truck), (-256.0, -64.0, 256.0, 64.0));
+        assert_eq!(
+            material_color(&mut app, truck),
+            Color::srgb(0.4, 0.6, 0.8),
+            "truck body color"
+        );
+        let children: Vec<Entity> = app
+            .world()
+            .get::<Children>(truck)
+            .map(|c| c.iter().collect())
+            .expect("truck has children");
+        assert_eq!(children.len(), 1, "one serving-window child");
+        let window = children[0];
+        let wt = app
+            .world()
+            .get::<Transform>(window)
+            .expect("window transform");
+        assert_eq!(wt.translation, Vec3::new(0.0, 0.0, 1.0));
+        assert_eq!(
+            mesh_bounds(&mut app, window),
+            (-64.0, -24.0, 64.0, 24.0),
+            "128x48 serving window"
+        );
+        assert_eq!(
+            material_color(&mut app, window),
+            Color::srgb(0.1, 0.1, 0.2),
+            "dark serving window"
+        );
+        assert_eq!(
+            app.world().get::<ChildOf>(window).unwrap().parent(),
+            truck,
+            "window is a child of the truck"
+        );
+
+        // Sidewalk: 1280x128 light gray at (0, -296, -2).
+        let sidewalk = query_one::<ten_top::scene::Sidewalk>(&mut app);
+        let s = app
+            .world()
+            .get::<Transform>(sidewalk)
+            .expect("sidewalk transform");
+        assert_eq!(s.translation, Vec3::new(0.0, -296.0, -2.0));
+        assert_eq!(
+            mesh_bounds(&mut app, sidewalk),
+            (-640.0, -64.0, 640.0, 64.0)
+        );
+        assert_eq!(
+            material_color(&mut app, sidewalk),
+            Color::srgb(0.85, 0.85, 0.85),
+            "light-gray sidewalk"
+        );
+
+        // Counter: 256x24 at (0, 128, -1).
+        let counter = query_one::<ten_top::scene::Counter>(&mut app);
+        let c = app
+            .world()
+            .get::<Transform>(counter)
+            .expect("counter transform");
+        assert_eq!(c.translation, Vec3::new(0.0, 128.0, -1.0));
+        assert_eq!(mesh_bounds(&mut app, counter), (-128.0, -12.0, 128.0, 12.0));
+        assert_eq!(
+            material_color(&mut app, counter),
+            Color::srgb(0.6, 0.4, 0.2),
+            "counter color"
+        );
+
+        // None of the three carries Position/Dimensions, so they
+        // cannot enter the nav obstacle set.
+        for (name, entity) in [
+            ("truck", truck),
+            ("sidewalk", sidewalk),
+            ("counter", counter),
+        ] {
+            assert!(
+                app.world().get::<Position>(entity).is_none(),
+                "{name} has no Position"
+            );
+            assert!(
+                app.world().get::<Dimensions>(entity).is_none(),
+                "{name} has no Dimensions"
+            );
+        }
     }
 
     #[test]
