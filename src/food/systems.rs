@@ -1,8 +1,8 @@
+use crate::common::{Dimensions, Position};
+use crate::food::{Food, FoodSpawnerTimer, craving_color, spawn_food_top_layer};
+use crate::register::Register;
 use bevy::prelude::*;
 use rand::Rng;
-use crate::common::{Position, Dimensions};
-use crate::food::{Food, FoodSpawnerTimer, craving_color};
-use crate::register::Register;
 
 pub fn food_spawner_system(
     mut commands: Commands,
@@ -23,10 +23,9 @@ pub fn food_spawner_system(
     // The single-item limit applies to the spawner itself, not to
     // food anywhere: a carried food is no longer on the spawner,
     // so a second food may spawn while the first is in transit.
-    if food_query
-        .iter()
-        .any(|(_, pos)| Vec2::new(pos.x, pos.y).distance(Vec2::new(spawner_pos.x, spawner_pos.y)) <= 24.0)
-    {
+    if food_query.iter().any(|(_, pos)| {
+        Vec2::new(pos.x, pos.y).distance(Vec2::new(spawner_pos.x, spawner_pos.y)) <= 24.0
+    }) {
         return;
     }
     let Some(register) = register_query.iter().next() else {
@@ -38,12 +37,23 @@ pub fn food_spawner_system(
         .get(rng.gen_range(0..register.cravings.len()))
         .copied()
         .unwrap_or(crate::patron::Craving::Taco);
-    commands.spawn((
-        Position { x: spawner_pos.x, y: spawner_pos.y },
-        Dimensions { width: 32.0, height: 32.0 },
-        Food { craving },
-        Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
-        MeshMaterial2d(material_assets.add(craving_color(craving))),
-        Transform::from_xyz(spawner_pos.x, spawner_pos.y, 0.0),
-    ));
+    let food_id = commands
+        .spawn((
+            Position {
+                x: spawner_pos.x,
+                y: spawner_pos.y,
+            },
+            Dimensions {
+                width: 32.0,
+                height: 32.0,
+            },
+            Food { craving },
+            Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
+            MeshMaterial2d(material_assets.add(craving_color(craving))),
+            Transform::from_xyz(spawner_pos.x, spawner_pos.y, 0.0),
+        ))
+        .id();
+    commands.entity(food_id).with_children(|parent| {
+        spawn_food_top_layer(parent, craving, &mut mesh_assets, &mut material_assets);
+    });
 }

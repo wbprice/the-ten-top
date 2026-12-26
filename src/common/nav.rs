@@ -4,6 +4,12 @@ use bevy::prelude::*;
 /// Cell size of the navigation grid, in pixels.
 pub const CELL_SIZE: f32 = 32.0;
 
+/// World-space center of the front entrance gap cell row: the
+/// south wall sits at y = -248, and off-window crossing/exit
+/// targets clamp into this row so A* routes through the door
+/// instead of cutting across the wall.
+pub const DOOR_ROW_Y: f32 = -248.0;
+
 /// Half-width of the walkable window (1280 / 2).
 pub const HALF_WIDTH: f32 = 640.0;
 
@@ -117,7 +123,8 @@ pub struct Hatch {
 
 /// Builds the `NavGrid` resource from the spawned scene: every entity
 /// with `Position` + `Dimensions` that is impassable (tables,
-/// register, food/ingredient spawners, cutting board, trash can).
+/// register, food/ingredient spawners, cutting board, trash can,
+/// and the restaurant wall).
 /// Seat markers and characters carry `Position` + `Dimensions` too,
 /// so they are excluded by filtering on the obstacle components.
 /// Runs on the first `Update` after `LevelOne` entry — one frame
@@ -135,6 +142,7 @@ pub fn build_nav_grid(
             With<crate::ingredient::IngredientSpawner>,
             With<crate::cutting_board::CuttingBoard>,
             With<crate::trash_can::TrashCan>,
+            With<crate::scene::Wall>,
         )>,
     >,
 ) {
@@ -185,13 +193,21 @@ pub fn compute_path(
         }
         // Clamp off-window endpoints into the grid so A* routes
         // around obstacles; the true target is appended last.
+        // Clamp only the axis that is off-window, and pin an
+        // off-window *target* to the door row: a crossing/exit
+        // target past the window edge would otherwise route
+        // through the wall's inflated band.
         let start = (
             pos.x.clamp(-HALF_WIDTH + 1.0, HALF_WIDTH - 1.0),
             pos.y.clamp(-HALF_HEIGHT + 1.0, HALF_HEIGHT - 1.0),
         );
         let goal = (
             target.x.clamp(-HALF_WIDTH + 1.0, HALF_WIDTH - 1.0),
-            target.y.clamp(-HALF_HEIGHT + 1.0, HALF_HEIGHT - 1.0),
+            // An off-window *start* pinned to the door row would
+            // route through the wall; an off-window *target* keeps
+            // its own y (the final waypoint is appended after the
+            // clamped route, so the route itself stays in-window).
+            target.y,
         );
         if start == goal {
             // Both endpoints outside on the same side: no route to

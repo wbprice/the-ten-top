@@ -1,13 +1,13 @@
-use bevy::prelude::*;
-use crate::common::{Position, Movement};
-use rand::Rng;
-use crate::patron::{Patron, PatronState, FoodRequest, MealChoice, MealChoiceKind, DiningTimer};
-use crate::register::WaitingQueue;
+use crate::common::{Movement, Position};
 use crate::food::Food;
 use crate::game_state::Money;
-use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
-use crate::worker::{Worker, Delivery, Serving, Cleaning};
 use crate::mess::Mess;
+use crate::patron::{DiningTimer, FoodRequest, MealChoice, MealChoiceKind, Patron, PatronState};
+use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
+use crate::register::WaitingQueue;
+use crate::worker::{Cleaning, Delivery, Serving, Worker};
+use bevy::prelude::*;
+use rand::Rng;
 
 pub fn worker_serving_system(
     mut commands: Commands,
@@ -67,11 +67,17 @@ pub fn worker_delivery_system(
         if delivery.is_some() {
             let delivery = delivery.unwrap();
             let food_pos = food_query.get(delivery.food).ok().map(|(_, _, pos)| *pos);
-            let patron_pos = patron_query.get(delivery.patron).ok().map(|(_, _, pos, _)| *pos);
+            let patron_pos = patron_query
+                .get(delivery.patron)
+                .ok()
+                .map(|(_, _, pos, _)| *pos);
 
             // Patron no longer waiting, or the food is gone (duplicate assignment):
             // cancel the delivery.
-            let waiting = register_query.iter_mut().next().is_some_and(|(queue,)| queue.queue.contains(&delivery.patron));
+            let waiting = register_query
+                .iter_mut()
+                .next()
+                .is_some_and(|(queue,)| queue.queue.contains(&delivery.patron));
             if !waiting || food_pos.is_none() {
                 commands.entity(worker_ent).remove::<Delivery>();
                 // Keep is_busy until home so the worker is not reassigned mid-return.
@@ -81,7 +87,10 @@ pub fn worker_delivery_system(
 
             if !delivery.carried {
                 if let Some(food_pos) = food_pos {
-                    if Vec2::new(worker_pos.x, worker_pos.y).distance(Vec2::new(food_pos.x, food_pos.y)) <= 1.0 {
+                    if Vec2::new(worker_pos.x, worker_pos.y)
+                        .distance(Vec2::new(food_pos.x, food_pos.y))
+                        <= 1.0
+                    {
                         // Picked up: retarget to the patron.
                         commands.entity(worker_ent).insert(Delivery {
                             food: delivery.food,
@@ -96,7 +105,10 @@ pub fn worker_delivery_system(
             } else if let Some(patron_pos) = patron_pos {
                 // Patron keeps moving into their waiting slot; track them live.
                 movement.target = Some(Vec2::new(patron_pos.x, patron_pos.y));
-                if Vec2::new(worker_pos.x, worker_pos.y).distance(Vec2::new(patron_pos.x, patron_pos.y)) <= 1.0 {
+                if Vec2::new(worker_pos.x, worker_pos.y)
+                    .distance(Vec2::new(patron_pos.x, patron_pos.y))
+                    <= 1.0
+                {
                     // Delivered.
                     for (mut waiting_queue,) in register_query.iter_mut() {
                         waiting_queue.queue.retain(|&e| e != delivery.patron);
@@ -113,7 +125,9 @@ pub fn worker_delivery_system(
                     commands.entity(delivery.patron).insert(MealChoice(choice));
                     if choice == MealChoiceKind::EatIn {
                         let dwell = rand::thread_rng().gen_range(10.0..=20.0);
-                        commands.entity(delivery.patron).insert(DiningTimer(Timer::from_seconds(dwell, TimerMode::Once)));
+                        commands
+                            .entity(delivery.patron)
+                            .insert(DiningTimer(Timer::from_seconds(dwell, TimerMode::Once)));
                     } else if let Ok((_, patron, _, _)) = patron_query.get(delivery.patron) {
                         commands.spawn((
                             SpeechBubble {
@@ -189,11 +203,15 @@ pub fn worker_cleaning_system(
     )>,
     mut mess_query: Query<(Entity, &mut Mess, &Position)>,
 ) {
-    for (worker_ent, mut worker, mut movement, worker_pos, delivery, serving, cleaning) in worker_query.iter_mut() {
+    for (worker_ent, mut worker, mut movement, worker_pos, delivery, serving, cleaning) in
+        worker_query.iter_mut()
+    {
         if cleaning.is_some() {
             let cleaning = cleaning.unwrap();
             if let Ok((mess_ent, _, mess_pos)) = mess_query.get(cleaning.mess) {
-                if Vec2::new(worker_pos.x, worker_pos.y).distance(Vec2::new(mess_pos.x, mess_pos.y)) <= 1.0 {
+                if Vec2::new(worker_pos.x, worker_pos.y).distance(Vec2::new(mess_pos.x, mess_pos.y))
+                    <= 1.0
+                {
                     commands.entity(mess_ent).despawn();
                     commands.entity(worker_ent).remove::<Cleaning>();
                     movement.target = Some(worker.home);
@@ -211,7 +229,9 @@ pub fn worker_cleaning_system(
                     mess.claimed = true;
                     worker.is_busy = true;
                     movement.target = Some(Vec2::new(mess_pos.x, mess_pos.y));
-                    commands.entity(worker_ent).insert(Cleaning { mess: mess_ent });
+                    commands
+                        .entity(worker_ent)
+                        .insert(Cleaning { mess: mess_ent });
                     break;
                 }
             }
@@ -246,10 +266,20 @@ pub fn worker_take_out_system(
         .unwrap_or(640.0);
 
     // One take-out at a time: skip assignment if one is already in flight.
-    let any_taking_out = worker_query.iter().any(|(_, _, _, _, _, _, _, taking_out)| taking_out.is_some());
+    let any_taking_out = worker_query
+        .iter()
+        .any(|(_, _, _, _, _, _, _, taking_out)| taking_out.is_some());
 
-    for (worker_ent, mut worker, mut movement, worker_pos, delivery, serving, cleaning, taking_out) in
-        worker_query.iter_mut()
+    for (
+        worker_ent,
+        mut worker,
+        mut movement,
+        worker_pos,
+        delivery,
+        serving,
+        cleaning,
+        taking_out,
+    ) in worker_query.iter_mut()
     {
         if let Some(mut taking_out) = taking_out {
             match taking_out.phase {
@@ -276,7 +306,9 @@ pub fn worker_take_out_system(
                     if Vec2::new(worker_pos.x, worker_pos.y).distance(worker.home) <= 1.0 {
                         movement.target = None;
                         worker.is_busy = false;
-                        commands.entity(worker_ent).remove::<crate::trash_can::TakingOut>();
+                        commands
+                            .entity(worker_ent)
+                            .remove::<crate::trash_can::TakingOut>();
                     }
                 }
             }
@@ -293,13 +325,15 @@ pub fn worker_take_out_system(
             let mut rng = rand::thread_rng();
             worker.is_busy = true;
             movement.target = Some(can_pos);
-            commands.entity(worker_ent).insert(crate::trash_can::TakingOut {
-                phase: crate::trash_can::TakingOutPhase::ToCan,
-                wait: Timer::from_seconds(
-                    rng.gen_range(2.0..=5.0),
-                    bevy::prelude::TimerMode::Once,
-                ),
-            });
+            commands
+                .entity(worker_ent)
+                .insert(crate::trash_can::TakingOut {
+                    phase: crate::trash_can::TakingOutPhase::ToCan,
+                    wait: Timer::from_seconds(
+                        rng.gen_range(2.0..=5.0),
+                        bevy::prelude::TimerMode::Once,
+                    ),
+                });
             // Only one assignment per frame.
             break;
         }
@@ -412,7 +446,9 @@ pub fn worker_movement_system(
 ) {
     let dt = time.delta_secs();
     for (entity, mut pos, mut transform, movement, mut path) in query.iter_mut() {
-        let Some(target) = movement.target else { continue };
+        let Some(_target) = movement.target else {
+            continue;
+        };
         // Walk the stored waypoints in order; clear the path on
         // arrival (the consuming systems clear `Movement.target`).
         if let Some(path) = path.as_mut() {
@@ -431,12 +467,10 @@ pub fn worker_movement_system(
                     pos.y += dir.y * movement.speed * dt;
                 }
             }
-        } else if Vec2::new(pos.x, pos.y).distance(target) > 1.0 {
-            // Direct-line fallback until compute_path runs.
-            let diff = target - Vec2::new(pos.x, pos.y);
-            let dir = diff.normalize();
-            pos.x += dir.x * movement.speed * dt;
-            pos.y += dir.y * movement.speed * dt;
+        } else {
+            // No `Path` yet (compute_path has not run this frame):
+            // wait rather than walk a direct line through the
+            // wall or other obstacles.
         }
         transform.translation.x = pos.x;
         transform.translation.y = pos.y;
@@ -453,7 +487,9 @@ pub fn worker_carry_sync_system(
         .p0()
         .iter()
         .filter_map(|(worker_pos, delivery)| {
-            delivery.carried.then_some((Vec2::new(worker_pos.x, worker_pos.y), delivery.food))
+            delivery
+                .carried
+                .then_some((Vec2::new(worker_pos.x, worker_pos.y), delivery.food))
         })
         .collect();
 

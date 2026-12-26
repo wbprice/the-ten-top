@@ -209,7 +209,7 @@ fn test_rent_seizure_preempts_wages() {
 }
 
 #[test]
-fn test_rent_warning_in_clock() {
+fn test_clock_shows_time_only() {
     let mut app = harness::build_app();
     app.insert_resource(RentLedger {
         next_rent_due: 31,
@@ -228,11 +228,13 @@ fn test_rent_warning_in_clock() {
     app.add_systems(Update, day_clock_ui_system);
     app.update();
 
-    assert_eq!(clock_text(&mut app), "Day 29 — 08:00 — Rent due in 2 days");
+    // The HUD clock shows time only: no day number, no rent
+    // countdown (those live on the intermission banner).
+    assert_eq!(clock_text(&mut app), "08:00");
 }
 
 #[test]
-fn test_rent_warning_shows_beyond_three_days() {
+fn test_clock_shows_time_only_regardless_of_rent() {
     let mut app = harness::build_app();
     app.insert_resource(RentLedger {
         next_rent_due: 31,
@@ -250,5 +252,5 @@ fn test_rent_warning_shows_beyond_three_days() {
     app.add_systems(Update, day_clock_ui_system);
     app.update();
 
-    assert_eq!(clock_text(&mut app), "Day 27 — 08:00 — Rent due in 4 days");
+    assert_eq!(clock_text(&mut app), "08:00");
 }

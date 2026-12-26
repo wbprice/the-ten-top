@@ -45,3 +45,55 @@ pub fn ingredient_color(kind: IngredientKind) -> Color {
         IngredientKind::TomatoSauce => Color::srgb(0.8, 0.1, 0.1),
     }
 }
+
+/// Top-layer shape and color per ingredient kind, drawn above the
+/// 32x32 `ingredient_color` base. Circles are disc meshes (`Circle`),
+/// rectangles are `Rectangle` meshes.
+pub fn ingredient_top_layer(kind: IngredientKind) -> (Mesh, Color) {
+    match kind {
+        IngredientKind::Tomato => (
+            Circle::new(11.0).mesh().build(),
+            Color::srgb(0.9, 0.15, 0.15),
+        ),
+        IngredientKind::Cheese => (
+            Rectangle::new(20.0, 20.0).mesh().build(),
+            Color::srgb(1.0, 0.9, 0.2),
+        ),
+        IngredientKind::Lettuce => (Circle::new(12.0).mesh().build(), Color::srgb(0.3, 0.8, 0.3)),
+        IngredientKind::Bun => (Circle::new(11.0).mesh().build(), Color::srgb(0.9, 0.7, 0.4)),
+        IngredientKind::Patty => (
+            Rectangle::new(28.0, 14.0).mesh().build(),
+            Color::srgb(0.4, 0.2, 0.1),
+        ),
+        IngredientKind::Shell => (
+            Rectangle::new(28.0, 20.0).mesh().build(),
+            Color::srgb(0.95, 0.88, 0.6),
+        ),
+        IngredientKind::GroundBeef => (
+            Rectangle::new(26.0, 18.0).mesh().build(),
+            Color::srgb(0.5, 0.3, 0.2),
+        ),
+        IngredientKind::Crust => (Circle::new(12.0).mesh().build(), Color::srgb(0.9, 0.7, 0.3)),
+        IngredientKind::TomatoSauce => (
+            Circle::new(11.0).mesh().build(),
+            Color::srgb(0.7, 0.05, 0.05),
+        ),
+    }
+}
+
+/// Spawns the kind-specific top layer as a child of the ingredient
+/// entity, offset +4 in y so it follows the ingredient and despawns
+/// with the parent.
+pub fn spawn_ingredient_top_layer(
+    parent: &mut bevy::ecs::relationship::RelatedSpawnerCommands<bevy::ecs::hierarchy::ChildOf>,
+    kind: IngredientKind,
+    mesh_assets: &mut Assets<Mesh>,
+    material_assets: &mut Assets<ColorMaterial>,
+) {
+    let (mesh, color) = ingredient_top_layer(kind);
+    parent.spawn((
+        Mesh2d(mesh_assets.add(mesh)),
+        MeshMaterial2d(material_assets.add(color)),
+        Transform::from_xyz(0.0, 4.0, 0.0),
+    ));
+}

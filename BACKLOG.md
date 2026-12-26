@@ -28,9 +28,9 @@
 - [x] A-star navigation around impassable objects
 - [x] Add a headless test harness: a `headless_probe` binary (or `#[cfg(test)]` tests) using `MinimalPlugins` + fake `Window` + `ManualDuration` time, so systems can be exercised without a display — reusable for future specs instead of one-off probes.
 - [x] End-of-day fade & scene reset
-- [ ] Food truck graphics
-- [ ] Counter graphics
-- [ ] Sidewalk graphics
-- [ ] Food graphics
-- [ ] Ingredient graphics 
+- [x] Food truck graphics
+- [x] Counter graphics
+- [x] Sidewalk graphics
+- [x] Food graphics
+- [x] Ingredient graphics
 - [x] Patrons that are waiting in line to get food will run out of patience when patience goes down to 0. They will walk off screen and despawn

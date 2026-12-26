@@ -1,7 +1,10 @@
+use crate::common::{Dimensions, Position};
+use crate::ingredient::{
+    Ingredient, IngredientKind, IngredientSpawnerTimer, ingredient_color,
+    spawn_ingredient_top_layer,
+};
 use bevy::prelude::*;
 use rand::Rng;
-use crate::common::{Position, Dimensions};
-use crate::ingredient::{Ingredient, IngredientKind, IngredientSpawnerTimer, ingredient_color};
 
 pub fn ingredient_spawner_system(
     mut commands: Commands,
@@ -34,12 +37,23 @@ pub fn ingredient_spawner_system(
         IngredientKind::Bun,
     ];
     let kind = kinds[rng.gen_range(0..kinds.len())];
-    commands.spawn((
-        Position { x: spawner_pos.x, y: spawner_pos.y },
-        Dimensions { width: 32.0, height: 32.0 },
-        Ingredient { kind },
-        Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
-        MeshMaterial2d(material_assets.add(ingredient_color(kind))),
-        Transform::from_xyz(spawner_pos.x, spawner_pos.y, 0.0),
-    ));
+    let ingredient_id = commands
+        .spawn((
+            Position {
+                x: spawner_pos.x,
+                y: spawner_pos.y,
+            },
+            Dimensions {
+                width: 32.0,
+                height: 32.0,
+            },
+            Ingredient { kind },
+            Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
+            MeshMaterial2d(material_assets.add(ingredient_color(kind))),
+            Transform::from_xyz(spawner_pos.x, spawner_pos.y, 0.0),
+        ))
+        .id();
+    commands.entity(ingredient_id).with_children(|parent| {
+        spawn_ingredient_top_layer(parent, kind, &mut mesh_assets, &mut material_assets);
+    });
 }

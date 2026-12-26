@@ -1,11 +1,15 @@
-use bevy::prelude::*;
-use rand::Rng;
-use crate::common::{Position, Dimensions, EntityName, Movement};
-use crate::patron::{Patron, Craving, PatronState, ThoughtBubble, SpeechBubble, SpeechKind, BubbleTimer, Bounce, VisibilityTimer, QueuePosition, QueueVariance, FoodRequest, OrderTimer, MealChoice, MealChoiceKind, DiningTimer};
-use crate::table::{Table, Seated};
-use crate::register::{Register, RegisterQueue, WaitingQueue};
+use crate::common::{Dimensions, EntityName, Movement, Position};
 use crate::food::craving_color;
 use crate::game_state::PatronSpawnerTimer;
+use crate::patron::{
+    Bounce, BubbleTimer, Craving, DiningTimer, FoodRequest, MealChoice, MealChoiceKind, OrderTimer,
+    Patron, PatronState, QueuePosition, QueueVariance, SpeechBubble, SpeechKind, ThoughtBubble,
+    VisibilityTimer,
+};
+use crate::register::{Register, RegisterQueue, WaitingQueue};
+use crate::table::{Seated, Table};
+use bevy::prelude::*;
+use rand::Rng;
 
 pub fn patron_movement_system(
     mut commands: Commands,
@@ -51,19 +55,10 @@ pub fn patron_movement_system(
             if arrived {
                 commands.entity(entity).remove::<crate::common::nav::Path>();
             }
-        } else if let Some(target) = target_pos {
-            // QueuePosition targets (no path, queue slots) walk a
-            // direct line. Crossing patrons also walk a direct
-            // line: their off-window target skips `compute_path`.
-            let diff = target - Vec2::new(pos.x, pos.y);
-            if diff.length() > 1.0 {
-                let dir = diff.normalize();
-                pos.x += dir.x * movement.speed * dt;
-                pos.y += dir.y * movement.speed * dt;
-            }
         } else {
-            // No target: idle. Patrons always have a crossing
-            // target at spawn; this is a no-op in practice.
+            // No `Path` yet (compute_path has not run this frame):
+            // wait rather than walk a direct line through the
+            // wall or other obstacles.
         }
 
         transform.translation.x = pos.x;
@@ -147,15 +142,20 @@ pub fn patron_leaving_system(
                 // and walk offscreen; the rest carry trash to the can.
                 // Take-to-go / unseated patrons leave immediately as before.
                 let carry_trash = is_eat_in && seated.is_some();
-                let leave_mess = carry_trash
-                    && rand::thread_rng().gen_bool(mess_chance.0 as f64);
+                let leave_mess = carry_trash && rand::thread_rng().gen_bool(mess_chance.0 as f64);
                 if leave_mess {
                     if let Some(seated) = seated {
                         if let Ok((_, table_pos)) = table_query.get(seated.table) {
                             commands.spawn((
                                 crate::mess::Mess::default(),
-                                Position { x: table_pos.x, y: table_pos.y },
-                                Dimensions { width: 16.0, height: 16.0 },
+                                Position {
+                                    x: table_pos.x,
+                                    y: table_pos.y,
+                                },
+                                Dimensions {
+                                    width: 16.0,
+                                    height: 16.0,
+                                },
                                 Mesh2d(mesh_assets.add(Rectangle::new(16.0, 16.0))),
                                 MeshMaterial2d(material_assets.add(Color::srgb(0.95, 0.8, 0.2))),
                                 // z=1.0: above the table (z=0.0) so the
@@ -212,7 +212,16 @@ pub fn patron_patience_system(
     window_query: Query<&Window>,
     mut set: ParamSet<(
         Query<(Entity, &mut Patron, &mut Movement, &Position), With<Patron>>,
-        Query<(Entity, &mut crate::worker::Worker, &mut Movement, Option<&crate::worker::Delivery>, Option<&crate::worker::Serving>), With<crate::worker::Worker>>,
+        Query<
+            (
+                Entity,
+                &mut crate::worker::Worker,
+                &mut Movement,
+                Option<&crate::worker::Delivery>,
+                Option<&crate::worker::Serving>,
+            ),
+            With<crate::worker::Worker>,
+        >,
     )>,
     mut register_query: Query<(&mut RegisterQueue, &mut WaitingQueue)>,
 ) {
@@ -267,16 +276,21 @@ pub fn patron_patience_system(
             waiting_queue.queue.retain(|&e| e != entity);
         }
         // Cancel any worker assignment referencing this patron.
-        for (worker_ent, mut worker, mut worker_movement, delivery, serving) in set.p1().iter_mut() {
+        for (worker_ent, mut worker, mut worker_movement, delivery, serving) in set.p1().iter_mut()
+        {
             if delivery.is_some_and(|d| d.patron == entity) {
-                commands.entity(worker_ent).remove::<crate::worker::Delivery>();
+                commands
+                    .entity(worker_ent)
+                    .remove::<crate::worker::Delivery>();
                 // Keep is_busy until home so the worker is not
                 // reassigned mid-return (same as worker_delivery_system's
                 // cancel path); the food stays at the spawner.
                 worker_movement.target = Some(worker.home);
             }
             if serving.is_some_and(|s| s.patron == entity) {
-                commands.entity(worker_ent).remove::<crate::worker::Serving>();
+                commands
+                    .entity(worker_ent)
+                    .remove::<crate::worker::Serving>();
                 worker_movement.target = None;
             }
         }
@@ -285,7 +299,13 @@ pub fn patron_patience_system(
 
 pub fn seat_assignment_system(
     mut commands: Commands,
-    mut patron_query: Query<(Entity, &Patron, Option<&MealChoice>, Option<&Seated>, &mut Movement)>,
+    mut patron_query: Query<(
+        Entity,
+        &Patron,
+        Option<&MealChoice>,
+        Option<&Seated>,
+        &mut Movement,
+    )>,
     table_query: Query<(Entity, &Table, &Position)>,
     mess_query: Query<(&crate::mess::Mess, &Position)>,
 ) {
@@ -350,12 +370,17 @@ pub fn patron_spawning_system(
     if timer.0.tick(time.delta()).just_finished() && patrons.iter().count() < 12 {
         let window = window_query.iter().next().expect("Window not found");
         let mut rng = rand::thread_rng();
-        
+
         let direction = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
         // Default patrons walk at half the previous pace.
         let speed = rng.gen_range(25.0..75.0);
-        let cravings = [Craving::Taco, Craving::Pizza, Craving::Hamburger, Craving::Fries];
-        
+        let cravings = [
+            Craving::Taco,
+            Craving::Pizza,
+            Craving::Hamburger,
+            Craving::Fries,
+        ];
+
         let half_width = window.width() / 2.0;
         let half_height = window.height() / 2.0;
         // Unattracted patrons walk straight across the screen: spawn
@@ -366,11 +391,14 @@ pub fn patron_spawning_system(
         } else {
             half_width + 100.0
         };
-        
+
         // Idle patrons render only in the bottom 128px of the
-        // screen: y in [-half_height, -half_height + 128).
+        // screen, but the wall's 32px thickness at the top of the
+        // sidewalk band (y = -248) separates the interior from
+        // the sidewalk: crossing patrons walk a direct line, so
+        // their spawn row must stay south of the wall (y < -264).
         let y_min = -half_height;
-        let y_max = -half_height + 128.0;
+        let y_max = -half_height + 96.0;
         let y = if y_max > y_min {
             rng.gen_range(y_min..y_max)
         } else {
@@ -387,7 +415,10 @@ pub fn patron_spawning_system(
         let patron_id = commands
             .spawn((
                 Position { x, y },
-                Dimensions { width: 32.0, height: 64.0 },
+                Dimensions {
+                    width: 32.0,
+                    height: 64.0,
+                },
                 Patron {
                     state: PatronState::Idle,
                     hunger: 50.0,
@@ -403,18 +434,18 @@ pub fn patron_spawning_system(
                 Visibility::default(),
             ))
             .id();
-        commands
-            .entity(patron_id)
-            .with_children(|parent| {
-                crate::common::spawn_person(
-                    parent,
-                    Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)),
-                    &mut mesh_assets,
-                    &mut material_assets,
-                );
-            });
+        commands.entity(patron_id).with_children(|parent| {
+            crate::common::spawn_person(
+                parent,
+                Color::Srgba(Srgba::new(1.0, 0.0, 0.0, 1.0)),
+                &mut mesh_assets,
+                &mut material_assets,
+            );
+        });
 
-        let name = name_pool.get_unique_name(patron_id).unwrap_or_else(|| format!("Patron {}", rng.gen_range(0..100)));
+        let name = name_pool
+            .get_unique_name(patron_id)
+            .unwrap_or_else(|| format!("Patron {}", rng.gen_range(0..100)));
         commands.entity(patron_id).insert(EntityName(name));
     }
 }
@@ -450,23 +481,33 @@ pub fn thought_bubble_timer_system(
             let bubble_ent = if let Some(ent) = bubble_timer.current_bubble {
                 ent
             } else {
-                let new_bubble = commands.spawn((
-                    ThoughtBubble { owner: patron_ent },
-                    Transform::default(),
-                    Bounce { amplitude: 10.0, frequency: 5.0 },
-                    VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
-                    Visibility::Hidden,
-                    GlobalTransform::default(),
-                )).id();
+                let new_bubble = commands
+                    .spawn((
+                        ThoughtBubble { owner: patron_ent },
+                        Transform::default(),
+                        Bounce {
+                            amplitude: 10.0,
+                            frequency: 5.0,
+                        },
+                        VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
+                        Visibility::Hidden,
+                        GlobalTransform::default(),
+                    ))
+                    .id();
                 bubble_timer.current_bubble = Some(new_bubble);
                 new_bubble
             };
 
             // Show bubble and reset its internal timer
-            commands.entity(bubble_ent).insert((Visibility::Visible, VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once))));
+            commands.entity(bubble_ent).insert((
+                Visibility::Visible,
+                VisibilityTimer(Timer::from_seconds(2.0, TimerMode::Once)),
+            ));
 
             let new_duration = rng.gen_range(6.0..14.0);
-            bubble_timer.timer.set_duration(std::time::Duration::from_secs_f32(new_duration));
+            bubble_timer
+                .timer
+                .set_duration(std::time::Duration::from_secs_f32(new_duration));
             bubble_timer.timer.reset();
         }
     }
@@ -483,9 +524,10 @@ pub fn thought_bubble_follow_system(
             let elapsed = visibility_timer.0.elapsed_secs();
             let base_offset = 60.0;
             let bounce_offset = (elapsed * bounce.frequency as f32).sin() * bounce.amplitude;
-            
+
             bubble_transform.translation.x = owner_transform.translation.x;
-            bubble_transform.translation.y = owner_transform.translation.y + base_offset + bounce_offset;
+            bubble_transform.translation.y =
+                owner_transform.translation.y + base_offset + bounce_offset;
             bubble_transform.translation.z = owner_transform.translation.z + 1.0;
             bubble_transform.scale = Vec3::ONE; // Lock scale to prevent stretching
         }
@@ -495,7 +537,10 @@ pub fn thought_bubble_follow_system(
 pub fn thought_bubble_render_system(
     mut commands: Commands,
     _time: Res<Time>,
-    bubble_query: Query<(Entity, &ThoughtBubble, &Transform), (Without<Mesh2d>, Without<crate::common::BubbleRendered>)>,
+    bubble_query: Query<
+        (Entity, &ThoughtBubble, &Transform),
+        (Without<Mesh2d>, Without<crate::common::BubbleRendered>),
+    >,
     patron_query: Query<(&Patron, &Transform)>,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
@@ -518,7 +563,8 @@ pub fn thought_bubble_render_system(
 
         let craving_color = craving_color(patron.craving);
 
-        commands.entity(bubble_entity)
+        commands
+            .entity(bubble_entity)
             .insert(crate::common::BubbleRendered)
             .with_children(|parent| {
                 // Background
@@ -555,7 +601,10 @@ pub fn thought_bubble_visibility_system(
 
 pub fn speech_bubble_render_system(
     mut commands: Commands,
-    bubble_query: Query<(Entity, &SpeechBubble, &Transform), (Without<Mesh2d>, Without<crate::common::BubbleRendered>)>,
+    bubble_query: Query<
+        (Entity, &SpeechBubble, &Transform),
+        (Without<Mesh2d>, Without<crate::common::BubbleRendered>),
+    >,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
 ) {
@@ -566,7 +615,8 @@ pub fn speech_bubble_render_system(
             SpeechKind::ToGo => "TO GO",
             SpeechKind::TooSlow => "too slow",
         };
-        commands.entity(bubble_entity)
+        commands
+            .entity(bubble_entity)
             .insert(crate::common::BubbleRendered)
             .with_children(|parent| {
                 parent.spawn((
@@ -660,7 +710,9 @@ pub fn patron_attraction_system(
 
         for (reg_ent, register, reg_pos) in register_query.iter() {
             if register.cravings.contains(&patron.craving) {
-                let dist = ((patron_pos.x - reg_pos.x).powi(2) + (patron_pos.y - reg_pos.y).powi(2)).sqrt();
+                let dist = ((patron_pos.x - reg_pos.x).powi(2)
+                    + (patron_pos.y - reg_pos.y).powi(2))
+                .sqrt();
                 if dist < min_dist {
                     min_dist = dist;
                     closest_reg = Some((Vec2::new(reg_pos.x, reg_pos.y), reg_ent));
@@ -672,7 +724,10 @@ pub fn patron_attraction_system(
             let dist = Vec2::new(patron_pos.x, patron_pos.y).distance(reg_pos);
             patron.state = PatronState::SeekingRegister;
             movement.target = Some(reg_pos);
-            println!("DEBUG: Patron {:?} ({:?}) attracted to Register {:?} (dist: {:.1})", patron.craving, patron_ent, reg_ent, dist);
+            println!(
+                "DEBUG: Patron {:?} ({:?}) attracted to Register {:?} (dist: {:.1})",
+                patron.craving, patron_ent, reg_ent, dist
+            );
         }
     }
 }
@@ -702,8 +757,10 @@ pub fn register_queue_system(
 
         for (reg_ent, register, reg_pos, mut queue) in register_query.iter_mut() {
             if register.cravings.contains(&patron.craving) {
-                let dist = Vec2::new(patron_pos.x, patron_pos.y).distance(Vec2::new(reg_pos.x, reg_pos.y));
-                if dist < 150.0 { // Join range
+                let dist =
+                    Vec2::new(patron_pos.x, patron_pos.y).distance(Vec2::new(reg_pos.x, reg_pos.y));
+                if dist < 150.0 {
+                    // Join range
                     if !queue.queue.contains(&patron_ent) {
                         queue.queue.push(patron_ent);
                         patron.state = PatronState::Queuing;
@@ -711,7 +768,13 @@ pub fn register_queue_system(
                         commands.entity(patron_ent).insert(QueueVariance {
                             offset: Vec2::new(rng.gen_range(-8.0..=8.0), rng.gen_range(-8.0..=8.0)),
                         });
-                        println!("DEBUG: Patron {:?} ({:?}) joined Register {:?} queue (size: {})", patron.craving, patron_ent, reg_ent, queue.queue.len());
+                        println!(
+                            "DEBUG: Patron {:?} ({:?}) joined Register {:?} queue (size: {})",
+                            patron.craving,
+                            patron_ent,
+                            reg_ent,
+                            queue.queue.len()
+                        );
                     }
                     break;
                 }
@@ -732,7 +795,12 @@ pub fn register_queue_system(
             let variance = variance_query
                 .get(patron_ent)
                 .ok()
-                .map(|v| Vec2::new(v.offset.x.clamp(-half_pitch, half_pitch), v.offset.y.clamp(-half_pitch, half_pitch)))
+                .map(|v| {
+                    Vec2::new(
+                        v.offset.x.clamp(-half_pitch, half_pitch),
+                        v.offset.y.clamp(-half_pitch, half_pitch),
+                    )
+                })
                 .unwrap_or(Vec2::ZERO);
             let target = Vec2::new(reg_pos.x - current_offset, reg_pos.y - 32.0) + variance;
 
@@ -763,7 +831,8 @@ pub fn patron_ordering_system(
         let Some(&front_ent) = queue.queue.first() else {
             continue;
         };
-        let Ok((_, mut patron, patron_pos, queue_position)) = patron_query.get_mut(front_ent) else {
+        let Ok((_, mut patron, patron_pos, queue_position)) = patron_query.get_mut(front_ent)
+        else {
             continue;
         };
         if patron.state == PatronState::Queuing {
@@ -772,7 +841,9 @@ pub fn patron_ordering_system(
             if arrived {
                 patron.state = PatronState::Ordering;
                 commands.entity(front_ent).insert((
-                    FoodRequest { craving: patron.craving },
+                    FoodRequest {
+                        craving: patron.craving,
+                    },
                     OrderTimer(Timer::from_seconds(
                         rand::thread_rng().gen_range(3.0..=8.0),
                         TimerMode::Once,
@@ -791,7 +862,9 @@ pub fn patron_ordering_system(
                 ));
                 // Assign the first available employee to the register.
                 if let Some((_, reg_pos)) = register_query.iter().next() {
-                    for (worker_ent, mut worker, mut movement, _worker_pos, delivery, serving) in worker_query.iter_mut() {
+                    for (worker_ent, mut worker, mut movement, _worker_pos, delivery, serving) in
+                        worker_query.iter_mut()
+                    {
                         if !worker.is_busy && delivery.is_none() && serving.is_none() {
                             movement.target = Some(Vec2::new(reg_pos.x, reg_pos.y));
                             commands.entity(worker_ent).insert(crate::worker::Serving {
@@ -829,7 +902,13 @@ pub fn order_timer_system(
 pub fn patron_waiting_system(
     mut commands: Commands,
     mut register_query: Query<(Entity, &Position, &mut RegisterQueue, &mut WaitingQueue)>,
-    mut patron_query: Query<(Entity, &mut Patron, &mut Movement, Option<&QueuePosition>, Option<&OrderTimer>)>,
+    mut patron_query: Query<(
+        Entity,
+        &mut Patron,
+        &mut Movement,
+        Option<&QueuePosition>,
+        Option<&OrderTimer>,
+    )>,
     worker_query: Query<(Entity, &crate::worker::Serving), With<crate::worker::Worker>>,
 ) {
     for (_reg_ent, reg_pos, mut order_queue, mut waiting_queue) in register_query.iter_mut() {
@@ -838,7 +917,10 @@ pub fn patron_waiting_system(
             let Ok((_, patron, _, _, timer)) = patron_query.get(patron_ent) else {
                 continue;
             };
-            if patron.state == PatronState::Ordering && timer.is_none() && !waiting_queue.queue.contains(&patron_ent) {
+            if patron.state == PatronState::Ordering
+                && timer.is_none()
+                && !waiting_queue.queue.contains(&patron_ent)
+            {
                 order_queue.queue.retain(|&e| e != patron_ent);
                 waiting_queue.queue.push(patron_ent);
                 if let Ok((_, mut patron, _, _, _)) = patron_query.get_mut(patron_ent) {
@@ -848,7 +930,9 @@ pub fn patron_waiting_system(
                 // already fired on register arrival (worker_serving_system).
                 for (worker_ent, serving) in worker_query.iter() {
                     if serving.patron == patron_ent {
-                        commands.entity(worker_ent).remove::<crate::worker::Serving>();
+                        commands
+                            .entity(worker_ent)
+                            .remove::<crate::worker::Serving>();
                     }
                 }
             }

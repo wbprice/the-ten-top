@@ -1,5 +1,8 @@
 use crate::common::{Despawning, Movement, Position};
-use crate::day::{DAY_LENGTH, FADE_DURATION, DayClock, DayPhase, FadeOverlay, format_clock};
+use crate::day::{
+    DAY_LENGTH, DayClock, DayPhase, FADE_DURATION, FadeOverlay, INTERMISSION_DURATION,
+    format_clock, format_time, intermission_banner_text,
+};
 use crate::game_state::{MessSpawnChance, PatronSpawnerTimer};
 use crate::patron::{
     DiningTimer, FoodRequest, MealChoice, MealChoiceKind, OrderTimer, Patron, PatronState,
@@ -18,7 +21,8 @@ pub struct DayClockText;
 
 /// Advances the day while `Open`; when the day runs out, freezes the clock
 /// and switches to `Closing`. When `Closing` and everyone has gone home,
-/// starts the next day.
+/// resets the scene behind the black screen and enters `Intermission`
+/// for `INTERMISSION_DURATION` seconds, then opens the next day.
 pub fn day_clock_system(
     mut commands: Commands,
     mut next_state: ResMut<NextState<crate::game_state::GameStates>>,
@@ -53,7 +57,16 @@ pub fn day_clock_system(
             if no_patrons && all_workers_home {
                 clock.day += 1;
                 clock.elapsed = 0.0;
-                *phase = DayPhase::Open;
+                // Hold on the black screen: `reset_scene_system`
+                // runs on the next frame (day advanced), the
+                // overlay stays at 1.0, and the banner shows
+                // "Day N" behind it. `Intermission` is timed by
+                // the `IntermissionTimer` resource below.
+                *phase = DayPhase::Intermission;
+                commands.insert_resource(IntermissionTimer(Timer::from_seconds(
+                    INTERMISSION_DURATION,
+                    TimerMode::Once,
+                )));
                 if let Some(timer) = spawner_timer.as_mut() {
                     **timer = PatronSpawnerTimer::default();
                 }
@@ -89,6 +102,45 @@ pub fn day_clock_system(
                     );
                 }
             }
+        }
+        DayPhase::Intermission => {
+            // The black-screen hold is timed by
+            // `intermission_system` (a separate system so this
+            // signature stays under Bevy's param limit).
+        }
+    }
+}
+
+/// Counts down the black-screen hold between days. Inserted when
+/// the day advances to `Intermission` (and at startup for Day 1).
+#[derive(Resource, Reflect, Clone, Debug)]
+pub struct IntermissionTimer(pub Timer);
+
+/// Holds the black screen for `INTERMISSION_DURATION` seconds,
+/// then opens the day. Runs only while `Intermission`. A missing
+/// timer (e.g. Intermission set by a test without the resource)
+/// is re-inserted and the hold restarts.
+pub fn intermission_system(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut phase: ResMut<DayPhase>,
+    mut timer: Option<ResMut<IntermissionTimer>>,
+) {
+    if *phase != DayPhase::Intermission {
+        return;
+    }
+    match timer.as_mut() {
+        Some(timer) => {
+            timer.0.tick(time.delta());
+            if timer.0.is_finished() {
+                *phase = DayPhase::Open;
+            }
+        }
+        None => {
+            commands.insert_resource(IntermissionTimer(Timer::from_seconds(
+                INTERMISSION_DURATION,
+                TimerMode::Once,
+            )));
         }
     }
 }
@@ -146,7 +198,8 @@ pub fn reset_scene_system(
 }
 
 /// Drives the full-screen black fade overlay: while `Closing`, alpha
-/// rises toward 1.0 over `FADE_DURATION`; while `Open`, alpha falls
+/// rises toward 1.0 over `FADE_DURATION`; while `Intermission`, alpha
+/// holds at 1.0 for the black-screen gap; while `Open`, alpha falls
 /// toward 0.0. Clamps at both ends; a no-op when the overlay is
 /// already at its target.
 pub fn fade_overlay_system(
@@ -163,8 +216,13 @@ pub fn fade_overlay_system(
         let next = match *phase {
             DayPhase::Closing => {
                 let n = current + step;
-                if (1.0 - n).abs() < 1e-6 || n >= 1.0 { 1.0 } else { n }
+                if (1.0 - n).abs() < 1e-6 || n >= 1.0 {
+                    1.0
+                } else {
+                    n
+                }
             }
+            DayPhase::Intermission => 1.0,
             DayPhase::Open => {
                 let n = current - step;
                 if n.abs() < 1e-6 || n <= 0.0 { 0.0 } else { n }
@@ -176,36 +234,52 @@ pub fn fade_overlay_system(
     }
 }
 
-/// Shows the "Day N" banner when the next day begins, and hides it
-/// once the fade-in completes (overlay alpha reaches 0.0). The
-/// banner sits between the world and the fade overlay (z 900 < 999),
-/// so it is visible behind the black screen and revealed as the
-/// fade lifts. Runs after `fade_overlay_system` so the alpha read
-/// reflects the current frame.
+/// Shows the intermission banner ("Day N" plus the rent countdown)
+/// as soon as the screen starts going black (`Closing`, so the
+/// text appears at the same time as the fade) and through the
+/// black-screen hold (`Intermission`). The banner sits above the
+/// overlay (z 1000 > 999), centered on the black screen, and fades
+/// out at the same time as the black screen: its text color is
+/// driven from the overlay's alpha, so it is fully opaque on
+/// black and invisible once the fade-in completes. Runs after
+/// `fade_overlay_system` so the alpha read reflects the current
+/// frame. The text is rebuilt every frame while the banner is
+/// up, so a rent payment (which moves `next_rent_due`) shows the
+/// new countdown without waiting for another day advance.
 pub fn day_banner_system(
     clock: Res<DayClock>,
-    mut last_banner_day: Local<Option<u32>>,
+    phase: Res<DayPhase>,
+    rent_ledger: Option<Res<crate::rent::RentLedger>>,
     overlay_query: Query<&bevy::ui::BackgroundColor, With<FadeOverlay>>,
-    mut banner_query: Query<(&mut Text, &mut Visibility), With<crate::day::DayBanner>>,
+    mut banner_query: Query<(&Children, &mut Visibility), With<crate::day::DayBanner>>,
+    mut text_query: Query<(&mut Text, &mut TextColor)>,
 ) {
-    // First run records the current day; a later day advance
-    // (clock.day greater than the recorded day) shows the banner.
-    if last_banner_day.is_none() {
-        *last_banner_day = Some(clock.day);
-        return;
-    }
-    if clock.day > last_banner_day.unwrap() {
-        *last_banner_day = Some(clock.day);
-        for (mut text, mut visibility) in banner_query.iter_mut() {
-            text.0 = format!("Day {}", clock.day);
+    let next_rent_due = rent_ledger.map(|l| l.next_rent_due).unwrap_or(u32::MAX);
+    let alpha = overlay_query.single().map(|bg| bg.0.alpha()).unwrap_or(1.0);
+    if matches!(*phase, DayPhase::Closing | DayPhase::Intermission) {
+        for (children, mut visibility) in banner_query.iter_mut() {
+            // The text is a child of the centered flex container.
+            for child in children.iter() {
+                if let Ok((mut text, mut color)) = text_query.get_mut(child) {
+                    text.0 = intermission_banner_text(clock.day, next_rent_due);
+                    // Fade with the black screen: fully opaque
+                    // while the overlay is black, transparent
+                    // as the overlay lifts.
+                    *color = TextColor(Color::srgba(1.0, 1.0, 1.0, alpha));
+                }
+            }
             *visibility = Visibility::Visible;
         }
+        return;
     }
-    // Hide once the fade-in has completed.
-    if let Ok(bg) = overlay_query.single()
-        && bg.0.alpha() <= 0.0
-    {
-        for (_, mut visibility) in banner_query.iter_mut() {
+    // Fade out with the black screen once the day opens.
+    for (children, mut visibility) in banner_query.iter_mut() {
+        for child in children.iter() {
+            if let Ok((_, mut color)) = text_query.get_mut(child) {
+                *color = TextColor(Color::srgba(1.0, 1.0, 1.0, alpha));
+            }
+        }
+        if alpha <= 0.0 {
             *visibility = Visibility::Hidden;
         }
     }
@@ -327,41 +401,10 @@ pub fn day_close_workers_system(
 }
 
 /// Updates the HUD clock text only when the formatted string changes.
-/// Adds "Payday in N days" when the next payday is within 2 days.
-pub fn day_clock_ui_system(
-    clock: Res<DayClock>,
-    ledger: Option<Res<crate::wages::WageLedger>>,
-    rent_ledger: Option<Res<crate::rent::RentLedger>>,
-    mut query: Query<&mut Text, With<DayClockText>>,
-) {
-    let mut expected = format_clock(clock.day, clock.elapsed);
-    if let Some(ledger) = ledger
-        && ledger.next_payday >= clock.day
-        && ledger.next_payday - clock.day <= 2
-    {
-        expected = format!(
-            "{} — Payday in {} day{}",
-            expected,
-            ledger.next_payday - clock.day,
-            if ledger.next_payday - clock.day == 1 {
-                ""
-            } else {
-                "s"
-            }
-        );
-    }
-    if let Some(rent_ledger) = rent_ledger && rent_ledger.next_rent_due >= clock.day {
-        expected = format!(
-            "{} — Rent due in {} day{}",
-            expected,
-            rent_ledger.next_rent_due - clock.day,
-            if rent_ledger.next_rent_due - clock.day == 1 {
-                ""
-            } else {
-                "s"
-            }
-        );
-    }
+/// Shows only the time of day (`format_clock`), not the day number
+/// or days remaining — those belong on the intermission banner.
+pub fn day_clock_ui_system(clock: Res<DayClock>, mut query: Query<&mut Text, With<DayClockText>>) {
+    let expected = format_time(clock.elapsed);
     for mut text in query.iter_mut() {
         if text.0 != expected {
             text.0 = expected.clone();
