@@ -992,6 +992,126 @@ fn test_hatch_rebuilt_on_new_path() {
     assert_eq!(hatches[0].waypoints.len(), 2, "hatch matches new waypoints");
 }
 
+/// True when the point lies inside a wall mesh rect: the south wall
+/// segments (y in [-264, -232], x in [-660, -36] or [36, 660]) or
+/// the west/east walls (x in [-640, -608] or [608, 640], y >= -232).
+fn in_wall_mesh(x: f32, y: f32) -> bool {
+    if y >= -264.0 && y <= -232.0 && ((x >= -660.0 && x <= -36.0) || (x >= 36.0 && x <= 660.0)) {
+        return true;
+    }
+    if y >= -232.0 && ((x >= -640.0 && x <= -608.0) || (x >= 608.0 && x <= 640.0)) {
+        return true;
+    }
+    false
+}
+
+fn spawn_idle_patron(app: &mut App, x: f32, y: f32, target: Vec2) -> Entity {
+    app.world_mut()
+        .spawn((
+            Position { x, y },
+            Dimensions {
+                width: 32.0,
+                height: 64.0,
+            },
+            Patron {
+                state: PatronState::Idle,
+                hunger: 50.0,
+                patience: 50.0,
+                craving: Craving::Taco,
+            },
+            Movement {
+                speed: 50.0,
+                direction: 1.0,
+                target: Some(target),
+            },
+            Transform::from_xyz(x, y, 0.0),
+        ))
+        .id()
+}
+
+/// Idle patrons spawned at the allowed rows ([-360, -296)) must
+/// never enter a wall mesh while crossing the screen: their 64px
+/// body top edge must clear the south wall's bottom edge (-264).
+#[test]
+fn test_idle_patrons_never_enter_wall_meshes() {
+    for y in [-360.0, -344.0, -320.0, -312.0, -300.0, -296.0] {
+        let mut app = harness::build_app();
+        harness::spawn_scene(&mut app);
+        harness::enter_level_one(&mut app);
+        let patron = spawn_idle_patron(&mut app, -740.0, y, Vec2::new(840.0, y));
+        app.add_systems(
+            Update,
+            (
+                build_nav_grid,
+                compute_path,
+                patron_systems::patron_movement_system,
+            )
+                .chain(),
+        );
+        let mut bad: Vec<(f32, f32)> = Vec::new();
+        for _ in 0..600 {
+            harness::step(&mut app);
+            if let Some(p) = app.world().get::<Position>(patron) {
+                if in_wall_mesh(p.x, p.y) {
+                    bad.push((p.x, p.y));
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "idle patron at y={y} entered wall mesh: {bad:?}"
+        );
+    }
+}
+
+/// An attracted idle patron (hunger >= 75) is retargeted to the
+/// register (0, 0): the route must cross the south wall only through
+/// the entrance gap, never through a wall mesh, and arrive.
+#[test]
+fn test_attracted_idle_routes_through_gap() {
+    let mut app = harness::build_app();
+    harness::spawn_scene(&mut app);
+    harness::enter_level_one(&mut app);
+    let patron = spawn_idle_patron(&mut app, -740.0, -296.0, Vec2::new(840.0, -296.0));
+    app.world_mut()
+        .entity_mut(patron)
+        .get_mut::<Patron>()
+        .unwrap()
+        .hunger = 80.0;
+    app.add_systems(
+        Update,
+        (
+            build_nav_grid,
+            compute_path,
+            patron_systems::patron_attraction_system,
+            patron_systems::patron_movement_system,
+        )
+            .chain(),
+    );
+    let mut bad: Vec<(f32, f32)> = Vec::new();
+    for _ in 0..3000 {
+        harness::step(&mut app);
+        if let Some(p) = app.world().get::<Position>(patron) {
+            if in_wall_mesh(p.x, p.y) {
+                bad.push((p.x, p.y));
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "attracted idle patron entered wall mesh: {bad:?}"
+    );
+    let (fx, fy) = app
+        .world()
+        .get::<Position>(patron)
+        .map(|p| (p.x, p.y))
+        .expect("patron still present");
+    assert!(
+        Vec2::new(fx, fy).distance(Vec2::new(0.0, 0.0)) <= 1.0,
+        "arrived at register within tolerance, got ({fx}, {fy})"
+    );
+}
+
 #[test]
 fn test_hatch_removed_on_arrival() {
     let mut app = harness::build_app();

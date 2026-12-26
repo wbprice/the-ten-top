@@ -188,7 +188,19 @@ pub fn compute_path(
         if Vec2::new(pos.x, pos.y).distance(target) <= 1.0 {
             continue;
         }
-        if path.is_some_and(|p| p.target == target) {
+        // Replan when the stored path is empty or the entity is
+        // stuck on its last waypoint without reaching the target:
+        // the movement system pops a waypoint once it is within
+        // 1.0px, so a waypoint a few pixels past the corner can
+        // leave the entity short of the target with no waypoints
+        // left to walk. Without this, the entity never moves
+        // again because `path.target == target` skips replanning.
+        let stuck = path.is_some_and(|p| {
+            p.target == target
+                && p.waypoints.is_empty()
+                && Vec2::new(pos.x, pos.y).distance(target) > 1.0
+        });
+        if path.is_some_and(|p| p.target == target) && !stuck {
             continue;
         }
         // Clamp off-window endpoints into the grid so A* routes
@@ -263,7 +275,15 @@ pub fn find_path(grid: &NavGrid, start: (f32, f32), goal: (f32, f32)) -> Option<
         return None;
     }
     if start_cell == goal_cell {
-        return Some(vec![goal]);
+        // Same cell: only "reached" when the goal point itself is
+        // within the arrival tolerance. A goal a few pixels away
+        // in the same cell (e.g. the register reached via the
+        // entrance gap cell) would otherwise get a single
+        // diagonal waypoint straight through the wall mesh.
+        if Vec2::new(start.0, start.1).distance(Vec2::new(goal.0, goal.1)) <= 1.0 {
+            return Some(vec![goal]);
+        }
+        return None;
     }
 
     let idx = |c: GridCoord| -> usize { (c.y + 11) as usize * COLS + (c.x + 20) as usize };

@@ -395,10 +395,11 @@ pub fn patron_spawning_system(
         // Idle patrons render only in the bottom 128px of the
         // screen, but the wall's 32px thickness at the top of the
         // sidewalk band (y = -248) separates the interior from
-        // the sidewalk: crossing patrons walk a direct line, so
-        // their spawn row must stay south of the wall (y < -264).
+        // the sidewalk: a patron's 64px-tall body spans y ± 32,
+        // so the center must stay at y <= -296 for the body's top
+        // edge to clear the wall mesh (bottom edge y = -264).
         let y_min = -half_height;
-        let y_max = -half_height + 96.0;
+        let y_max = -half_height + 64.0;
         let y = if y_max > y_min {
             rng.gen_range(y_min..y_max)
         } else {
