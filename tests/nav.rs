@@ -691,7 +691,11 @@ fn test_unattracted_patron_crosses_screen() {
     // marked Despawning once past x = 790.
     let mut despawning = false;
     let mut detoured = false;
-    for _ in 0..2000 {
+    // The detour via the bottom row is longer than the direct
+    // crossing (south to -344, east along the bottom, then NE to
+    // the target), so allow more steps than the 1580px direct
+    // distance would suggest.
+    for _ in 0..3000 {
         harness::step(&mut app);
         let p = position(&app, patron);
         // Never inside the inflated table rect.
@@ -1110,6 +1114,39 @@ fn test_attracted_idle_routes_through_gap() {
         Vec2::new(fx, fy).distance(Vec2::new(0.0, 0.0)) <= 1.0,
         "arrived at register within tolerance, got ({fx}, {fy})"
     );
+}
+
+/// Runs the real game flow (harness-spawned patrons, full system
+/// set) and asserts no patron or worker ever enters a wall mesh.
+/// Off-window targets (exits, crossings) are pinned to the bottom
+/// row and routed through the entrance gap, so a Leaving patron
+/// detours south before heading east instead of cutting the wall.
+#[test]
+fn test_real_flow_no_wall_violations() {
+    let mut app = harness::build_app();
+    harness::spawn_scene(&mut app);
+    harness::enter_level_one(&mut app);
+    harness::register_systems(&mut app);
+    // Open the day so spawners/attraction run.
+    app.insert_resource(ten_top::day::DayPhase::Open);
+
+    let mut bad: Vec<(String, f32, f32)> = Vec::new();
+    for _ in 0..3600 {
+        harness::step(&mut app);
+        let mut q = app
+            .world_mut()
+            .query::<(&Position, Option<&Patron>, Option<&Worker>)>();
+        for (pos, patron, worker) in q.iter(&app.world()) {
+            if patron.is_none() && worker.is_none() {
+                continue;
+            }
+            if in_wall_mesh(pos.x, pos.y) {
+                let kind = if patron.is_some() { "patron" } else { "worker" };
+                bad.push((kind.into(), pos.x, pos.y));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "wall violations: {bad:?}");
 }
 
 #[test]

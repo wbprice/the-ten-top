@@ -205,31 +205,57 @@ pub fn compute_path(
         }
         // Clamp off-window endpoints into the grid so A* routes
         // around obstacles; the true target is appended last.
-        // Clamp only the axis that is off-window, and pin an
-        // off-window *target* to the door row: a crossing/exit
-        // target past the window edge would otherwise route
-        // through the wall's inflated band.
+        // An off-window *target* (exit / crossing) is pinned to
+        // the bottom-row edge cell (±624, -344): a walkable cell
+        // south of the wall mesh, so A* routes through the
+        // entrance gap and the final segment to the true target
+        // stays south of the wall instead of cutting through it.
+        // An off-window *start* keeps its y (it is already on the
+        // sidewalk when off-window in the game).
         let start = (
             pos.x.clamp(-HALF_WIDTH + 1.0, HALF_WIDTH - 1.0),
             pos.y.clamp(-HALF_HEIGHT + 1.0, HALF_HEIGHT - 1.0),
         );
-        let goal = (
-            target.x.clamp(-HALF_WIDTH + 1.0, HALF_WIDTH - 1.0),
-            // An off-window *start* pinned to the door row would
-            // route through the wall; an off-window *target* keeps
-            // its own y (the final waypoint is appended after the
-            // clamped route, so the route itself stays in-window).
-            target.y,
-        );
+        let goal = if target.x < -HALF_WIDTH || target.x > HALF_WIDTH {
+            (
+                if target.x < -HALF_WIDTH {
+                    -HALF_WIDTH + 16.0
+                } else {
+                    HALF_WIDTH - 16.0
+                },
+                -HALF_HEIGHT + 16.0,
+            )
+        } else {
+            (target.x, target.y)
+        };
         if start == goal {
             // Both endpoints outside on the same side: no route to
             // compute; the movement system walks the direct line.
             continue;
         }
         let off_window = start != (pos.x, pos.y) || goal != (target.x, target.y);
+        // An off-window exit needs a corner waypoint east/west of
+        // the south wall's end (±660) on the bottom row before the
+        // true target: a straight diagonal from the pinned goal
+        // (624, -344) to the target clips the wall's corner.
+        let exit_corner = if target.x < -HALF_WIDTH || target.x > HALF_WIDTH {
+            Some((
+                if target.x < -HALF_WIDTH {
+                    -HALF_WIDTH - 40.0
+                } else {
+                    HALF_WIDTH + 40.0
+                },
+                -HALF_HEIGHT + 16.0,
+            ))
+        } else {
+            None
+        };
         match find_path(&grid, start, goal) {
             Some(mut waypoints) => {
                 if off_window {
+                    if let Some(corner) = exit_corner {
+                        waypoints.push(corner);
+                    }
                     waypoints.push((target.x, target.y));
                 }
                 let waypoints: Vec<Vec2> = waypoints
