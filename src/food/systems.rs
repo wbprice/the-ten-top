@@ -4,6 +4,11 @@ use crate::register::Register;
 use bevy::prelude::*;
 use rand::Rng;
 
+/// Resets the food spawner timer on `LevelOne` entry.
+pub fn init_food_spawner_timer(mut commands: Commands) {
+    commands.insert_resource(FoodSpawnerTimer::default());
+}
+
 pub fn food_spawner_system(
     mut commands: Commands,
     time: Res<Time>,
@@ -56,4 +61,26 @@ pub fn food_spawner_system(
     commands.entity(food_id).with_children(|parent| {
         spawn_food_top_layer(parent, craving, &mut mesh_assets, &mut material_assets);
     });
+}
+
+/// Registers the food spawner.
+pub struct FoodPlugin;
+
+impl Plugin for FoodPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<Food>()
+            .register_type::<crate::food::FoodSpawner>()
+            .add_systems(
+                OnEnter(crate::game_state::GameStates::LevelOne),
+                init_food_spawner_timer,
+            )
+            .add_systems(
+                Update,
+                food_spawner_system
+                    .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                    .run_if(resource_equals::<crate::day::DayPhase>(
+                        crate::day::DayPhase::Open,
+                    )),
+            );
+    }
 }

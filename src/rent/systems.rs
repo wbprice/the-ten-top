@@ -3,6 +3,11 @@ use crate::rent::{GameOverScreen, RentLedger};
 use bevy::prelude::*;
 use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, Val};
 
+/// Resets the rent ledger on `LevelOne` entry.
+pub fn init_rent(mut commands: Commands) {
+    commands.insert_resource(RentLedger::default());
+}
+
 /// Attempts to pay rent when a new day begins at or after the due day.
 /// Returns `true` if rent was paid; on shortfall, transitions to
 /// `GameOver` and spawns the seizure screen (no deduction).
@@ -51,5 +56,17 @@ pub fn pay_rent(
                 ));
             });
         false
+    }
+}
+
+/// Registers the rent ledger. `pay_rent` is called from the day
+/// clock, so the plugin only owns the ledger's type and reset.
+pub struct RentPlugin;
+
+impl Plugin for RentPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<RentLedger>()
+            .register_type::<GameOverScreen>()
+            .add_systems(OnEnter(GameStates::LevelOne), init_rent);
     }
 }

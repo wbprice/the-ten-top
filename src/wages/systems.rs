@@ -6,6 +6,11 @@ use crate::wages::{Paid, WageLedger};
 use crate::worker::{Cleaning, Delivery, Serving, Worker};
 use bevy::prelude::*;
 
+/// Resets the wage ledger on `LevelOne` entry.
+pub fn init_wages(mut commands: Commands) {
+    commands.insert_resource(WageLedger::default());
+}
+
 /// Runs the payday on a day advance: pay workers in entity order while
 /// funds allow a full wage; the first unaffordable worker (and every
 /// worker after them) quits and is despawned. Always advances
@@ -35,4 +40,16 @@ pub fn run_payday(
         }
     }
     ledger.next_payday += crate::wages::PAY_PERIOD_DAYS;
+}
+
+/// Registers the wage ledger. `run_payday` is called from the day
+/// clock, so the plugin only owns the ledger's type and reset.
+pub struct WagesPlugin;
+
+impl Plugin for WagesPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<WageLedger>()
+            .register_type::<Paid>()
+            .add_systems(OnEnter(crate::game_state::GameStates::LevelOne), init_wages);
+    }
 }

@@ -502,3 +502,47 @@ pub fn worker_carry_sync_system(
         }
     }
 }
+
+/// Registers the worker domain. `worker_idle_system` sits between
+/// `build_nav_grid` and `compute_path` (anchored in `NavPlugin`);
+/// the remaining systems run after the patron systems.
+pub struct WorkerPlugin;
+
+impl Plugin for WorkerPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<Worker>()
+            .register_type::<Delivery>()
+            .add_systems(
+                Update,
+                worker_idle_system
+                    .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                    .run_if(resource_equals::<crate::day::DayPhase>(
+                        crate::day::DayPhase::Open,
+                    )),
+            )
+            .add_systems(
+                Update,
+                (
+                    worker_movement_system
+                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    worker_serving_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    worker_delivery_system
+                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    worker_cleaning_system
+                        .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                        .run_if(resource_equals::<crate::day::DayPhase>(
+                            crate::day::DayPhase::Open,
+                        )),
+                    worker_take_out_system
+                        .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                        .run_if(resource_equals::<crate::day::DayPhase>(
+                            crate::day::DayPhase::Open,
+                        )),
+                    worker_carry_sync_system
+                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                )
+                    .chain()
+                    .after(crate::patron::systems::patron_movement_system),
+            );
+    }
+}

@@ -1,6 +1,36 @@
 use crate::common::{Dimensions, Movement, Position};
 use bevy::prelude::*;
 
+/// Registers the A* navigation systems. `build_nav_grid` runs on
+/// the first `Update` after `LevelOne` entry, then
+/// `worker_idle_system` assigns idle workers, then `compute_path`
+/// and `hatch_render_system` follow — the original chain order.
+pub struct NavPlugin;
+
+impl Plugin for NavPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<NavGrid>()
+            .register_type::<Path>()
+            .register_type::<Hatch>()
+            .add_systems(
+                Update,
+                build_nav_grid
+                    .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                    .chain()
+                    .before(crate::worker::systems::worker_idle_system),
+            )
+            .add_systems(
+                Update,
+                (
+                    compute_path.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    hatch_render_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                )
+                    .chain()
+                    .after(crate::worker::systems::worker_idle_system),
+            );
+    }
+}
+
 /// Cell size of the navigation grid, in pixels.
 pub const CELL_SIZE: f32 = 32.0;
 

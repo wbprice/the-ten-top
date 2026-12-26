@@ -1,5 +1,4 @@
 use bevy::prelude::*;
-use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, UiRect, Val};
 use rand::Rng;
 mod common;
 mod cutting_board;
@@ -21,313 +20,46 @@ mod worker;
 
 use common::EntityName;
 use common::{Dimensions, Movement, Position, Role, name_pool::NamePool};
-use game_state::{GameStates, MessSpawnChance, Money, PatronSpawnerTimer};
-use patron::{BubbleTimer, Craving, OrderTimer, Patron, PatronState, ThoughtBubble};
+use game_state::{GameStates, Money};
+use patron::{Craving, Patron, PatronState};
 use register::{Register, RegisterQueue};
 use rent::{GameOverScreen, RentLedger};
-use worker::{Worker, systems as worker_systems};
+use worker::Worker;
 
 fn main() {
     App::new()
         .add_plugins(DefaultPlugins)
-        .init_state::<GameStates>()
-        .init_resource::<NamePool>()
-        // DayPhase must exist from startup: `resource_equals::<DayPhase>`
-        // conditions are evaluated every frame, including TitleScreen,
-        // before `init_day_clock` runs on LevelOne entry.
-        .init_resource::<day::DayPhase>()
-        .register_type::<Position>()
-        .register_type::<Dimensions>()
-        .register_type::<Worker>()
-        .register_type::<worker::Delivery>()
-        .register_type::<Patron>()
-        .register_type::<Register>()
-        .register_type::<RegisterQueue>()
-        .register_type::<register::WaitingQueue>()
-        .register_type::<common::Movement>()
-        .register_type::<ThoughtBubble>()
-        .register_type::<BubbleTimer>()
-        .register_type::<crate::patron::QueueVariance>()
-        .register_type::<crate::patron::FoodRequest>()
-        .register_type::<OrderTimer>()
-        .register_type::<patron::MealChoice>()
-        .register_type::<patron::DiningTimer>()
-        .register_type::<food::Food>()
-        .register_type::<food::FoodSpawner>()
-        .register_type::<ingredient::Ingredient>()
-        .register_type::<ingredient::IngredientSpawner>()
-        .register_type::<cutting_board::CuttingBoard>()
-        .register_type::<table::Table>()
-        .register_type::<table::Seated>()
-        .register_type::<common::nav::NavGrid>()
-        .register_type::<common::nav::Path>()
-        .register_type::<common::nav::Hatch>()
-        .register_type::<trash_can::TrashCan>()
-        .register_type::<trash_can::TrashLevel>()
-        .register_type::<trash_can::TakingOut>()
-        .register_type::<day::DayClock>()
-        .register_type::<day::DayPhase>()
-        .register_type::<day::systems::IntermissionTimer>()
-        .register_type::<wages::WageLedger>()
-        .register_type::<wages::Paid>()
-        .register_type::<RentLedger>()
-        .register_type::<GameOverScreen>()
-        .register_type::<Money>()
-        .add_systems(Startup, splash_page::setup_splash_page)
-        .add_systems(
-            OnEnter(GameStates::LevelOne),
-            (
-                spawn_initial_scene,
-                init_patron_spawner_timer,
-                init_food_spawner_timer,
-                init_ingredient_spawner_timer,
-                init_money,
-                init_mess_spawn_chance,
-                init_trash_level,
-                init_day_clock,
-                init_wages,
-                init_rent,
-                setup_day_clock,
-                setup_money_counter,
-                splash_page::despawn_title_screen,
-            ),
-        )
+        .add_plugins((
+            common::CommonPlugin,
+            common::nav::NavPlugin,
+            cutting_board::CuttingBoardPlugin,
+            day::systems::DayPlugin,
+            food::systems::FoodPlugin,
+            game_state::GameStatePlugin,
+            ingredient::systems::IngredientPlugin,
+            mess::MessPlugin,
+            patron::systems::PatronPlugin,
+        ))
+        // Bevy's `Plugins` tuple impl caps at 16; the rest go here.
+        .add_plugins((
+            register::RegisterPlugin,
+            rent::systems::RentPlugin,
+            scene::ScenePlugin,
+            splash_page::SplashPlugin,
+            table::TablePlugin,
+            trash_can::TrashCanPlugin,
+            wages::systems::WagesPlugin,
+            worker::systems::WorkerPlugin,
+        ))
+        .add_systems(OnEnter(GameStates::LevelOne), spawn_initial_scene)
         .add_systems(
             Update,
             (
-                (
-                    (
-                        common::nav::build_nav_grid.run_if(in_state(GameStates::LevelOne)),
-                        worker_systems::worker_idle_system
-                            .run_if(in_state(GameStates::LevelOne))
-                            .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
-                        common::nav::compute_path.run_if(in_state(GameStates::LevelOne)),
-                        common::nav::hatch_render_system.run_if(in_state(GameStates::LevelOne)),
-                    )
-                        .chain(),
-                    handle_input.run_if(in_state(GameStates::TitleScreen)),
-                    handle_game_over_input.run_if(in_state(GameStates::GameOver)),
-                    patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::patron_patience_system.run_if(in_state(GameStates::LevelOne)),
-                    (
-                        patron::systems::seat_assignment_system
-                            .run_if(in_state(GameStates::LevelOne)),
-                        patron::systems::patron_leaving_system
-                            .run_if(in_state(GameStates::LevelOne)),
-                    )
-                        .chain(),
-                    patron::systems::patron_spawning_system
-                        .run_if(in_state(GameStates::LevelOne))
-                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
-                    patron::systems::thought_bubble_timer_system
-                        .run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::thought_bubble_follow_system
-                        .run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::thought_bubble_render_system
-                        .run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::thought_bubble_visibility_system
-                        .run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::entity_name_render_system
-                        .run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::name_cleanup_system.run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::hunger_gain_system
-                        .run_if(in_state(GameStates::LevelOne))
-                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
-                    patron::systems::patron_attraction_system
-                        .run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
-                    food::systems::food_spawner_system
-                        .run_if(in_state(GameStates::LevelOne))
-                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
-                    ingredient::systems::ingredient_spawner_system
-                        .run_if(in_state(GameStates::LevelOne))
-                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
-                    (
-                        patron::systems::patron_ordering_system
-                            .run_if(in_state(GameStates::LevelOne)),
-                        patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
-                        patron::systems::patron_waiting_system
-                            .run_if(in_state(GameStates::LevelOne)),
-                    )
-                        .chain(),
-                )
-                    .chain(),
-                (
-                    worker_systems::worker_movement_system.run_if(in_state(GameStates::LevelOne)),
-                    worker_systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
-                    worker_systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
-                    worker_systems::worker_cleaning_system
-                        .run_if(in_state(GameStates::LevelOne))
-                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
-                    worker_systems::worker_take_out_system
-                        .run_if(in_state(GameStates::LevelOne))
-                        .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Open)),
-                    worker_systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
-                    day::systems::day_clock_system.run_if(in_state(GameStates::LevelOne)),
-                    day::systems::intermission_system.run_if(in_state(GameStates::LevelOne)),
-                    day::systems::reset_scene_system.run_if(in_state(GameStates::LevelOne)),
-                    day::systems::day_close_patrons_system.run_if(in_state(GameStates::LevelOne)),
-                    day::systems::day_close_workers_system.run_if(in_state(GameStates::LevelOne)),
-                    day::systems::day_clock_ui_system.run_if(in_state(GameStates::LevelOne)),
-                    day::systems::fade_overlay_system.run_if(in_state(GameStates::LevelOne)),
-                    day::systems::day_banner_system.run_if(in_state(GameStates::LevelOne)),
-                )
-                    .chain(),
-                money_counter_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::speech_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
-            )
-                .chain(),
+                handle_input.run_if(in_state(GameStates::TitleScreen)),
+                handle_game_over_input.run_if(in_state(GameStates::GameOver)),
+            ),
         )
         .run();
-}
-
-fn money_counter_system(money: Res<Money>, mut query: Query<&mut Text, With<MoneyCounter>>) {
-    for mut text in query.iter_mut() {
-        let expected = format!("${}", money.0);
-        if text.0 != expected {
-            text.0 = expected;
-        }
-    }
-}
-
-fn init_patron_spawner_timer(mut commands: Commands) {
-    commands.insert_resource(PatronSpawnerTimer::default());
-}
-
-fn init_food_spawner_timer(mut commands: Commands) {
-    commands.insert_resource(food::FoodSpawnerTimer::default());
-}
-
-fn init_ingredient_spawner_timer(mut commands: Commands) {
-    commands.insert_resource(ingredient::IngredientSpawnerTimer::default());
-}
-
-fn init_money(mut commands: Commands) {
-    commands.insert_resource(Money::default());
-}
-
-fn init_mess_spawn_chance(mut commands: Commands) {
-    commands.insert_resource(MessSpawnChance::default());
-}
-
-fn init_trash_level(mut commands: Commands) {
-    commands.insert_resource(trash_can::TrashLevel::default());
-}
-
-fn init_day_clock(mut commands: Commands) {
-    commands.insert_resource(day::DayClock::default());
-    // Start on the black screen: the day opens after the
-    // intermission hold (see `day_banner_system`).
-    commands.insert_resource(day::DayPhase::Intermission);
-    commands.insert_resource(day::systems::IntermissionTimer(
-        bevy::time::Timer::from_seconds(day::INTERMISSION_DURATION, bevy::time::TimerMode::Once),
-    ));
-}
-
-fn init_wages(mut commands: Commands) {
-    commands.insert_resource(wages::WageLedger::default());
-}
-
-fn setup_day_clock(mut commands: Commands) {
-    commands
-        .spawn((Node {
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            align_items: AlignItems::FlexEnd,
-            justify_content: JustifyContent::FlexStart,
-            display: Display::Flex,
-            flex_direction: FlexDirection::Column,
-            margin: UiRect::all(Val::Px(16.0)),
-            ..Default::default()
-        },))
-        .with_children(|parent| {
-            parent.spawn((
-                day::systems::DayClockText,
-                Text::new(day::format_clock(1, 0.0)),
-                TextFont {
-                    font_size: FontSize::Px(24.0),
-                    ..Default::default()
-                },
-                TextColor(Color::WHITE),
-            ));
-        });
-    // Full-screen black fade overlay, above all other UI. Starts
-    // fully black (alpha 1.0) so the first day opens behind the
-    // black screen; `fade_overlay_system` drives it from 1.0
-    // (Intermission) to 0.0 (Open) and back to 1.0 (Closing).
-    commands.spawn((
-        Node {
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            ..Default::default()
-        },
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 1.0)),
-        ZIndex(999),
-        day::FadeOverlay,
-    ));
-    // Intermission banner: centered vertically and horizontally
-    // on the black screen at the start of each day (with the rent
-    // countdown), above the overlay (z 1000 > 999) so the text is
-    // visible on the black screen, and hidden once the fade-in
-    // completes. The text is a child of the flex container so
-    // `AlignItems`/`JustifyContent` actually center it.
-    let banner_id = commands
-        .spawn((
-            Node {
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::Center,
-                display: Display::Flex,
-                flex_direction: FlexDirection::Column,
-                ..Default::default()
-            },
-            ZIndex(1000),
-            // Visible at spawn: the screen starts black and the text
-            // appears at the same time as the black.
-            Visibility::Visible,
-            day::DayBanner,
-        ))
-        .id();
-    commands.entity(banner_id).with_children(|parent| {
-        parent.spawn((
-            Text::new("Day 1"),
-            TextFont {
-                font_size: FontSize::Px(48.0),
-                ..Default::default()
-            },
-            TextColor(Color::WHITE),
-        ));
-    });
-}
-
-#[derive(Component)]
-pub struct MoneyCounter;
-
-fn setup_money_counter(mut commands: Commands) {
-    commands
-        .spawn((Node {
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            align_items: AlignItems::FlexStart,
-            justify_content: JustifyContent::FlexStart,
-            display: Display::Flex,
-            flex_direction: FlexDirection::Column,
-            margin: UiRect::all(Val::Px(16.0)),
-            ..Default::default()
-        },))
-        .with_children(|parent| {
-            parent.spawn((
-                MoneyCounter,
-                Text::new("$0"),
-                TextFont {
-                    font_size: FontSize::Px(24.0),
-                    ..Default::default()
-                },
-                TextColor(Color::WHITE),
-            ));
-        });
 }
 
 pub fn spawn_initial_scene(
@@ -629,10 +361,6 @@ pub fn spawn_initial_scene(
             .unwrap_or_else(|| format!("Patron {}", i));
         commands.entity(patron_id).insert(EntityName(name));
     }
-}
-
-fn init_rent(mut commands: Commands) {
-    commands.insert_resource(RentLedger::default());
 }
 
 fn handle_input(

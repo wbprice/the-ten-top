@@ -1,5 +1,18 @@
 use bevy::prelude::*;
 
+/// Registers the scene dressing components. The entities themselves
+/// are spawned by `spawn_initial_scene` in `main.rs`.
+pub struct ScenePlugin;
+
+impl Plugin for ScenePlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<FoodTruck>()
+            .register_type::<Sidewalk>()
+            .register_type::<Counter>()
+            .register_type::<Wall>();
+    }
+}
+
 /// Purely visual scene dressing spawned by `spawn_initial_scene`.
 ///
 /// These markers carry no `Position`/`Dimensions` and are never
@@ -10,17 +23,17 @@ use bevy::prelude::*;
 ///
 /// The food truck behind the counter: a 512x128 rectangle at
 /// (0, 288), with a dark serving-window child on its front face.
-#[derive(Component)]
+#[derive(Component, Reflect)]
 pub struct FoodTruck;
 
 /// The sidewalk strip: a 1280x128 light-gray rectangle at
 /// (0, -296), the bottom 128px band patrons walk across.
-#[derive(Component)]
+#[derive(Component, Reflect)]
 pub struct Sidewalk;
 
 /// The counter: a 256x24 rectangle at (0, 128), in front of the
 /// food truck, spanning the register and spawner row.
-#[derive(Component)]
+#[derive(Component, Reflect)]
 pub struct Counter;
 
 /// The restaurant wall: a 32px-thick border around the interior
@@ -30,5 +43,5 @@ pub struct Counter;
 /// crosses between the sidewalk and the interior. Walls carry
 /// `Position` + `Dimensions` so they enter the nav obstacle set
 /// and block A*; the wall segments do not move after spawn.
-#[derive(Component)]
+#[derive(Component, Reflect)]
 pub struct Wall;

@@ -19,6 +19,28 @@ pub enum TakingOutPhase {
     ReturningHome,
 }
 
+/// Resets the trash level on `LevelOne` entry.
+pub fn init_trash_level(mut commands: Commands) {
+    commands.insert_resource(TrashLevel::default());
+}
+
+/// Registers the trash can domain: the can entity is spawned by
+/// `spawn_initial_scene`; the take-out behavior lives in
+/// `worker::systems::worker_take_out_system`.
+pub struct TrashCanPlugin;
+
+impl Plugin for TrashCanPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<TrashCan>()
+            .register_type::<TrashLevel>()
+            .register_type::<TakingOut>()
+            .add_systems(
+                OnEnter(crate::game_state::GameStates::LevelOne),
+                init_trash_level,
+            );
+    }
+}
+
 /// A worker taking the trash out. The wait timer is drawn once on
 /// assignment (2-5s) and only ticks while offscreen.
 #[derive(Component, Reflect, Clone, Debug)]

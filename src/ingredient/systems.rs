@@ -6,6 +6,11 @@ use crate::ingredient::{
 use bevy::prelude::*;
 use rand::Rng;
 
+/// Resets the ingredient spawner timer on `LevelOne` entry.
+pub fn init_ingredient_spawner_timer(mut commands: Commands) {
+    commands.insert_resource(IngredientSpawnerTimer::default());
+}
+
 pub fn ingredient_spawner_system(
     mut commands: Commands,
     time: Res<Time>,
@@ -56,4 +61,26 @@ pub fn ingredient_spawner_system(
     commands.entity(ingredient_id).with_children(|parent| {
         spawn_ingredient_top_layer(parent, kind, &mut mesh_assets, &mut material_assets);
     });
+}
+
+/// Registers the ingredient spawner.
+pub struct IngredientPlugin;
+
+impl Plugin for IngredientPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<Ingredient>()
+            .register_type::<crate::ingredient::IngredientSpawner>()
+            .add_systems(
+                OnEnter(crate::game_state::GameStates::LevelOne),
+                init_ingredient_spawner_timer,
+            )
+            .add_systems(
+                Update,
+                ingredient_spawner_system
+                    .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                    .run_if(resource_equals::<crate::day::DayPhase>(
+                        crate::day::DayPhase::Open,
+                    )),
+            );
+    }
 }

@@ -1,6 +1,20 @@
 use bevy::prelude::*;
 use bevy::reflect::Reflect;
 
+/// Registers the shared primitives: `Position`, `Dimensions`,
+/// `Movement`, the `NamePool` resource, and the `Role` enum.
+pub struct CommonPlugin;
+
+impl Plugin for CommonPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<Position>()
+            .register_type::<Dimensions>()
+            .register_type::<Movement>()
+            .register_type::<Role>()
+            .init_resource::<name_pool::NamePool>();
+    }
+}
+
 #[derive(Component, Reflect, Clone, Copy, Debug)]
 pub struct Position {
     pub x: f32,

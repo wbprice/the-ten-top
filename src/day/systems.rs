@@ -13,11 +13,99 @@ use crate::table::Seated;
 use crate::trash_can::{TakingOut, TrashLevel};
 use crate::worker::{Cleaning, Delivery, Serving, Worker};
 use bevy::prelude::*;
+use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, UiRect, Val};
 use rand::Rng;
 
 /// Marker for the HUD clock text entity.
 #[derive(Component)]
 pub struct DayClockText;
+
+/// Resets the day clock on `LevelOne` entry, starting on the black
+/// screen: the day opens after the intermission hold (see
+/// `day_banner_system`).
+pub fn init_day_clock(mut commands: Commands) {
+    commands.insert_resource(DayClock::default());
+    commands.insert_resource(DayPhase::Intermission);
+    commands.insert_resource(IntermissionTimer(Timer::from_seconds(
+        INTERMISSION_DURATION,
+        TimerMode::Once,
+    )));
+}
+
+/// Spawns the HUD clock text, the full-screen fade overlay, and the
+/// intermission banner on `LevelOne` entry.
+pub fn setup_day_clock(mut commands: Commands) {
+    commands
+        .spawn((Node {
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            align_items: AlignItems::FlexEnd,
+            justify_content: JustifyContent::FlexStart,
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            margin: UiRect::all(Val::Px(16.0)),
+            ..Default::default()
+        },))
+        .with_children(|parent| {
+            parent.spawn((
+                DayClockText,
+                Text::new(format_clock(1, 0.0)),
+                TextFont {
+                    font_size: FontSize::Px(24.0),
+                    ..Default::default()
+                },
+                TextColor(Color::WHITE),
+            ));
+        });
+    // Full-screen black fade overlay, above all other UI. Starts
+    // fully black (alpha 1.0) so the first day opens behind the
+    // black screen; `fade_overlay_system` drives it from 1.0
+    // (Intermission) to 0.0 (Open) and back to 1.0 (Closing).
+    commands.spawn((
+        Node {
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            ..Default::default()
+        },
+        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 1.0)),
+        ZIndex(999),
+        FadeOverlay,
+    ));
+    // Intermission banner: centered vertically and horizontally
+    // on the black screen at the start of each day (with the rent
+    // countdown), above the overlay (z 1000 > 999) so the text is
+    // visible on the black screen, and hidden once the fade-in
+    // completes. The text is a child of the flex container so
+    // `AlignItems`/`JustifyContent` actually center it.
+    let banner_id = commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                ..Default::default()
+            },
+            ZIndex(1000),
+            // Visible at spawn: the screen starts black and the text
+            // appears at the same time as the black.
+            Visibility::Visible,
+            crate::day::DayBanner,
+        ))
+        .id();
+    commands.entity(banner_id).with_children(|parent| {
+        parent.spawn((
+            Text::new("Day 1"),
+            TextFont {
+                font_size: FontSize::Px(48.0),
+                ..Default::default()
+            },
+            TextColor(Color::WHITE),
+        ));
+    });
+}
 
 /// Advances the day while `Open`; when the day runs out, freezes the clock
 /// and switches to `Closing`. When `Closing` and everyone has gone home,
@@ -409,5 +497,39 @@ pub fn day_clock_ui_system(clock: Res<DayClock>, mut query: Query<&mut Text, Wit
         if text.0 != expected {
             text.0 = expected.clone();
         }
+    }
+}
+
+/// Registers the day domain: clock, phase, intermission hold,
+/// fade, and closing. The chain runs after the worker systems.
+pub struct DayPlugin;
+
+impl Plugin for DayPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<DayClock>()
+            .register_type::<DayPhase>()
+            .register_type::<IntermissionTimer>()
+            .init_resource::<DayPhase>()
+            .add_systems(
+                OnEnter(crate::game_state::GameStates::LevelOne),
+                (init_day_clock, setup_day_clock),
+            )
+            .add_systems(
+                Update,
+                (
+                    day_clock_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    intermission_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    reset_scene_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    day_close_patrons_system
+                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    day_close_workers_system
+                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    day_clock_ui_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    fade_overlay_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    day_banner_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                )
+                    .chain()
+                    .after(crate::worker::systems::worker_movement_system),
+            );
     }
 }

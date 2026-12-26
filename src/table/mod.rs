@@ -1,5 +1,16 @@
 use bevy::prelude::*;
 
+/// Registers the table components. Tables are spawned by
+/// `spawn_initial_scene` in `main.rs`; seating lives in
+/// `patron::systems::seat_assignment_system`.
+pub struct TablePlugin;
+
+impl Plugin for TablePlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<Table>().register_type::<Seated>();
+    }
+}
+
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Table {
     pub seats: usize,
