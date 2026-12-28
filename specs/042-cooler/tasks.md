@@ -15,7 +15,7 @@ follow the precedents in `tests/spawners.rs` and
 - [x] Task 2: `src/worker/mod.rs` — `Carrying { ingredient: Entity }`
   component (`Reflect + Clone + Debug`), documented like `Delivery`. |
   Test: — (type enabler) | Verify: `cargo check`.
-- [ ] Task 3: `tests/cooler.rs` (new) — helpers `spawn_cooler(app,
+- [x] Task 3: `tests/cooler.rs` (new) — helpers `spawn_cooler(app,
   stock)`, `spawn_worker(app, x, y)` (worker_delivery.rs style),
   `stock_of(app) -> Vec<(IngredientKind, u32)>`,
   `count_ingredients(app) -> usize`; write
@@ -25,7 +25,7 @@ follow the precedents in `tests/spawners.rs` and
   (scene has no cooler yet). | Test:
   `test_cooler_spawns_with_patty_stock` | Verify:
   `cargo test --test cooler test_cooler_spawns_with_patty_stock` (red).
-- [ ] Task 4: `src/main.rs`, `tests/harness.rs` — spawn the cooler in
+- [x] Task 4: `src/main.rs`, `tests/harness.rs` — spawn the cooler in
   `spawn_initial_scene` (64x64 rectangle at (384, 200), placeholder
   ice-blue `Color::srgb(0.35, 0.55, 0.75)`, `Position` + `Dimensions` +
   `Cooler::default()`, `Transform` z = 0); mirror the spawn in the

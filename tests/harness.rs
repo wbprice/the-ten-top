@@ -21,6 +21,7 @@ use ten_top::common::nav::{
     Hatch, NavGrid, Path, build_nav_grid, compute_path, hatch_render_system,
 };
 use ten_top::common::{Dimensions, EntityName, Movement, Position, Role};
+use ten_top::cooler;
 use ten_top::cutting_board;
 use ten_top::day::systems::{
     DayClockText, announce_system, day_banner_system, day_clock_system, day_clock_ui_system,
@@ -74,6 +75,8 @@ pub fn build_app() -> App {
         .register_type::<ingredient::Ingredient>()
         .register_type::<ingredient::IngredientSpawner>()
         .register_type::<cutting_board::CuttingBoard>()
+        .register_type::<cooler::Cooler>()
+        .register_type::<worker::Carrying>()
         .register_type::<table::Table>()
         .register_type::<table::Seated>()
         .register_type::<NavGrid>()
@@ -446,6 +449,19 @@ fn spawn_scene_system(
         Transform::from_xyz(256.0, 200.0, 0.0),
     ));
 
+    // Cooler beside the Cutting Board (spec 042 mirror of main.rs).
+    commands.spawn((
+        Position { x: 384.0, y: 200.0 },
+        Dimensions {
+            width: 64.0,
+            height: 64.0,
+        },
+        cooler::Cooler::default(),
+        Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
+        MeshMaterial2d(material_assets.add(Color::srgb(0.35, 0.55, 0.75))),
+        Transform::from_xyz(384.0, 200.0, 0.0),
+    ));
+
     // Trash can beside the tables.
     commands.spawn((
         Position {
@@ -790,6 +806,7 @@ mod tests {
             1,
             "one cutting board"
         );
+        assert_eq!(count_of!(&cooler::Cooler), 1, "one cooler");
         assert_eq!(count_of!(&table::Table), 3, "three tables");
         assert_eq!(count_of!(&Worker), 2, "two workers");
         assert_eq!(count_of!(&Patron), 3, "three patrons");

@@ -224,6 +224,20 @@ pub fn spawn_initial_scene(
         Transform::from_xyz(256.0, 200.0, 0.0),
     ));
 
+    // Cooler beside the Cutting Board (spec 042): bulk ingredient
+    // stock, initially 50x patties. Pulls happen in front of it.
+    commands.spawn((
+        Position { x: 384.0, y: 200.0 },
+        Dimensions {
+            width: 64.0,
+            height: 64.0,
+        },
+        cooler::Cooler::default(),
+        Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
+        MeshMaterial2d(material_assets.add(Color::srgb(0.35, 0.55, 0.75))),
+        Transform::from_xyz(384.0, 200.0, 0.0),
+    ));
+
     // Spawn tables in the bottom half: one 2-seat, one 4-seat, one 6-seat.
     // Widths fit the seat row (56px spacing); heights are capped at 64px.
     for (x, y, seats, width, height) in [
