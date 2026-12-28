@@ -62,14 +62,14 @@ follow the precedents in `tests/spawners.rs` and
   then wire (green). | Test:
   `test_pull_decrements_stock_and_spawns_carried_ingredient` | Verify:
   `cargo test --test cooler test_pull_decrements`.
-- [ ] Task 8: `tests/cooler.rs` — edge tests against the Task 6/7
+- [x] Task 8: `tests/cooler.rs` — edge tests against the Task 6/7
   system: `test_pull_range_64px_no_pull` (worker 64px below the bottom
   edge), `test_empty_stock_no_pull`, `test_busy_workers_no_pull`
   (`Delivery` and `Carrying` holders at the front spot),
   `test_carry_gate_blocks_second_pull` (after one pull, 10s of steps:
   stock stays 49, one ingredient). | Test: the four named tests |
   Verify: `cargo test --test cooler`.
-- [ ] Task 9: `src/worker/systems.rs`, `tests/cooler.rs` — carry sync:
+- [x] Task 9: `src/worker/systems.rs`, `tests/cooler.rs` — carry sync:
   `worker_carry_sync_system` also syncs `Carrying.ingredient`
   `Position`/`Transform` to the carrier (same pass pattern as
   `Delivery.carried` food); `day_close_workers_system` query gains
@@ -80,7 +80,7 @@ follow the precedents in `tests/spawners.rs` and
   `test_carried_ingredient_follows_worker` | Verify:
   `cargo test --test cooler test_carried_ingredient_follows_worker`
   and `cargo test` (day-close suites unaffected).
-- [ ] Task 10: `src/worker/systems.rs`, `tests/cooler.rs` —
+- [x] Task 10: `src/worker/systems.rs`, `tests/cooler.rs` —
   `worker_idle_system`: cooler query added, front spot
   `(x, y - height/2 - 32)` pushed into the station list; `Carrying`
   added to the busy-skip filter. Write

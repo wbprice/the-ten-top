@@ -6,12 +6,12 @@
 mod harness;
 
 use bevy::prelude::*;
-use ten_top::common::nav::{NavGrid, Path};
-use ten_top::common::{Dimensions, Movement, Position};
+use ten_top::common::nav::{NavGrid, Path, compute_path};
+use ten_top::common::{Dimensions, Movement, Position, Role};
 use ten_top::cooler::Cooler;
 use ten_top::day::DayPhase;
 use ten_top::ingredient::{Ingredient, IngredientKind};
-use ten_top::worker::{Carrying, Worker};
+use ten_top::worker::{Carrying, Delivery, Worker};
 
 /// Cooler geometry fixed by spec 042.
 const COOLER_X: f32 = 384.0;
@@ -35,6 +35,134 @@ fn first_worker(app: &mut App) -> Entity {
         .next()
         .expect("the scene spawns workers")
         .0
+}
+
+/// A cooler at the spec position with the given stock (unit-style,
+/// no scene).
+fn spawn_cooler(app: &mut App, stock: Vec<(IngredientKind, u32)>) -> Entity {
+    app.world_mut()
+        .spawn((
+            Position {
+                x: COOLER_X,
+                y: COOLER_Y,
+            },
+            Dimensions {
+                width: COOLER_SIZE,
+                height: COOLER_SIZE,
+            },
+            Cooler { stock },
+        ))
+        .id()
+}
+
+/// A worker at (x, y) (worker_delivery.rs style, unit-style).
+fn spawn_worker(app: &mut App, x: f32, y: f32) -> Entity {
+    app.world_mut()
+        .spawn((
+            Position { x, y },
+            Dimensions {
+                width: 32.0,
+                height: 64.0,
+            },
+            Worker {
+                role: Role::Server,
+                is_busy: false,
+                home: Vec2::new(x, y),
+            },
+            Movement {
+                speed: 100.0,
+                direction: 0.0,
+                target: None,
+            },
+            Transform::from_xyz(x, y, 0.0),
+            Visibility::default(),
+        ))
+        .id()
+}
+
+/// Number of ingredient entities in the world.
+fn count_ingredients(app: &mut App) -> usize {
+    let mut q = app.world_mut().query::<&Ingredient>();
+    q.iter(app.world()).count()
+}
+
+/// The cooler's bottom edge y (spec position: 200 - 64/2).
+const COOLER_EDGE_Y: f32 = COOLER_Y - COOLER_SIZE / 2.0;
+
+#[test]
+fn test_pull_range_64px_no_pull() {
+    let mut app = harness::build_app();
+    spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
+    // 64px below the bottom edge: outside the 32px pull band.
+    spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y - 64.0);
+    app.add_systems(Update, ten_top::cooler::systems::cooler_pull_system);
+    harness::step(&mut app);
+    assert_eq!(
+        stock_of(&mut app),
+        vec![(IngredientKind::Patty, 50)],
+        "out-of-range worker does not pull"
+    );
+    assert_eq!(count_ingredients(&mut app), 0);
+}
+
+#[test]
+fn test_empty_stock_no_pull() {
+    let mut app = harness::build_app();
+    spawn_cooler(&mut app, vec![]);
+    // Exactly at the front spot: in range, but nothing to pull.
+    spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y - 32.0);
+    app.add_systems(Update, ten_top::cooler::systems::cooler_pull_system);
+    harness::step(&mut app);
+    assert_eq!(stock_of(&mut app), vec![]);
+    assert_eq!(count_ingredients(&mut app), 0);
+}
+
+#[test]
+fn test_busy_workers_no_pull() {
+    let mut app = harness::build_app();
+    spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
+    // Worker mid-delivery: holds Delivery.
+    {
+        let food = app.world_mut().spawn_empty().id();
+        let patron = app.world_mut().spawn_empty().id();
+        let w = spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y - 32.0);
+        app.world_mut()
+            .entity_mut(w)
+            .insert(Delivery {
+                food,
+                patron,
+                carried: false,
+            });
+    }
+    // Worker already carrying: holds Carrying.
+    {
+        let ingredient = app.world_mut().spawn_empty().id();
+        let w = spawn_worker(&mut app, COOLER_X + 10.0, COOLER_EDGE_Y - 32.0);
+        app.world_mut().entity_mut(w).insert(Carrying { ingredient });
+    }
+    app.add_systems(Update, ten_top::cooler::systems::cooler_pull_system);
+    harness::step(&mut app);
+    assert_eq!(
+        stock_of(&mut app),
+        vec![(IngredientKind::Patty, 50)],
+        "busy workers do not pull"
+    );
+    assert_eq!(count_ingredients(&mut app), 0);
+}
+
+#[test]
+fn test_carry_gate_blocks_second_pull() {
+    let mut app = harness::build_app();
+    spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
+    spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y - 32.0);
+    app.add_systems(Update, ten_top::cooler::systems::cooler_pull_system);
+    harness::step(&mut app);
+    assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 49)]);
+    // Second frame: the worker still carries — the Carrying gate
+    // blocks a second pull (decision 4: no cooldown timer).
+    harness::step(&mut app);
+    assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 49)]);
+    assert_eq!(count_ingredients(&mut app), 1);
 }
 
 #[test]
@@ -138,6 +266,76 @@ fn test_pull_decrements_stock_and_spawns_carried_ingredient() {
     assert_eq!((ing_pos.x, ing_pos.y), (worker_pos.x, worker_pos.y));
 }
 
+#[test]
+fn test_carried_ingredient_follows_worker() {
+    let mut app = harness::build_app();
+    spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
+    let worker = spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y - 32.0);
+    // Aim the worker away from the cooler: it pulls on the first
+    // frame, then walks west with the ingredient glued to it.
+    app.world_mut()
+        .entity_mut(worker)
+        .get_mut::<Movement>()
+        .unwrap()
+        .target = Some(Vec2::new(COOLER_X - 200.0, COOLER_EDGE_Y - 32.0));
+    app.insert_resource(NavGrid::from_obstacles(&[]));
+    app.add_systems(
+        Update,
+        (
+            compute_path,
+            ten_top::cooler::systems::cooler_pull_system,
+            ten_top::worker::systems::worker_movement_system,
+            ten_top::worker::systems::worker_carry_sync_system,
+        )
+            .chain(),
+    );
+    for _ in 0..10 {
+        harness::step(&mut app);
+    }
+    let wpos = *app.world().get::<Position>(worker).unwrap();
+    let mut ing_q = app.world_mut().query::<(&Ingredient, &Position)>();
+    let (ing, ipos) = ing_q
+        .iter(app.world())
+        .next()
+        .expect("the pulled ingredient still exists");
+    assert_eq!(ing.kind, IngredientKind::Patty);
+    assert_eq!(
+        (wpos.x, wpos.y),
+        (ipos.x, ipos.y),
+        "the carried ingredient follows the worker"
+    );
+    assert!(
+        wpos.x < COOLER_X - 5.0,
+        "the worker walked away from the cooler"
+    );
+}
+#[test]
+fn test_idle_worker_targets_cooler_front() {
+    let mut app = harness::build_app();
+    spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
+    // One idle worker away from the cooler, and one already carrying
+    // (the Carrying gate must keep it put).
+    let idle = spawn_worker(&mut app, 0.0, 0.0);
+    let carrier = spawn_worker(&mut app, 64.0, 64.0);
+    let ingredient = app.world_mut().spawn_empty().id();
+    app.world_mut()
+        .entity_mut(carrier)
+        .insert(Carrying { ingredient });
+    app.add_systems(Update, ten_top::worker::systems::worker_idle_system);
+    harness::step(&mut app);
+
+    let front = Vec2::new(COOLER_X, COOLER_EDGE_Y - 32.0);
+    assert_eq!(
+        app.world().get::<Movement>(idle).unwrap().target,
+        Some(front),
+        "the idle worker targets the cooler front spot"
+    );
+    assert_eq!(
+        app.world().get::<Movement>(carrier).unwrap().target,
+        None,
+        "a carrying worker is not re-assigned"
+    );
+}
 #[test]
 fn test_cooler_spawns_with_patty_stock() {
     let mut app = harness::build_app();

@@ -11,7 +11,7 @@ use crate::patron::{
 use crate::register::{RegisterQueue, WaitingQueue};
 use crate::table::Seated;
 use crate::trash_can::{TakingOut, TrashLevel};
-use crate::worker::{Cleaning, Delivery, Serving, Worker};
+use crate::worker::{Carrying, Cleaning, Delivery, Serving, Worker};
 use bevy::prelude::*;
 use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, UiRect, Val};
 use rand::Rng;
@@ -509,13 +509,23 @@ pub fn day_close_workers_system(
         Option<&Serving>,
         Option<&Cleaning>,
         Option<&TakingOut>,
+        Option<&Carrying>,
     )>,
 ) {
     if *phase != DayPhase::Closing {
         return;
     }
-    for (entity, worker, mut movement, pos, delivery, serving, cleaning, taking_out) in
-        worker_query.iter_mut()
+    for (
+        entity,
+        worker,
+        mut movement,
+        pos,
+        delivery,
+        serving,
+        cleaning,
+        taking_out,
+        carrying,
+    ) in worker_query.iter_mut()
     {
         if delivery.is_some() {
             commands.entity(entity).remove::<Delivery>();
@@ -528,6 +538,11 @@ pub fn day_close_workers_system(
         }
         if taking_out.is_some() {
             commands.entity(entity).remove::<TakingOut>();
+        }
+        // The pulled ingredient itself is despawned by the next day's
+        // `reset_scene_system` ingredient pass (spec 042).
+        if carrying.is_some() {
+            commands.entity(entity).remove::<Carrying>();
         }
         // Only assign a home target while the worker is still
         // travelling there. Assigning every frame would undo the

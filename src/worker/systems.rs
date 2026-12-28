@@ -2,6 +2,7 @@ use crate::common::{Movement, Position};
 use crate::day::DayLedger;
 use crate::food::Food;
 use crate::game_state::{Money, ORDER_INCOME};
+use crate::ingredient::Ingredient;
 use crate::mess::Mess;
 use crate::patron::{DiningTimer, FoodRequest, MealChoice, MealChoiceKind, Patron, PatronState};
 use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
@@ -344,8 +345,8 @@ pub fn worker_take_out_system(
 }
 
 /// Assigns an idle worker (no task, no target, no `Path`) to the
-/// farthest useful station — register, cutting board, food or
-/// ingredient spawner, or home — so they walk to a place that
+/// farthest useful station — register, cutting board, cooler, food
+/// or ingredient spawner, or home — so they walk to a place that
 /// matters instead of a random destination. Real task systems
 /// (delivery, cleaning, take-out, serving) overwrite the target
 /// when assigned; the worker stands at the station until then.
@@ -368,6 +369,7 @@ pub fn worker_idle_system(
             Option<&Serving>,
             Option<&Cleaning>,
             Option<&crate::trash_can::TakingOut>,
+            Option<&Carrying>,
         ),
         With<Worker>,
     >,
@@ -383,6 +385,10 @@ pub fn worker_idle_system(
     ingredient_spawner_query: Query<
         (&Position, &crate::common::Dimensions),
         With<crate::ingredient::IngredientSpawner>,
+    >,
+    cooler_query: Query<
+        (&Position, &crate::common::Dimensions),
+        With<crate::cooler::Cooler>,
     >,
 ) {
     // Collect front-of-station standing spots in priority order.
@@ -400,10 +406,23 @@ pub fn worker_idle_system(
     for (pos, dims) in ingredient_spawner_query.iter() {
         stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
     }
+    for (pos, dims) in cooler_query.iter() {
+        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
+    }
     // Stations already claimed by other idle workers in this pass.
     let mut claimed: Vec<Vec2> = Vec::new();
-    for (entity, worker, mut movement, pos, path, delivery, serving, cleaning, taking_out) in
-        worker_query.iter_mut()
+    for (
+        entity,
+        worker,
+        mut movement,
+        pos,
+        path,
+        delivery,
+        serving,
+        cleaning,
+        taking_out,
+        carrying,
+    ) in worker_query.iter_mut()
     {
         if worker.is_busy
             || movement.target.is_some()
@@ -412,6 +431,7 @@ pub fn worker_idle_system(
             || serving.is_some()
             || cleaning.is_some()
             || taking_out.is_some()
+            || carrying.is_some()
         {
             continue;
         }
@@ -480,10 +500,15 @@ pub fn worker_movement_system(
     }
 }
 
+/// Syncs carried entities to their carrier's position: delivered
+/// food (`Delivery.carried`) and pulled cooler ingredients
+/// (`Carrying`, spec 042) follow their worker frame-for-frame.
 pub fn worker_carry_sync_system(
     mut set: ParamSet<(
         Query<(&Position, &Delivery), With<Worker>>,
         Query<(&mut Position, &mut Transform), With<Food>>,
+        Query<(&Position, &Carrying), With<Worker>>,
+        Query<(&mut Position, &mut Transform), With<Ingredient>>,
     )>,
 ) {
     let carried: Vec<(Vec2, Entity)> = set
@@ -502,6 +527,23 @@ pub fn worker_carry_sync_system(
             food_pos.y = worker_pos.y;
             food_transform.translation.x = worker_pos.x;
             food_transform.translation.y = worker_pos.y;
+        }
+    }
+
+    let carrying: Vec<(Vec2, Entity)> = set
+        .p2()
+        .iter()
+        .map(|(worker_pos, carrying)| {
+            (Vec2::new(worker_pos.x, worker_pos.y), carrying.ingredient)
+        })
+        .collect();
+
+    for (worker_pos, ingredient_ent) in carrying {
+        if let Ok((mut ing_pos, mut ing_transform)) = set.p3().get_mut(ingredient_ent) {
+            ing_pos.x = worker_pos.x;
+            ing_pos.y = worker_pos.y;
+            ing_transform.translation.x = worker_pos.x;
+            ing_transform.translation.y = worker_pos.y;
         }
     }
 }
