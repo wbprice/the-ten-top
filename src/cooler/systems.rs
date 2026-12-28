@@ -58,7 +58,7 @@ pub fn cooler_pull_system(
         Option<&Carrying>,
     )>,
 ) {
-    let Some((cooler_pos, cooler_dims, cooler)) = cooler_query.iter_mut().next() else {
+    let Some((cooler_pos, cooler_dims, mut cooler)) = cooler_query.iter_mut().next() else {
         return;
     };
     let cooler_pos = Vec2::new(cooler_pos.x, cooler_pos.y);

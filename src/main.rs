@@ -33,6 +33,7 @@ fn main() {
         .add_plugins((
             common::CommonPlugin,
             common::nav::NavPlugin,
+            cooler::systems::CoolerPlugin,
             cutting_board::CuttingBoardPlugin,
             day::systems::DayPlugin,
             food::systems::FoodPlugin,

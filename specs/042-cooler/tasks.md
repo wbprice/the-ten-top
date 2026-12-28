@@ -40,7 +40,7 @@ follow the precedents in `tests/spawners.rs` and
   path from below the cooler to above it detours around it. | Test:
   `test_cooler_blocks_nav` | Verify:
   `cargo test --test cooler test_cooler_blocks_nav`.
-- [ ] Task 6: `src/cooler/systems.rs` (new), `src/cooler/mod.rs` —
+- [x] Task 6: `src/cooler/systems.rs` (new), `src/cooler/mod.rs` —
   `cooler_pull_system`: for each worker in front of a cooler (distance
   to the bottom-edge segment ≤ 32px, inclusive) with stock available,
   not holding `Delivery`/`Serving`/`Cleaning`/`TakingOut`/`Carrying`
@@ -52,7 +52,7 @@ follow the precedents in `tests/spawners.rs` and
   `register_type` + system in `Update`, gated `LevelOne` +
   `DayPhase::Open`. Declare `pub mod systems;` in cooler/mod.rs. |
   Test: — (system enabler) | Verify: `cargo check`.
-- [ ] Task 7: `src/main.rs`, `tests/harness.rs`, `tests/cooler.rs` —
+- [x] Task 7: `src/main.rs`, `tests/harness.rs`, `tests/cooler.rs` —
   register `cooler::CoolerPlugin` in main.rs; mirror
   `cooler_pull_system` (same gating) in harness `register_systems`
   (worker chain, before `worker_carry_sync_system`); write

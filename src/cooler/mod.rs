@@ -1,6 +1,8 @@
 use crate::ingredient::IngredientKind;
 use bevy::prelude::*;
 
+pub mod systems;
+
 /// The cooler: bulk ingredient stock that requires cooling. Spawned
 /// by `spawn_initial_scene` in `main.rs` (spec 042); pulled from by
 /// `systems::cooler_pull_system` when a worker stands in front of it.

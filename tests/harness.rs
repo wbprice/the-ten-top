@@ -185,6 +185,9 @@ pub fn register_systems(app: &mut App) {
                 worker::systems::worker_take_out_system
                     .run_if(in_state(GameStates::LevelOne))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+                cooler::systems::cooler_pull_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
                 day_clock_system.run_if(in_state(GameStates::LevelOne)),
                 summary_continue_system.run_if(in_state(GameStates::LevelOne)),

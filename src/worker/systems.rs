@@ -6,7 +6,7 @@ use crate::mess::Mess;
 use crate::patron::{DiningTimer, FoodRequest, MealChoice, MealChoiceKind, Patron, PatronState};
 use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
 use crate::register::WaitingQueue;
-use crate::worker::{Cleaning, Delivery, Serving, Worker};
+use crate::worker::{Carrying, Cleaning, Delivery, Serving, Worker};
 use bevy::prelude::*;
 use rand::Rng;
 
@@ -515,6 +515,7 @@ impl Plugin for WorkerPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<Worker>()
             .register_type::<Delivery>()
+            .register_type::<Carrying>()
             .add_systems(
                 Update,
                 worker_idle_system
