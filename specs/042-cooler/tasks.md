@@ -33,7 +33,7 @@ follow the precedents in `tests/spawners.rs` and
   `register_type::<Carrying>()` in harness `build_app`. | Test:
   `test_cooler_spawns_with_patty_stock` | Verify:
   `cargo test --test cooler test_cooler_spawns_with_patty_stock` (green).
-- [ ] Task 5: `src/common/nav.rs`, `tests/cooler.rs` — add
+- [x] Task 5: `src/common/nav.rs`, `tests/cooler.rs` — add
   `With<crate::cooler::Cooler>` to the `build_nav_grid` obstacle `Or`
   filter; add `test_cooler_blocks_nav`: with the cooler in the scene,
   the `NavGrid` resource blocks the cell at the cooler's center, and a

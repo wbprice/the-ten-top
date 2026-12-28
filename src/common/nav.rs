@@ -153,8 +153,8 @@ pub struct Hatch {
 
 /// Builds the `NavGrid` resource from the spawned scene: every entity
 /// with `Position` + `Dimensions` that is impassable (tables,
-/// register, food/ingredient spawners, cutting board, trash can,
-/// and the restaurant wall).
+/// register, food/ingredient spawners, cutting board, cooler, trash
+/// can, and the restaurant wall).
 /// Seat markers and characters carry `Position` + `Dimensions` too,
 /// so they are excluded by filtering on the obstacle components.
 /// Runs on the first `Update` after `LevelOne` entry — one frame
@@ -171,6 +171,7 @@ pub fn build_nav_grid(
             With<crate::food::FoodSpawner>,
             With<crate::ingredient::IngredientSpawner>,
             With<crate::cutting_board::CuttingBoard>,
+            With<crate::cooler::Cooler>,
             With<crate::trash_can::TrashCan>,
             With<crate::scene::Wall>,
         )>,
