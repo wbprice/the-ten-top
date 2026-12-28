@@ -39,14 +39,25 @@ pub struct BubbleRendered;
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Movement {
     pub speed: f32,
+    /// Facing: `1.0` right, `-1.0` left, `0.0` stationary (spec 004;
+    /// workers stay at `0.0` so they never wander — specs 018/020).
+    /// Written at spawn but **not yet read by any system**: facing
+    /// rendering is deferred (spec 030 "Out of Scope" excludes
+    /// "facing direction"). Kept because the spec defines the field;
+    /// do not remove it without a spec change.
     pub direction: f32,
     pub target: Option<Vec2>,
 }
 
+/// Worker role. Spec 002 defines `Cook`, `Server`, `Host`; only
+/// `Server` is implemented — no cooking or hosting systems exist yet,
+/// so the other variants are reserved per spec and never constructed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
 pub enum Role {
+    /// Reserved per spec 002; no cooking system exists yet.
     Cook,
     Server,
+    /// Reserved per spec 002; no hosting system exists yet.
     Host,
 }
 

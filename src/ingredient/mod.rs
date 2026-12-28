@@ -2,6 +2,15 @@ use bevy::prelude::*;
 
 pub mod systems;
 
+/// An ingredient entity's kind.
+///
+/// `Tomato`, `Cheese`, `Lettuce`, `Bun` are the kinds the spawner
+/// currently produces (spec 025). `Patty`, `Shell`, `GroundBeef`,
+/// `Crust`, `TomatoSauce` exist for the recipe data model
+/// (`src/recipe/mod.rs`) but **no system spawns them yet**: specs
+/// 026/027 deliberately defer ingredient placement and food
+/// production, and the recipe pipeline is unwired (see that
+/// module's docs).
 #[derive(Component, Reflect, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IngredientKind {
     Tomato,

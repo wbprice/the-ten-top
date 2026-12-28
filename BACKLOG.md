@@ -34,3 +34,27 @@
 - [x] Food graphics
 - [x] Ingredient graphics
 - [x] Patrons that are waiting in line to get food will run out of patience when patience goes down to 0. They will walk off screen and despawn
+- [ ] Daily transition improvements
+  - [ ] The screen fades to black, then the current day is displayed
+  - [ ] Workers are paid daily, rather than biweekly
+  - [ ] At the end of each day, A table is shows the amount of money that came in that day, less expenses. 
+        Each category of expenses is treated as a separate line. Initially, labor will be the only expense.
+  - [ ] The user is prompted to press a button to continue
+  - [ ] The text in the interstitial (the previous day and expenses information) is replaced by "Day N+1"
+  - [ ] The screen fades-in and the work day starts
+- [ ] A cooler entity is implemented
+  - [ ] The cooler contains different categories of ingredients that require cooling in bulk (e.g. 50x meat, 50x vegetables)
+  - [ ] Initially, the cooler only contains ingredients that are required to make hamburgers (patties)
+  - [ ] Workers need to in front of the cooler to pull ingredients out of the cooler
+- [ ] A concept of a work station is established:
+  - [ ] Every work station requires a worker to stand in front of it to interact with it
+  - [ ] In general, work stations are for exchanging a raw ingredient with some processed ingredient
+  - [ ] "In front of" is defined as being within 32px of the bottom edge of the work station
+- [ ] A plate entity is established
+  - [ ] The plate entity takes over the current cutting board functionality of combining ingredients to make dishes
+  - [ ] When multiple ingredients are placed on the cupboard that correspond to a given food item, the ingredients are despawned and the food item is created
+  - e.g. cooked hamburger patty + sliced tomato + bun => hamburger
+- [ ] A cutting board work station is implemented 
+  - [ ] The cutting board work station allows a worker to exchange tomatoes for sliced tomatoes
+- [ ] A griddle work station is implemented
+  - [ ] The griddle work station allows a worker to exchange a hamburger patty for a cooked hamburger patty

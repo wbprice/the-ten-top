@@ -35,6 +35,10 @@ pub fn ingredient_spawner_system(
         return;
     }
     let mut rng = rand::thread_rng();
+    // Spawnable kinds only (spec 025). The recipe kinds (Patty, Shell,
+    // GroundBeef, Crust, TomatoSauce) are reserved in `IngredientKind`
+    // for the unwired spec 026/027 pipeline — see `src/ingredient/mod.rs`
+    // and `src/recipe/mod.rs` module docs before changing this list.
     let kinds = [
         IngredientKind::Tomato,
         IngredientKind::Cheese,

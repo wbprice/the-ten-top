@@ -25,6 +25,13 @@ impl Default for WageLedger {
     }
 }
 
-/// Marks a worker who has been paid on the current payday.
+/// Marks a worker paid on the current payday — spec 036: "WHEN a
+/// worker has been paid THE SYSTEM SHALL mark them with a `Paid`"
+/// marker. `run_payday` (`src/wages/systems.rs`) inserts it on paid
+/// workers and removes it before despawning one that quits unpaid.
+///
+/// **No gameplay system reads it**: it is the spec's observability
+/// marker, asserted by the wages and rent tests (`tests/wages.rs`,
+/// `tests/rent.rs`). Do not delete it — the spec requires it.
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Paid;
