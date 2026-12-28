@@ -1,7 +1,7 @@
 use crate::common::{Despawning, Movement, Position};
 use crate::day::{
-    DAY_LENGTH, DayClock, DayPhase, FADE_DURATION, FadeOverlay, INTERMISSION_DURATION,
-    format_clock, format_time, intermission_banner_text,
+    ANNOUNCE_DURATION, ContinueRequest, DAY_LENGTH, DayClock, DayLedger, DayPhase, FADE_DURATION,
+    FadeOverlay, day_announce_text, day_summary_text, format_clock, format_time,
 };
 use crate::game_state::{MessSpawnChance, PatronSpawnerTimer};
 use crate::patron::{
@@ -21,19 +21,20 @@ use rand::Rng;
 pub struct DayClockText;
 
 /// Resets the day clock on `LevelOne` entry, starting on the black
-/// screen: the day opens after the intermission hold (see
-/// `day_banner_system`).
+/// screen in `Announce`: Day 1 has no previous-day summary, so
+/// the announcement holds `ANNOUNCE_DURATION` and the day opens
+/// behind the fading-in screen.
 pub fn init_day_clock(mut commands: Commands) {
     commands.insert_resource(DayClock::default());
-    commands.insert_resource(DayPhase::Intermission);
-    commands.insert_resource(IntermissionTimer(Timer::from_seconds(
-        INTERMISSION_DURATION,
+    commands.insert_resource(DayPhase::Announce);
+    commands.insert_resource(AnnounceTimer(Timer::from_seconds(
+        ANNOUNCE_DURATION,
         TimerMode::Once,
     )));
 }
 
 /// Spawns the HUD clock text, the full-screen fade overlay, and the
-/// intermission banner on `LevelOne` entry.
+/// day banner on `LevelOne` entry.
 pub fn setup_day_clock(mut commands: Commands) {
     commands
         .spawn((Node {
@@ -60,7 +61,7 @@ pub fn setup_day_clock(mut commands: Commands) {
     // Full-screen black fade overlay, above all other UI. Starts
     // fully black (alpha 1.0) so the first day opens behind the
     // black screen; `fade_overlay_system` drives it from 1.0
-    // (Intermission) to 0.0 (Open) and back to 1.0 (Closing).
+    // (Summary/Announce) to 0.0 (Open) and back to 1.0 (Closing).
     commands.spawn((
         Node {
             width: Val::Percent(100.0),
@@ -71,12 +72,14 @@ pub fn setup_day_clock(mut commands: Commands) {
         ZIndex(999),
         FadeOverlay,
     ));
-    // Intermission banner: centered vertically and horizontally
-    // on the black screen at the start of each day (with the rent
-    // countdown), above the overlay (z 1000 > 999) so the text is
-    // visible on the black screen, and hidden once the fade-in
-    // completes. The text is a child of the flex container so
-    // `AlignItems`/`JustifyContent` actually center it.
+    // Day banner: centered vertically and horizontally on the
+    // black screen — the ended day's ledger summary during
+    // `Summary`, the upcoming day's announcement during
+    // `Announce` — above the overlay (z 1000 > 999) so the text
+    // is visible on the black screen, and hidden once the
+    // fade-in completes. The text is a child of the flex
+    // container so `AlignItems`/`JustifyContent` actually center
+    // it.
     let banner_id = commands
         .spawn((
             Node {
@@ -109,8 +112,9 @@ pub fn setup_day_clock(mut commands: Commands) {
 
 /// Advances the day while `Open`; when the day runs out, freezes the clock
 /// and switches to `Closing`. When `Closing` and everyone has gone home,
-/// resets the scene behind the black screen and enters `Intermission`
-/// for `INTERMISSION_DURATION` seconds, then opens the next day.
+/// resets the scene behind the black screen, pays rent and wages (daily,
+/// spec 041), and enters `Summary`, where the day's ledger stays until
+/// the player continues.
 pub fn day_clock_system(
     mut commands: Commands,
     mut next_state: ResMut<NextState<crate::game_state::GameStates>>,
@@ -127,7 +131,7 @@ pub fn day_clock_system(
     mut money: ResMut<crate::game_state::Money>,
     mut ledger: Option<ResMut<crate::wages::WageLedger>>,
     mut rent_ledger: Option<ResMut<crate::rent::RentLedger>>,
-    mut name_pool: ResMut<crate::common::name_pool::NamePool>,
+    mut day_ledger: Option<ResMut<DayLedger>>,
 ) {
     match *phase {
         DayPhase::Open => {
@@ -145,16 +149,10 @@ pub fn day_clock_system(
             if no_patrons && all_workers_home {
                 clock.day += 1;
                 clock.elapsed = 0.0;
-                // Hold on the black screen: `reset_scene_system`
-                // runs on the next frame (day advanced), the
-                // overlay stays at 1.0, and the banner shows
-                // "Day N" behind it. `Intermission` is timed by
-                // the `IntermissionTimer` resource below.
-                *phase = DayPhase::Intermission;
-                commands.insert_resource(IntermissionTimer(Timer::from_seconds(
-                    INTERMISSION_DURATION,
-                    TimerMode::Once,
-                )));
+                // The scene resets behind the black screen on the
+                // next frame (`reset_scene_system`, day advanced);
+                // the overlay stays at 1.0 through `Summary` and
+                // `Announce`.
                 if let Some(timer) = spawner_timer.as_mut() {
                     **timer = PatronSpawnerTimer::default();
                 }
@@ -166,7 +164,8 @@ pub fn day_clock_system(
                 }
                 trash_level.0 = 0;
                 // Rent first: if the bank seizes the restaurant, no
-                // payday runs on the same day.
+                // payday runs on the same day — and the summary
+                // never displays (`GameOver` stops these systems).
                 let mut seized = false;
                 if let Some(mut rent_ledger) = rent_ledger.as_mut()
                     && clock.day >= rent_ledger.next_rent_due
@@ -181,40 +180,51 @@ pub fn day_clock_system(
                 if !seized
                     && let Some(mut ledger) = ledger.as_mut()
                     && clock.day >= ledger.next_payday
+                    && let Some(mut day_ledger) = day_ledger.as_mut()
                 {
+                    // Daily payday (spec 041): each paid worker's
+                    // wage is recorded as labor for the summary.
                     crate::wages::systems::run_payday(
                         &mut commands,
                         &mut money,
                         &mut ledger,
+                        &mut day_ledger,
                         workers.iter().collect(),
                     );
                 }
+                // The ended day's ledger is now final (income
+                // accrued during `Open`, labor from this payday).
+                // Show it on the black screen and wait for the
+                // player to continue.
+                *phase = DayPhase::Summary;
             }
         }
-        DayPhase::Intermission => {
-            // The black-screen hold is timed by
-            // `intermission_system` (a separate system so this
-            // signature stays under Bevy's param limit).
+        DayPhase::Summary | DayPhase::Announce => {
+            // Player-paced / timed by `summary_continue_system`
+            // and `announce_system` (separate systems so this
+            // signature stays manageable).
         }
     }
 }
 
-/// Counts down the black-screen hold between days. Inserted when
-/// the day advances to `Intermission` (and at startup for Day 1).
+/// Counts down the black-screen announce hold before a day opens.
+/// Inserted at startup for Day 1 and by `summary_continue_system`
+/// on every continue.
 #[derive(Resource, Reflect, Clone, Debug)]
-pub struct IntermissionTimer(pub Timer);
+pub struct AnnounceTimer(pub Timer);
 
-/// Holds the black screen for `INTERMISSION_DURATION` seconds,
-/// then opens the day. Runs only while `Intermission`. A missing
-/// timer (e.g. Intermission set by a test without the resource)
-/// is re-inserted and the hold restarts.
-pub fn intermission_system(
+/// Holds the black screen for `ANNOUNCE_DURATION` seconds, then
+/// opens the day with a clean ledger. Runs only while `Announce`.
+/// A missing timer (e.g. Announce set by a test without the
+/// resource) is re-inserted and the hold restarts.
+pub fn announce_system(
     mut commands: Commands,
     time: Res<Time>,
     mut phase: ResMut<DayPhase>,
-    mut timer: Option<ResMut<IntermissionTimer>>,
+    mut timer: Option<ResMut<AnnounceTimer>>,
+    mut day_ledger: Option<ResMut<DayLedger>>,
 ) {
-    if *phase != DayPhase::Intermission {
+    if *phase != DayPhase::Announce {
         return;
     }
     match timer.as_mut() {
@@ -222,15 +232,39 @@ pub fn intermission_system(
             timer.0.tick(time.delta());
             if timer.0.is_finished() {
                 *phase = DayPhase::Open;
+                // The new day starts with a clean ledger.
+                if let Some(mut ledger) = day_ledger.as_mut() {
+                    **ledger = DayLedger::default();
+                }
             }
         }
         None => {
-            commands.insert_resource(IntermissionTimer(Timer::from_seconds(
-                INTERMISSION_DURATION,
+            commands.insert_resource(AnnounceTimer(Timer::from_seconds(
+                ANNOUNCE_DURATION,
                 TimerMode::Once,
             )));
         }
     }
+}
+
+/// Consumes a continue request on the summary screen: inserts a
+/// fresh `AnnounceTimer` and moves to `Announce`. The request is
+/// only ever set while `Summary` (the input system is gated on
+/// that phase), so nothing else can trigger the hold.
+pub fn summary_continue_system(
+    mut commands: Commands,
+    mut phase: ResMut<DayPhase>,
+    mut request: ResMut<ContinueRequest>,
+) {
+    if *phase != DayPhase::Summary || !request.0 {
+        return;
+    }
+    request.0 = false;
+    commands.insert_resource(AnnounceTimer(Timer::from_seconds(
+        ANNOUNCE_DURATION,
+        TimerMode::Once,
+    )));
+    *phase = DayPhase::Announce;
 }
 
 /// Resets transient scene state for the next day, behind the black
@@ -286,10 +320,10 @@ pub fn reset_scene_system(
 }
 
 /// Drives the full-screen black fade overlay: while `Closing`, alpha
-/// rises toward 1.0 over `FADE_DURATION`; while `Intermission`, alpha
-/// holds at 1.0 for the black-screen gap; while `Open`, alpha falls
-/// toward 0.0. Clamps at both ends; a no-op when the overlay is
-/// already at its target.
+/// rises toward 1.0 over `FADE_DURATION`; while `Summary` or
+/// `Announce`, alpha holds at 1.0 for the black-screen gap; while
+/// `Open`, alpha falls toward 0.0. Clamps at both ends; a no-op
+/// when the overlay is already at its target.
 pub fn fade_overlay_system(
     time: Res<Time>,
     phase: Res<DayPhase>,
@@ -310,7 +344,7 @@ pub fn fade_overlay_system(
                     n
                 }
             }
-            DayPhase::Intermission => 1.0,
+            DayPhase::Summary | DayPhase::Announce => 1.0,
             DayPhase::Open => {
                 let n = current - step;
                 if n.abs() < 1e-6 || n <= 0.0 { 0.0 } else { n }
@@ -322,53 +356,71 @@ pub fn fade_overlay_system(
     }
 }
 
-/// Shows the intermission banner ("Day N" plus the rent countdown)
-/// as soon as the screen starts going black (`Closing`, so the
-/// text appears at the same time as the fade) and through the
-/// black-screen hold (`Intermission`). The banner sits above the
-/// overlay (z 1000 > 999), centered on the black screen, and fades
-/// out at the same time as the black screen: its text color is
-/// driven from the overlay's alpha, so it is fully opaque on
-/// black and invisible once the fade-in completes. Runs after
+/// Shows the day banner on the black screen: the ended day's
+/// ledger summary during `Summary`, the upcoming day's "Day N"
+/// announcement during `Announce`. Hidden during `Closing` — the
+/// screen fades to black first, and the day is displayed only
+/// once the advance happens. The banner sits above the overlay
+/// (z 1000 > 999), centered on the black screen, and fades out
+/// with the overlay once the day opens: its text color is driven
+/// from the overlay's alpha, so it is fully opaque on black and
+/// invisible once the fade-in completes. Runs after
 /// `fade_overlay_system` so the alpha read reflects the current
-/// frame. The text is rebuilt every frame while the banner is
-/// up, so a rent payment (which moves `next_rent_due`) shows the
-/// new countdown without waiting for another day advance.
+/// frame. Text is rewritten only when it differs, so a rent
+/// payment (which moves `next_rent_due`) shows the new countdown
+/// without per-frame string churn.
 pub fn day_banner_system(
     clock: Res<DayClock>,
     phase: Res<DayPhase>,
     rent_ledger: Option<Res<crate::rent::RentLedger>>,
+    day_ledger: Option<Res<DayLedger>>,
     overlay_query: Query<&bevy::ui::BackgroundColor, With<FadeOverlay>>,
     mut banner_query: Query<(&Children, &mut Visibility), With<crate::day::DayBanner>>,
     mut text_query: Query<(&mut Text, &mut TextColor)>,
 ) {
     let next_rent_due = rent_ledger.map(|l| l.next_rent_due).unwrap_or(u32::MAX);
     let alpha = overlay_query.single().map(|bg| bg.0.alpha()).unwrap_or(1.0);
-    if matches!(*phase, DayPhase::Closing | DayPhase::Intermission) {
-        for (children, mut visibility) in banner_query.iter_mut() {
-            // The text is a child of the centered flex container.
-            for child in children.iter() {
-                if let Ok((mut text, mut color)) = text_query.get_mut(child) {
-                    text.0 = intermission_banner_text(clock.day, next_rent_due);
-                    // Fade with the black screen: fully opaque
-                    // while the overlay is black, transparent
-                    // as the overlay lifts.
-                    *color = TextColor(Color::srgba(1.0, 1.0, 1.0, alpha));
-                }
-            }
-            *visibility = Visibility::Visible;
+    // The banner text depends on the phase: the ended day's
+    // summary during `Summary` (the clock has already advanced,
+    // so the summary day is one less), the upcoming day during
+    // `Announce`. `Closing` and `Open` show no text.
+    let expected = match *phase {
+        DayPhase::Summary => {
+            let empty = DayLedger::default();
+            let ledger = day_ledger.as_ref().map_or(&empty, |l| &**l);
+            Some(day_summary_text(clock.day.saturating_sub(1), ledger))
         }
-        return;
-    }
-    // Fade out with the black screen once the day opens.
+        DayPhase::Announce => Some(day_announce_text(clock.day, next_rent_due)),
+        DayPhase::Closing | DayPhase::Open => None,
+    };
     for (children, mut visibility) in banner_query.iter_mut() {
+        if matches!(*phase, DayPhase::Closing) {
+            // Fade to black first; the summary appears only once
+            // the screen is black and the day has advanced.
+            *visibility = Visibility::Hidden;
+            continue;
+        }
+        // The text is a child of the centered flex container.
         for child in children.iter() {
-            if let Ok((_, mut color)) = text_query.get_mut(child) {
+            if let Ok((mut text, mut color)) = text_query.get_mut(child) {
+                if let Some(expected_text) = &expected
+                    && text.0 != *expected_text
+                {
+                    text.0 = expected_text.clone();
+                }
+                // Fade with the black screen: fully opaque
+                // while the overlay is black, transparent
+                // as the overlay lifts.
                 *color = TextColor(Color::srgba(1.0, 1.0, 1.0, alpha));
             }
         }
-        if alpha <= 0.0 {
-            *visibility = Visibility::Hidden;
+        match expected {
+            Some(_) => *visibility = Visibility::Visible,
+            None => {
+                if alpha <= 0.0 {
+                    *visibility = Visibility::Hidden;
+                }
+            }
         }
     }
 }
@@ -490,7 +542,7 @@ pub fn day_close_workers_system(
 
 /// Updates the HUD clock text only when the formatted string changes.
 /// Shows only the time of day (`format_clock`), not the day number
-/// or days remaining — those belong on the intermission banner.
+/// or days remaining — those belong on the announce banner.
 pub fn day_clock_ui_system(clock: Res<DayClock>, mut query: Query<&mut Text, With<DayClockText>>) {
     let expected = format_time(clock.elapsed);
     for mut text in query.iter_mut() {
@@ -500,7 +552,7 @@ pub fn day_clock_ui_system(clock: Res<DayClock>, mut query: Query<&mut Text, Wit
     }
 }
 
-/// Registers the day domain: clock, phase, intermission hold,
+/// Registers the day domain: clock, phase, summary/announce hold,
 /// fade, and closing. The chain runs after the worker systems.
 pub struct DayPlugin;
 
@@ -508,8 +560,12 @@ impl Plugin for DayPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<DayClock>()
             .register_type::<DayPhase>()
-            .register_type::<IntermissionTimer>()
+            .register_type::<AnnounceTimer>()
+            .register_type::<DayLedger>()
+            .register_type::<ContinueRequest>()
             .init_resource::<DayPhase>()
+            .init_resource::<DayLedger>()
+            .init_resource::<ContinueRequest>()
             .add_systems(
                 OnEnter(crate::game_state::GameStates::LevelOne),
                 (init_day_clock, setup_day_clock),
@@ -518,7 +574,9 @@ impl Plugin for DayPlugin {
                 Update,
                 (
                     day_clock_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    intermission_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    summary_continue_system
+                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    announce_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
                     reset_scene_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
                     day_close_patrons_system
                         .run_if(in_state(crate::game_state::GameStates::LevelOne)),

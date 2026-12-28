@@ -1,5 +1,6 @@
 use crate::common::EntityName;
 use crate::common::name_pool::NamePool;
+use crate::day::DayLedger;
 use crate::game_state::Money;
 use crate::trash_can::TakingOut;
 use crate::wages::{Paid, WageLedger};
@@ -15,16 +16,20 @@ pub fn init_wages(mut commands: Commands) {
 /// funds allow a full wage; the first unaffordable worker (and every
 /// worker after them) quits and is despawned. Always advances
 /// `next_payday` so a payday never fires twice for the same day.
+/// Each paid worker's wage is recorded as labor in the day ledger
+/// (spec 041) for the end-of-day summary.
 pub fn run_payday(
     commands: &mut Commands,
     money: &mut Money,
     ledger: &mut WageLedger,
+    day_ledger: &mut DayLedger,
     worker_entities: Vec<Entity>,
 ) {
     let mut shortfall = false;
     for entity in worker_entities {
         if !shortfall && money.0 >= ledger.wage {
             money.0 -= ledger.wage;
+            day_ledger.record_labor(ledger.wage);
             commands.entity(entity).insert(Paid);
         } else {
             shortfall = true;

@@ -7,6 +7,7 @@ mod harness;
 
 use bevy::prelude::*;
 use ten_top::common::{Dimensions, Movement, Position, Role};
+use ten_top::day::DayLedger;
 use ten_top::food::Food;
 use ten_top::game_state::Money;
 use ten_top::patron::{Craving, FoodRequest, MealChoice, Patron, PatronState};
@@ -122,9 +123,9 @@ fn test_delivery_end_to_end() {
     // The delivery system increments Money; the harness already
     // inserts Money::default() in build_app.
     let patron = spawn_patron(&mut app, 64.0, 0.0);
-    app.world_mut()
-        .entity_mut(patron)
-        .insert(FoodRequest { craving: Craving::Taco });
+    app.world_mut().entity_mut(patron).insert(FoodRequest {
+        craving: Craving::Taco,
+    });
     let worker = spawn_worker(&mut app, -100.0, 100.0);
     let food = spawn_food(&mut app, 0.0, 200.0, Craving::Taco);
     let _register = spawn_register(&mut app, vec![patron]);
@@ -180,10 +181,24 @@ fn test_delivery_end_to_end() {
     // arrival), then may pick a new wander destination.
     assert!(
         position(&app, worker).distance(Vec2::new(-100.0, 100.0)) <= 1.0
-            || app.world().get::<Movement>(worker).unwrap().target.is_some(),
+            || app
+                .world()
+                .get::<Movement>(worker)
+                .unwrap()
+                .target
+                .is_some(),
         "worker is home or has a new destination"
     );
-    assert_eq!(app.world().get_resource::<Money>().unwrap().0, 10, "money +10");
+    assert_eq!(
+        app.world().get_resource::<Money>().unwrap().0,
+        10,
+        "money +10"
+    );
+    assert_eq!(
+        app.world().get_resource::<DayLedger>().unwrap().income,
+        10,
+        "delivery income recorded in the day ledger"
+    );
 }
 
 #[test]
@@ -191,13 +206,13 @@ fn test_two_workers_deliver_in_parallel() {
     let mut app = harness::build_app();
     // Two waiting patrons, each with a request matching a food.
     let patron_a = spawn_patron(&mut app, 64.0, 0.0);
-    app.world_mut()
-        .entity_mut(patron_a)
-        .insert(FoodRequest { craving: Craving::Taco });
+    app.world_mut().entity_mut(patron_a).insert(FoodRequest {
+        craving: Craving::Taco,
+    });
     let patron_b = spawn_patron(&mut app, 128.0, 0.0);
-    app.world_mut()
-        .entity_mut(patron_b)
-        .insert(FoodRequest { craving: Craving::Taco });
+    app.world_mut().entity_mut(patron_b).insert(FoodRequest {
+        craving: Craving::Taco,
+    });
     // Two matching foods (one per worker).
     let food_a = spawn_food(&mut app, 0.0, 200.0, Craving::Taco);
     let food_b = spawn_food(&mut app, 32.0, 200.0, Craving::Taco);
@@ -256,6 +271,11 @@ fn test_two_workers_deliver_in_parallel() {
         app.world().get_resource::<Money>().unwrap().0,
         20,
         "two deliveries earn $20"
+    );
+    assert_eq!(
+        app.world().get_resource::<DayLedger>().unwrap().income,
+        20,
+        "both deliveries recorded in the day ledger"
     );
     assert!(
         app.world().get::<Food>(food_a).is_none() && app.world().get::<Food>(food_b).is_none(),

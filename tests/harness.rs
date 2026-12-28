@@ -23,10 +23,11 @@ use ten_top::common::nav::{
 use ten_top::common::{Dimensions, EntityName, Movement, Position, Role};
 use ten_top::cutting_board;
 use ten_top::day::systems::{
-    DayClockText, day_banner_system, day_clock_system, day_clock_ui_system,
+    DayClockText, announce_system, day_banner_system, day_clock_system, day_clock_ui_system,
     day_close_patrons_system, day_close_workers_system, fade_overlay_system, reset_scene_system,
+    summary_continue_system,
 };
-use ten_top::day::{self, DayClock, DayPhase};
+use ten_top::day::{self, ContinueRequest, DayClock, DayLedger, DayPhase};
 use ten_top::food;
 use ten_top::game_state::{GameStates, MessSpawnChance, Money, PatronSpawnerTimer};
 use ten_top::ingredient;
@@ -83,7 +84,9 @@ pub fn build_app() -> App {
         .register_type::<ten_top::trash_can::TakingOut>()
         .register_type::<DayClock>()
         .register_type::<DayPhase>()
-        .register_type::<ten_top::day::systems::IntermissionTimer>()
+        .register_type::<ten_top::day::systems::AnnounceTimer>()
+        .register_type::<DayLedger>()
+        .register_type::<ContinueRequest>()
         .register_type::<WageLedger>()
         .register_type::<Paid>()
         .register_type::<RentLedger>()
@@ -97,10 +100,13 @@ pub fn build_app() -> App {
         .insert_resource(MessSpawnChance::default())
         .insert_resource(ten_top::trash_can::TrashLevel::default())
         .insert_resource(DayClock::default())
-        .insert_resource(DayPhase::Intermission)
-        .insert_resource(ten_top::day::systems::IntermissionTimer(
-            Timer::from_seconds(ten_top::day::INTERMISSION_DURATION, TimerMode::Once),
-        ))
+        .insert_resource(DayPhase::Announce)
+        .insert_resource(ten_top::day::systems::AnnounceTimer(Timer::from_seconds(
+            ten_top::day::ANNOUNCE_DURATION,
+            TimerMode::Once,
+        )))
+        .insert_resource(DayLedger::default())
+        .insert_resource(ContinueRequest::default())
         .insert_resource(WageLedger::default())
         .insert_resource(RentLedger::default())
         .add_systems(Startup, spawn_fake_window);
@@ -178,7 +184,8 @@ pub fn register_systems(app: &mut App) {
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
                 day_clock_system.run_if(in_state(GameStates::LevelOne)),
-                ten_top::day::systems::intermission_system.run_if(in_state(GameStates::LevelOne)),
+                summary_continue_system.run_if(in_state(GameStates::LevelOne)),
+                announce_system.run_if(in_state(GameStates::LevelOne)),
                 reset_scene_system.run_if(in_state(GameStates::LevelOne)),
                 day_close_patrons_system.run_if(in_state(GameStates::LevelOne)),
                 day_close_workers_system.run_if(in_state(GameStates::LevelOne)),
@@ -255,7 +262,7 @@ fn setup_day_clock(mut commands: Commands) {
     // Full-screen black fade overlay, above all other UI. Starts
     // fully black (alpha 1.0) so the first day opens behind the
     // black screen; `fade_overlay_system` drives it from 1.0
-    // (Intermission) to 0.0 (Open) and back to 1.0 (Closing).
+    // (Summary/Announce) to 0.0 (Open) and back to 1.0 (Closing).
     commands.spawn((
         Node {
             width: bevy::ui::Val::Percent(100.0),
@@ -266,12 +273,14 @@ fn setup_day_clock(mut commands: Commands) {
         bevy::ui::ZIndex(999),
         day::FadeOverlay,
     ));
-    // Intermission banner: centered vertically and horizontally
-    // on the black screen at the start of each day (with the rent
-    // countdown), above the overlay (z 1000 > 999) so the text is
-    // visible on the black screen, and hidden once the fade-in
-    // completes. The text is a child of the flex container so
-    // `AlignItems`/`JustifyContent` actually center it.
+    // Day banner: centered vertically and horizontally on the
+    // black screen — the ended day's ledger summary during
+    // `Summary`, the upcoming day's announcement during
+    // `Announce` — above the overlay (z 1000 > 999) so the text
+    // is visible on the black screen, and hidden once the
+    // fade-in completes. The text is a child of the flex
+    // container so `AlignItems`/`JustifyContent` actually center
+    // it.
     let banner_id = commands
         .spawn((
             Node {

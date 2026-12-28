@@ -57,6 +57,9 @@ fn main() {
             (
                 handle_input.run_if(in_state(GameStates::TitleScreen)),
                 handle_game_over_input.run_if(in_state(GameStates::GameOver)),
+                handle_continue_input
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Summary)),
             ),
         )
         .run();
@@ -379,6 +382,8 @@ fn handle_game_over_input(
     mut phase: ResMut<day::DayPhase>,
     mut wage_ledger: ResMut<wages::WageLedger>,
     mut rent_ledger: ResMut<RentLedger>,
+    mut day_ledger: ResMut<day::DayLedger>,
+    mut continue_request: ResMut<day::ContinueRequest>,
     button_input: Res<ButtonInput<KeyCode>>,
     mut commands: Commands,
     game_over_query: Query<Entity, With<GameOverScreen>>,
@@ -394,8 +399,22 @@ fn handle_game_over_input(
     *phase = day::DayPhase::default();
     *wage_ledger = wages::WageLedger::default();
     *rent_ledger = RentLedger::default();
+    *day_ledger = day::DayLedger::default();
+    *continue_request = day::ContinueRequest::default();
     next_state.set(GameStates::TitleScreen);
     splash_page::spawn_splash_page(&mut commands);
+}
+
+/// Sets the continue request while the day summary is up; gated on
+/// `Summary`, so presses during any other phase cannot reach the
+/// transition. Consumed by `day::systems::summary_continue_system`.
+fn handle_continue_input(
+    mut request: ResMut<day::ContinueRequest>,
+    button_input: Res<ButtonInput<KeyCode>>,
+) {
+    if button_input.any_pressed(keys()) {
+        request.0 = true;
+    }
 }
 
 fn keys() -> [KeyCode; 10] {

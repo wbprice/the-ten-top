@@ -5,8 +5,9 @@ pub mod systems;
 /// Wage per worker, in dollars.
 pub const WAGE: u32 = 25;
 
-/// Days between paydays.
-pub const PAY_PERIOD_DAYS: u32 = 7;
+/// Days between paydays. 1 = workers are paid at every day end
+/// (spec 041: daily paydays, replacing the biweekly cadence).
+pub const PAY_PERIOD_DAYS: u32 = 1;
 
 /// Tracks when the next payday is. A payday runs when a new day begins
 /// at or after `next_payday`.

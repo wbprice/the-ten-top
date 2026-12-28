@@ -1,14 +1,15 @@
-//! Deterministic tests for the 036-wages behavior, using the headless
-//! harness with `ManualDuration(1/60s)` and direct state setup.
+//! Deterministic tests for the 036-wages behavior (041: paydays run
+//! daily), using the headless harness with `ManualDuration(1/60s)`
+//! and direct state setup.
 
 mod harness;
 
 use bevy::prelude::*;
 use ten_top::common::{Dimensions, Movement, Position, Role};
 use ten_top::day::systems::day_clock_system;
-use ten_top::day::{DAY_LENGTH, DayClock, DayPhase};
+use ten_top::day::{DAY_LENGTH, DayClock, DayLedger, DayPhase};
 use ten_top::game_state::Money;
-use ten_top::wages::{Paid, WageLedger};
+use ten_top::wages::{PAY_PERIOD_DAYS, Paid, WageLedger};
 use ten_top::worker::{Delivery, Worker};
 
 fn spawn_worker(app: &mut App, x: f32, y: f32, home: Vec2) -> Entity {
@@ -53,6 +54,10 @@ fn money(app: &App) -> u32 {
     app.world().get_resource::<Money>().unwrap().0
 }
 
+fn day_ledger(app: &App) -> DayLedger {
+    *app.world().get_resource::<DayLedger>().unwrap()
+}
+
 #[test]
 fn test_payday_pays_all_when_funded() {
     let mut app = harness::build_app();
@@ -72,7 +77,8 @@ fn test_payday_pays_all_when_funded() {
     assert_eq!(money(&app), 0, "both workers paid $25");
     assert!(app.world().get::<Paid>(w1).is_some());
     assert!(app.world().get::<Paid>(w2).is_some());
-    assert_eq!(ledger(&app).next_payday, 14);
+    assert_eq!(ledger(&app).next_payday, 7 + PAY_PERIOD_DAYS);
+    assert_eq!(day_ledger(&app).labor, 50, "both wages recorded as labor");
     assert_eq!(app.world().get_resource::<DayClock>().unwrap().day, 7);
 }
 
@@ -98,7 +104,8 @@ fn test_payday_partial_shortfall() {
         app.world().get_entity(w2).is_err(),
         "second worker quits (despawned)"
     );
-    assert_eq!(ledger(&app).next_payday, 14);
+    assert_eq!(ledger(&app).next_payday, 7 + PAY_PERIOD_DAYS);
+    assert_eq!(day_ledger(&app).labor, 25, "only the paid wage is labor");
 }
 
 #[test]
@@ -120,7 +127,8 @@ fn test_payday_no_funds() {
     assert_eq!(money(&app), 10, "no partial payment");
     assert!(app.world().get_entity(w1).is_err());
     assert!(app.world().get_entity(w2).is_err());
-    assert_eq!(ledger(&app).next_payday, 14);
+    assert_eq!(ledger(&app).next_payday, 7 + PAY_PERIOD_DAYS);
+    assert_eq!(day_ledger(&app).labor, 0, "no wages paid, no labor");
 }
 
 #[test]
@@ -141,6 +149,7 @@ fn test_no_payday_before_day() {
     assert_eq!(money(&app), 50, "no payday before day 7");
     assert!(app.world().get::<Paid>(w1).is_none());
     assert_eq!(ledger(&app).next_payday, 7, "payday not advanced");
+    assert_eq!(day_ledger(&app).labor, 0);
 }
 
 #[test]
@@ -174,24 +183,26 @@ fn test_payday_clears_assignments_on_quit() {
     );
 }
 
+/// Paydays run every day (spec 041): the default ledger's
+/// `next_payday` is `PAY_PERIOD_DAYS` = 1, so each day end pays.
 #[test]
-fn test_clock_shows_payday_warning() {
-    use ten_top::day::format_clock;
-    // Within 2 days of payday the HUD shows the warning.
-    assert_eq!(
-        format_clock(5, 0.0),
-        "Day 5 — 08:00",
-        "format_clock alone has no warning; UI adds it"
-    );
-    // The warning logic lives in day_clock_ui_system; verify the
-    // underlying condition with the ledger values.
-    let ledger = WageLedger {
-        next_payday: 7,
-        wage: 25,
-    };
-    assert!(
-        ledger.next_payday - 5 <= 2,
-        "day 5 is within 2 days of payday 7"
-    );
-    assert!(ledger.next_payday - 4 > 2, "day 4 is more than 2 days away");
+fn test_payday_runs_every_day() {
+    let mut app = harness::build_app();
+    harness::enter_level_one(&mut app);
+    app.insert_resource(Money(100));
+    app.world_mut().get_resource_mut::<DayClock>().unwrap().day = 1;
+    let w1 = spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-100.0, 100.0));
+
+    app.add_systems(Update, day_clock_system);
+    advance_day(&mut app);
+
+    assert_eq!(money(&app), 75, "day 1 wages paid at the first day end");
+    assert!(app.world().get::<Paid>(w1).is_some());
+    assert_eq!(ledger(&app).next_payday, 2);
+
+    advance_day(&mut app);
+
+    assert_eq!(money(&app), 50, "day 2 wages paid at the next day end");
+    assert_eq!(ledger(&app).next_payday, 3);
+    assert_eq!(day_ledger(&app).labor, 50, "two paydays, two wages");
 }

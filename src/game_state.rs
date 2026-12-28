@@ -43,6 +43,10 @@ impl Default for PatronSpawnerTimer {
 #[derive(Resource, Default, Reflect)]
 pub struct Money(pub u32);
 
+/// Money earned per delivered order (spec 021). Recorded both in
+/// `Money` and in the day ledger's income (spec 041).
+pub const ORDER_INCOME: u32 = 10;
+
 /// Probability that a seated patron leaves a mess when leaving.
 /// Tests set this to 1.0 for deterministic assertions.
 #[derive(Resource, Reflect, Clone, Copy, Debug)]

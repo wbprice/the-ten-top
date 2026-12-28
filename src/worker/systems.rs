@@ -1,6 +1,7 @@
 use crate::common::{Movement, Position};
+use crate::day::DayLedger;
 use crate::food::Food;
-use crate::game_state::Money;
+use crate::game_state::{Money, ORDER_INCOME};
 use crate::mess::Mess;
 use crate::patron::{DiningTimer, FoodRequest, MealChoice, MealChoiceKind, Patron, PatronState};
 use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
@@ -39,6 +40,7 @@ pub fn worker_serving_system(
 pub fn worker_delivery_system(
     mut commands: Commands,
     mut money: ResMut<Money>,
+    mut day_ledger: ResMut<DayLedger>,
     mut worker_query: Query<(
         Entity,
         &mut Worker,
@@ -144,7 +146,8 @@ pub fn worker_delivery_system(
                     commands.entity(delivery.patron).remove::<FoodRequest>();
                     commands.entity(delivery.food).despawn();
                     commands.entity(worker_ent).remove::<Delivery>();
-                    money.0 += 10;
+                    money.0 += ORDER_INCOME;
+                    day_ledger.record_income(ORDER_INCOME);
                     // Keep is_busy until home so the worker is not reassigned mid-return.
                     movement.target = Some(worker.home);
                 }

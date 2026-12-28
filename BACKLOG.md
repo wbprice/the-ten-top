@@ -34,14 +34,14 @@
 - [x] Food graphics
 - [x] Ingredient graphics
 - [x] Patrons that are waiting in line to get food will run out of patience when patience goes down to 0. They will walk off screen and despawn
-- [ ] Daily transition improvements
-  - [ ] The screen fades to black, then the current day is displayed
-  - [ ] Workers are paid daily, rather than biweekly
-  - [ ] At the end of each day, A table is shows the amount of money that came in that day, less expenses. 
+- [x] Daily transition improvements
+  - [x] The screen fades to black, then the current day is displayed
+  - [x] Workers are paid daily, rather than biweekly
+  - [x] At the end of each day, A table is shows the amount of money that came in that day, less expenses. 
         Each category of expenses is treated as a separate line. Initially, labor will be the only expense.
-  - [ ] The user is prompted to press a button to continue
-  - [ ] The text in the interstitial (the previous day and expenses information) is replaced by "Day N+1"
-  - [ ] The screen fades-in and the work day starts
+  - [x] The user is prompted to press a button to continue
+  - [x] The text in the interstitial (the previous day and expenses information) is replaced by "Day N+1"
+  - [x] The screen fades-in and the work day starts
 - [ ] A cooler entity is implemented
   - [ ] The cooler contains different categories of ingredients that require cooling in bulk (e.g. 50x meat, 50x vegetables)
   - [ ] Initially, the cooler only contains ingredients that are required to make hamburgers (patties)
