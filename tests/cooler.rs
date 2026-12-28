@@ -9,7 +9,8 @@ use bevy::prelude::*;
 use ten_top::common::nav::{NavGrid, Path, compute_path};
 use ten_top::common::{Dimensions, Movement, Position, Role};
 use ten_top::cooler::Cooler;
-use ten_top::day::DayPhase;
+use ten_top::day::{DayClock, DayPhase};
+use ten_top::patron::Patron;
 use ten_top::ingredient::{Ingredient, IngredientKind};
 use ten_top::worker::{Carrying, Delivery, Worker};
 
@@ -335,6 +336,81 @@ fn test_idle_worker_targets_cooler_front() {
         None,
         "a carrying worker is not re-assigned"
     );
+}
+#[test]
+fn test_day_advance_restores_stock() {
+    let mut app = harness::build_app();
+    harness::spawn_scene(&mut app);
+    harness::enter_level_one(&mut app);
+    harness::register_systems(&mut app);
+    // Pulling is Open-gated; force the day open.
+    app.insert_resource(DayPhase::Open);
+
+    // Consume the day-1 scene reset, then pull once: stock 49.
+    harness::step(&mut app);
+    let worker = first_worker(&mut app);
+    {
+        let mut worker_ent = app.world_mut().entity_mut(worker);
+        let mut pos = worker_ent.get_mut::<Position>().unwrap();
+        pos.x = COOLER_X;
+        pos.y = COOLER_EDGE_Y - 28.0;
+        if let Some(mut movement) = worker_ent.get_mut::<Movement>() {
+            movement.target = None;
+        }
+        if worker_ent.contains::<Path>() {
+            worker_ent.remove::<Path>();
+        }
+    }
+    harness::step(&mut app);
+    assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 49)]);
+
+    // Force the close conditions the day-time tests set up: no
+    // patrons, every worker standing at home, day at its last
+    // instant, phase Closing. One frame then advances the day and
+    // `reset_scene_system` restores the stock (day-advance pattern
+    // from tests/day_time.rs).
+    {
+        let mut clock = app.world_mut().get_resource_mut::<DayClock>().unwrap();
+        clock.day = 1;
+        clock.elapsed = 0.0;
+    }
+    app.insert_resource(DayPhase::Closing);
+    let patrons: Vec<Entity> = {
+        let mut q = app.world_mut().query::<(Entity, &Patron)>();
+        q.iter(app.world()).map(|(e, _)| e).collect()
+    };
+    for patron in patrons {
+        app.world_mut().despawn(patron);
+    }
+    {
+        let workers: Vec<Entity> = {
+            let mut q = app.world_mut().query::<(Entity, &Worker)>();
+            q.iter(app.world()).map(|(e, _)| e).collect()
+        };
+        for entity in workers {
+            let mut ent = app.world_mut().entity_mut(entity);
+            let home = ent.get::<Worker>().unwrap().home;
+            if let Some(mut pos) = ent.get_mut::<Position>() {
+                pos.x = home.x;
+                pos.y = home.y;
+            }
+            if let Some(mut movement) = ent.get_mut::<Movement>() {
+                movement.target = None;
+            }
+            if ent.contains::<Path>() {
+                ent.remove::<Path>();
+            }
+        }
+    }
+
+    harness::step(&mut app);
+
+    assert_eq!(
+        app.world().resource::<DayClock>().day,
+        2,
+        "the day advanced"
+    );
+    assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 50)]);
 }
 #[test]
 fn test_cooler_spawns_with_patty_stock() {

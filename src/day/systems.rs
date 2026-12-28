@@ -1,4 +1,5 @@
 use crate::common::{Despawning, Movement, Position};
+use crate::cooler::Cooler;
 use crate::day::{
     ANNOUNCE_DURATION, ContinueRequest, DAY_LENGTH, DayClock, DayLedger, DayPhase, FADE_DURATION,
     FadeOverlay, day_announce_text, day_summary_text, format_clock, format_time,
@@ -269,7 +270,8 @@ pub fn summary_continue_system(
 
 /// Resets transient scene state for the next day, behind the black
 /// screen: despawn food/ingredients/messes, clear queues, remove
-/// `Path`/`Hatch`. Stations, workers, `Money`, and ledgers are kept.
+/// `Path`/`Hatch`, restore cooler stock (spec 042). Stations,
+/// workers, `Money`, and ledgers are kept.
 /// Runs once per day advance, guarded by `last_reset_day`: it fires
 /// on the first frame after `day_clock_system` increments the day,
 /// never on ordinary `Open` frames. Spawner timers are reset by
@@ -286,6 +288,7 @@ pub fn reset_scene_system(
         Query<&mut WaitingQueue>,
         Query<(Entity, &crate::common::nav::Path)>,
         Query<(Entity, &crate::common::nav::Hatch)>,
+        Query<&mut Cooler>,
     )>,
 ) {
     // Run only on the frame the day advanced (day > last seen).
@@ -316,6 +319,13 @@ pub fn reset_scene_system(
     }
     for (entity, _) in set.p6().iter() {
         commands.entity(entity).despawn();
+    }
+
+    // Cooler stock returns to its initial bulk (spec 042): carried
+    // ingredients were despawned by the ingredient pass above, so
+    // the new day starts with the full stock again.
+    for mut cooler in set.p7().iter_mut() {
+        cooler.stock = Cooler::default().stock;
     }
 }
 

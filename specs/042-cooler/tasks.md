@@ -88,7 +88,7 @@ follow the precedents in `tests/spawners.rs` and
   nothing else → after the idle pass `Movement.target` equals the front
   spot. | Test: `test_idle_worker_targets_cooler_front` | Verify:
   `cargo test --test cooler test_idle_worker_targets_cooler_front`.
-- [ ] Task 11: `src/day/systems.rs`, `tests/cooler.rs` —
+- [x] Task 11: `src/day/systems.rs`, `tests/cooler.rs` —
   `reset_scene_system`: new `Query<&mut Cooler>` pass resetting stock
   to `Cooler::default()` on the day-advance frame (existing
   `Local<u32>` gate). Write `test_day_advance_restores_stock` using the
