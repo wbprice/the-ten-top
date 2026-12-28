@@ -29,4 +29,16 @@ pub struct Serving {
     pub craving: Craving,
 }
 
+/// A worker carrying a pulled ingredient (spec 042). Inserted by
+/// `cooler::systems::cooler_pull_system`; the ingredient's position
+/// is synced to the carrier every frame by
+/// `worker::systems::worker_carry_sync_system`. Removed at day close
+/// (`day_close_workers_system`) — the ingredient entity itself is
+/// despawned by `reset_scene_system`. Nothing consumes the carry yet;
+/// the griddle/plate backlog items resolve it.
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Carrying {
+    pub ingredient: Entity,
+}
+
 

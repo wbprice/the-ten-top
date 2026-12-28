@@ -2,6 +2,7 @@
 // src/main.rs keeps its own `mod` declarations, so the binary is
 // unaffected; tests use `ten_top::...` paths.
 pub mod common;
+pub mod cooler;
 pub mod cutting_board;
 pub mod day;
 pub mod food;

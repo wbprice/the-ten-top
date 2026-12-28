@@ -6,13 +6,13 @@ failing test). No manual verification steps. Worker/cooler test helpers
 follow the precedents in `tests/spawners.rs` and
 `tests/worker_delivery.rs` (`spawn_worker`, direct entity spawns).
 
-- [ ] Task 1: `src/cooler/mod.rs` (new), `src/lib.rs`, `src/main.rs` —
+- [x] Task 1: `src/cooler/mod.rs` (new), `src/lib.rs`, `src/main.rs` —
   `Cooler { stock: Vec<(IngredientKind, u32)> }` component
   (`Reflect + Clone + Debug`), `Default` = one entry
   `(IngredientKind::Patty, 50)`; declare `pub mod cooler;` in lib.rs and
   `mod cooler;` in main.rs. | Test: — (type enabler) |
   Verify: `cargo check`.
-- [ ] Task 2: `src/worker/mod.rs` — `Carrying { ingredient: Entity }`
+- [x] Task 2: `src/worker/mod.rs` — `Carrying { ingredient: Entity }`
   component (`Reflect + Clone + Debug`), documented like `Delivery`. |
   Test: — (type enabler) | Verify: `cargo check`.
 - [ ] Task 3: `tests/cooler.rs` (new) — helpers `spawn_cooler(app,

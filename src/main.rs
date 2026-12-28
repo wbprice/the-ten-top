@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 use rand::Rng;
 mod common;
+mod cooler;
 mod cutting_board;
 mod day;
 mod food;
