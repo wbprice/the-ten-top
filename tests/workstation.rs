@@ -4,9 +4,14 @@
 //! station's front spot. Geometry cases are pure-function tests;
 //! scene cases use the headless harness.
 
+mod harness;
+
 use bevy::prelude::*;
+use ten_top::cooler::Cooler;
 use ten_top::common::Dimensions;
-use ten_top::workstation::{WorkStationSide, is_in_front, station_front_spot};
+use ten_top::cutting_board::CuttingBoard;
+use ten_top::register::Register;
+use ten_top::workstation::{WorkStation, WorkStationSide, is_in_front, station_front_spot};
 
 /// A 64x64 station, centered at the origin (pure-geometry cases).
 fn dims() -> Dimensions {
@@ -130,6 +135,42 @@ fn test_corner_and_overshoot() {
         &d,
         WorkStationSide::South
     ));
+}
+
+/// The scene's two work stations are the cooler and the cutting board,
+/// both facing South; the register and every other entity carry no
+/// component (spec 043).
+#[test]
+fn test_workstation_component_presence() {
+    let mut app = harness::build_app();
+    harness::spawn_scene(&mut app);
+    harness::enter_level_one(&mut app);
+
+    let mut q =
+        app.world_mut().query::<(&WorkStation, Option<&Cooler>, Option<&CuttingBoard>)>();
+    let stations: Vec<_> = q.iter(app.world()).collect();
+    assert_eq!(
+        stations.len(),
+        2,
+        "the cooler and the cutting board are the work stations"
+    );
+    let cooler_station = stations
+        .iter()
+        .find(|(_, cooler, _)| cooler.is_some())
+        .expect("the cooler is a work station");
+    let board_station = stations
+        .iter()
+        .find(|(_, _, board)| board.is_some())
+        .expect("the cutting board is a work station");
+    assert_eq!(cooler_station.0.side, WorkStationSide::South);
+    assert_eq!(board_station.0.side, WorkStationSide::South);
+
+    // Service points are not work stations.
+    let mut reg = app.world_mut().query::<(&Register, &WorkStation)>();
+    assert!(
+        reg.iter(app.world()).next().is_none(),
+        "the register is not a work station"
+    );
 }
 
 /// Non-South sides work: East-facing geometry is measured against the

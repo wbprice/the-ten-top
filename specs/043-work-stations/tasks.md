@@ -35,7 +35,7 @@ tests). Scene-test helpers follow the precedents in `tests/cooler.rs`
   (South: `worker.y ≤ edge_y`, etc.). Generalizes the cooler-local
   formula (spec 042). | Test: the Task 2 tests | Verify:
   `cargo test --test workstation` (green).
-- [ ] Task 4: `src/main.rs`, `tests/harness.rs`, `tests/workstation.rs` —
+- [x] Task 4: `src/main.rs`, `tests/harness.rs`, `tests/workstation.rs` —
   register `workstation::WorkStationPlugin` in main.rs; add
   `WorkStation { side: South }` to the cooler and cutting board spawn
   bundles in `spawn_initial_scene` and mirror both in the harness
@@ -47,7 +47,7 @@ tests). Scene-test helpers follow the precedents in `tests/cooler.rs`
   spawners, tables, and patrons carry none. | Test:
   `test_workstation_component_presence` | Verify:
   `cargo test --test workstation test_workstation_component_presence`.
-- [ ] Task 5: `tests/cooler.rs`, `src/cooler/systems.rs` — migrate
+- [x] Task 5: `tests/cooler.rs`, `src/cooler/systems.rs` — migrate
   `cooler_pull_system` onto the shared gate: read `&WorkStation` from
   the cooler query, call `workstation::is_in_front`, delete the local
   `dist_to_bottom_edge` and `IN_FRONT_MAX_DIST` (clean cutover). Add

@@ -40,6 +40,7 @@ use ten_top::rent::{GameOverScreen, RentLedger};
 use ten_top::table;
 use ten_top::wages::{Paid, WageLedger};
 use ten_top::worker::{self, Worker};
+use ten_top::workstation::{WorkStation, WorkStationSide};
 
 /// Builds the harness `App`: `MinimalPlugins` + `AssetPlugin` +
 /// `StatesPlugin`, the game's registered types and resources, and a
@@ -76,6 +77,8 @@ pub fn build_app() -> App {
         .register_type::<ingredient::IngredientSpawner>()
         .register_type::<cutting_board::CuttingBoard>()
         .register_type::<cooler::Cooler>()
+        .register_type::<WorkStation>()
+        .register_type::<WorkStationSide>()
         .register_type::<worker::Carrying>()
         .register_type::<table::Table>()
         .register_type::<table::Seated>()
@@ -447,6 +450,7 @@ fn spawn_scene_system(
             height: 64.0,
         },
         cutting_board::CuttingBoard::default(),
+        WorkStation { side: WorkStationSide::South },
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.8, 0.5, 0.3, 1.0)))),
         Transform::from_xyz(256.0, 200.0, 0.0),
@@ -460,6 +464,7 @@ fn spawn_scene_system(
             height: 64.0,
         },
         cooler::Cooler::default(),
+        WorkStation { side: WorkStationSide::South },
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::srgb(0.35, 0.55, 0.75))),
         Transform::from_xyz(384.0, 200.0, 0.0),

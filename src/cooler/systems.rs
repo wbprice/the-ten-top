@@ -5,26 +5,8 @@ use crate::game_state::GameStates;
 use crate::ingredient::{Ingredient, ingredient_color, spawn_ingredient_top_layer};
 use crate::trash_can::TakingOut;
 use crate::worker::{Carrying, Cleaning, Delivery, Serving, Worker};
+use crate::workstation::{WorkStation, is_in_front};
 use bevy::prelude::*;
-
-/// Pull distance bound (spec 042): "in front of" a cooler means
-/// within 32px of its bottom edge. Matches the work-station backlog
-/// definition and the idle standing spot (32px below the bottom
-/// edge), so an idle worker that arrives at its station spot always
-/// qualifies.
-const IN_FRONT_MAX_DIST: f32 = 32.0;
-
-/// Distance from a point to the cooler's bottom-edge segment: the
-/// horizontal segment at `y - height/2` spanning the cooler's width.
-/// A point whose x lies within the cooler's span projects straight
-/// onto the edge; otherwise the nearest endpoint is used.
-fn dist_to_bottom_edge(p: Vec2, cooler_pos: Vec2, cooler_dims: &Dimensions) -> f32 {
-    let edge_y = cooler_pos.y - cooler_dims.height / 2.0;
-    let x_min = cooler_pos.x - cooler_dims.width / 2.0;
-    let x_max = cooler_pos.x + cooler_dims.width / 2.0;
-    let nearest_x = p.x.clamp(x_min, x_max);
-    p.distance(Vec2::new(nearest_x, edge_y))
-}
 
 /// Pulls one ingredient from the cooler (spec 042). For each free
 /// worker standing in front of the cooler with stock available:
@@ -37,6 +19,9 @@ fn dist_to_bottom_edge(p: Vec2, cooler_pos: Vec2, cooler_dims: &Dimensions) -> f
 /// most one ingredient at a time, so no cooldown timer is needed.
 /// Stock is restored at the day boundary by `reset_scene_system`.
 ///
+/// "In front of" is the shared work-station gate (spec 043): within
+/// 32px of the cooler's south-facing edge, on the south side of it.
+///
 /// Single-cooler scene: the first cooler in the query is the one
 /// workers pull from, mirroring `worker_serving_system`'s register
 /// lookup.
@@ -44,7 +29,7 @@ pub fn cooler_pull_system(
     mut commands: Commands,
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
-    mut cooler_query: Query<(&Position, &Dimensions, &mut Cooler)>,
+    mut cooler_query: Query<(&Position, &Dimensions, &WorkStation, &mut Cooler)>,
     worker_query: Query<(
         Entity,
         &Position,
@@ -56,7 +41,8 @@ pub fn cooler_pull_system(
         Option<&Carrying>,
     )>,
 ) {
-    let Some((cooler_pos, cooler_dims, mut cooler)) = cooler_query.iter_mut().next() else {
+    let Some((cooler_pos, cooler_dims, cooler_ws, mut cooler)) = cooler_query.iter_mut().next()
+    else {
         return;
     };
     let cooler_pos = Vec2::new(cooler_pos.x, cooler_pos.y);
@@ -75,9 +61,13 @@ pub fn cooler_pull_system(
         {
             continue;
         }
-        // "In front of": within 32px (inclusive) of the bottom edge.
-        if dist_to_bottom_edge(Vec2::new(pos.x, pos.y), cooler_pos, cooler_dims) > IN_FRONT_MAX_DIST
-        {
+        // "In front of": the shared work-station gate (spec 043).
+        if !is_in_front(
+            Vec2::new(pos.x, pos.y),
+            cooler_pos,
+            cooler_dims,
+            cooler_ws.side,
+        ) {
             continue;
         }
         // First stocked entry; no stock at all means no pull.

@@ -12,6 +12,7 @@ use ten_top::cooler::Cooler;
 use ten_top::day::{DayClock, DayPhase};
 use ten_top::ingredient::{Ingredient, IngredientKind};
 use ten_top::patron::Patron;
+use ten_top::workstation::{WorkStation, WorkStationSide};
 use ten_top::worker::{Carrying, Delivery, Worker};
 
 /// Cooler geometry fixed by spec 042.
@@ -48,6 +49,7 @@ fn spawn_cooler(app: &mut App, stock: Vec<(IngredientKind, u32)>) -> Entity {
                 height: COOLER_SIZE,
             },
             Cooler { stock },
+            WorkStation { side: WorkStationSide::South },
         ))
         .id()
 }
@@ -99,6 +101,36 @@ fn test_pull_range_64px_no_pull() {
         vec![(IngredientKind::Patty, 50)],
         "out-of-range worker does not pull"
     );
+    assert_eq!(count_ingredients(&mut app), 0);
+}
+
+#[test]
+fn test_pull_wrong_side_no_pull() {
+    let mut app = harness::build_app();
+    spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
+    // 10px north of the bottom edge: inside the cooler body, on the
+    // wrong side of the south-facing edge (spec 043 side check).
+    spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y + 10.0);
+    app.add_systems(Update, ten_top::cooler::systems::cooler_pull_system);
+    harness::step(&mut app);
+    assert_eq!(
+        stock_of(&mut app),
+        vec![(IngredientKind::Patty, 50)],
+        "a worker on the wrong side does not pull"
+    );
+    assert_eq!(count_ingredients(&mut app), 0);
+}
+
+#[test]
+fn test_pull_horizontal_overshoot_no_pull() {
+    let mut app = harness::build_app();
+    spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
+    // 30px below the bottom edge but 100px east of the cooler span:
+    // nearest endpoint is ~74px away, outside the 32px band.
+    spawn_worker(&mut app, COOLER_X + 100.0, COOLER_EDGE_Y - 30.0);
+    app.add_systems(Update, ten_top::cooler::systems::cooler_pull_system);
+    harness::step(&mut app);
+    assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 50)]);
     assert_eq!(count_ingredients(&mut app), 0);
 }
 
