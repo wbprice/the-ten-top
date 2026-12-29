@@ -46,10 +46,10 @@
   - [x] The cooler contains different categories of ingredients that require cooling in bulk (e.g. 50x meat, 50x vegetables)
   - [x] Initially, the cooler only contains ingredients that are required to make hamburgers (patties)
   - [x] Workers need to in front of the cooler to pull ingredients out of the cooler
-- [ ] A concept of a work station is established:
-  - [ ] Every work station requires a worker to stand in front of it to interact with it
-  - [ ] In general, work stations are for exchanging a raw ingredient with some processed ingredient
-  - [ ] "In front of" is defined as being within 32px of the bottom edge of the work station
+- [x] A concept of a work station is established:
+  - [x] Every work station requires a worker to stand in front of it to interact with it
+  - [x] In general, work stations are for exchanging a raw ingredient with some processed ingredient
+  - [x] "In front of" is defined as being within 32px of the bottom edge of the work station
 - [ ] A plate entity is established
   - [ ] The plate entity takes over the current cutting board functionality of combining ingredients to make dishes
   - [ ] When multiple ingredients are placed on the cupboard that correspond to a given food item, the ingredients are despawned and the food item is created

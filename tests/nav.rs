@@ -16,6 +16,7 @@ use ten_top::common::{Dimensions, Movement, Position, Role};
 use ten_top::patron::{Craving, Patron, PatronState, systems as patron_systems};
 use ten_top::table::Table;
 use ten_top::worker::{Worker, systems as worker_systems};
+use ten_top::workstation::{WorkStation, WorkStationSide};
 
 #[test]
 fn test_nav_grid_blocks_obstacle_rect() {
@@ -861,6 +862,9 @@ fn test_idle_workers_take_distinct_stations() {
             height: 64.0,
         },
         ten_top::cutting_board::CuttingBoard::default(),
+        WorkStation {
+            side: WorkStationSide::South,
+        },
     ));
     app.add_systems(
         Update,

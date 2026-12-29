@@ -72,7 +72,7 @@ tests). Scene-test helpers follow the precedents in `tests/cooler.rs`
   board's front spot. | Test: the named test | Verify:
   `cargo test --test workstation` and `cargo test --test cooler`
   (idle-routing cooler test unaffected).
-- [ ] Task 7: `BACKLOG.md` — check off "A concept of a work station is
+- [x] Task 7: `BACKLOG.md` — check off "A concept of a work station is
   established" and its three sub-items. | Test: — | Verify:
   `rg -n "\[.\] A concept|\[.\] (Every work station|In general|\"In front" BACKLOG.md`
   shows every line `[x]`.
