@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use ten_top::common::{Dimensions, Movement, Position, Role};
 use ten_top::cooler::Cooler;
 use ten_top::cutting_board::CuttingBoard;
+use ten_top::plate::Plate;
 use ten_top::register::Register;
 use ten_top::worker::Worker;
 use ten_top::workstation::{WorkStation, WorkStationSide, is_in_front, station_front_spot};
@@ -138,34 +139,42 @@ fn test_corner_and_overshoot() {
     ));
 }
 
-/// The scene's two work stations are the cooler and the cutting board,
-/// both facing South; the register and every other entity carry no
-/// component (spec 043).
+/// The scene's three work stations are the cooler, the cutting board,
+/// and the plate (spec 044), all facing South; the register and every
+/// other entity carry no component (spec 043).
 #[test]
 fn test_workstation_component_presence() {
     let mut app = harness::build_app();
     harness::spawn_scene(&mut app);
     harness::enter_level_one(&mut app);
 
-    let mut q = app
-        .world_mut()
-        .query::<(&WorkStation, Option<&Cooler>, Option<&CuttingBoard>)>();
+    let mut q = app.world_mut().query::<(
+        &WorkStation,
+        Option<&Cooler>,
+        Option<&CuttingBoard>,
+        Option<&Plate>,
+    )>();
     let stations: Vec<_> = q.iter(app.world()).collect();
     assert_eq!(
         stations.len(),
-        2,
-        "the cooler and the cutting board are the work stations"
+        3,
+        "the cooler, the cutting board, and the plate are the work stations"
     );
     let cooler_station = stations
         .iter()
-        .find(|(_, cooler, _)| cooler.is_some())
+        .find(|(_, cooler, _, _)| cooler.is_some())
         .expect("the cooler is a work station");
     let board_station = stations
         .iter()
-        .find(|(_, _, board)| board.is_some())
+        .find(|(_, _, board, _)| board.is_some())
         .expect("the cutting board is a work station");
+    let plate_station = stations
+        .iter()
+        .find(|(_, _, _, plate)| plate.is_some())
+        .expect("the plate is a work station");
     assert_eq!(cooler_station.0.side, WorkStationSide::South);
     assert_eq!(board_station.0.side, WorkStationSide::South);
+    assert_eq!(plate_station.0.side, WorkStationSide::South);
 
     // Service points are not work stations.
     let mut reg = app.world_mut().query::<(&Register, &WorkStation)>();
@@ -173,6 +182,90 @@ fn test_workstation_component_presence() {
         reg.iter(app.world()).next().is_none(),
         "the register is not a work station"
     );
+}
+
+/// The plate is a separate entity from the cutting board: it spawns
+/// at (512, 200) as a 32x32 circle, while the board stays at
+/// (256, 200) 64x64 (spec 044).
+#[test]
+fn test_plate_scene_presence() {
+    let mut app = harness::build_app();
+    harness::spawn_scene(&mut app);
+    harness::enter_level_one(&mut app);
+
+    let mut plate_q = app.world_mut().query::<(
+        Entity,
+        &Position,
+        &Dimensions,
+        &Plate,
+        &WorkStation,
+        &Mesh2d,
+    )>();
+    let plates: Vec<_> = plate_q.iter(app.world()).collect();
+    assert_eq!(plates.len(), 1, "exactly one plate in the scene");
+    let (plate_entity, pos, dims, _plate, ws, mesh2d) = plates[0];
+    assert_eq!((pos.x, pos.y), (512.0, 200.0), "plate placement");
+    assert_eq!(
+        (dims.width, dims.height),
+        (32.0, 32.0),
+        "plate footprint is 32x32"
+    );
+    assert_eq!(ws.side, WorkStationSide::South);
+    assert_eq!(
+        station_front_spot(Vec2::new(pos.x, pos.y), dims, ws.side),
+        Vec2::new(512.0, 152.0),
+        "plate front spot"
+    );
+
+    // The mesh is a circle of radius 16: bounds ±16, no corner
+    // vertices at (±16, ±16).
+    let mesh = app
+        .world()
+        .get_resource::<Assets<Mesh>>()
+        .expect("mesh assets")
+        .get(&mesh2d.0)
+        .expect("plate mesh exists")
+        .clone();
+    let mut min_x = f32::INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    if let bevy::mesh::VertexAttributeValues::Float32x3(values) =
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION).expect("positions")
+    {
+        for [x, y, _] in values {
+            min_x = min_x.min(*x);
+            min_y = min_y.min(*y);
+            max_x = max_x.max(*x);
+            max_y = max_y.max(*y);
+            assert!(
+                !((*x == 16.0 || *x == -16.0) && (*y == 16.0 || *y == -16.0)),
+                "plate mesh has a corner vertex at ({x}, {y})"
+            );
+        }
+    } else {
+        panic!("expected Float32x3 positions");
+    }
+    assert_eq!(
+        (min_x, min_y, max_x, max_y),
+        (-16.0, -16.0, 16.0, 16.0),
+        "plate mesh bounds are ±16"
+    );
+    let _ = plate_entity;
+
+    let mut board_q = app
+        .world_mut()
+        .query::<(&Position, &Dimensions, &CuttingBoard, &WorkStation)>();
+    let boards: Vec<_> = board_q.iter(app.world()).collect();
+    assert_eq!(boards.len(), 1, "exactly one cutting board in the scene");
+    let (bpos, bdims, _board, bws) = boards[0];
+    assert_eq!((bpos.x, bpos.y), (256.0, 200.0), "cutting board placement");
+    assert_eq!(
+        (bdims.width, bdims.height),
+        (64.0, 64.0),
+        "cutting board footprint is 64x64"
+    );
+    assert_eq!(bws.side, WorkStationSide::South);
 }
 
 /// The idle system routes an idle worker to a work station's front

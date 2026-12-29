@@ -520,13 +520,24 @@ pub fn day_close_workers_system(
         Option<&Cleaning>,
         Option<&TakingOut>,
         Option<&Carrying>,
+        Option<&crate::worker::Placing>,
     )>,
 ) {
     if *phase != DayPhase::Closing {
         return;
     }
-    for (entity, worker, mut movement, pos, delivery, serving, cleaning, taking_out, carrying) in
-        worker_query.iter_mut()
+    for (
+        entity,
+        worker,
+        mut movement,
+        pos,
+        delivery,
+        serving,
+        cleaning,
+        taking_out,
+        carrying,
+        placing,
+    ) in worker_query.iter_mut()
     {
         if delivery.is_some() {
             commands.entity(entity).remove::<Delivery>();
@@ -544,6 +555,9 @@ pub fn day_close_workers_system(
         // `reset_scene_system` ingredient pass (spec 042).
         if carrying.is_some() {
             commands.entity(entity).remove::<Carrying>();
+        }
+        if placing.is_some() {
+            commands.entity(entity).remove::<crate::worker::Placing>();
         }
         // Only assign a home target while the worker is still
         // travelling there. Assigning every frame would undo the

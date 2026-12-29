@@ -10,6 +10,7 @@ pub mod game_state;
 pub mod ingredient;
 pub mod mess;
 pub mod patron;
+pub mod plate;
 pub mod recipe;
 pub mod register;
 pub mod rent;

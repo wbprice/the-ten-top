@@ -4,7 +4,7 @@ use crate::day::DayPhase;
 use crate::game_state::GameStates;
 use crate::ingredient::{Ingredient, ingredient_color, spawn_ingredient_top_layer};
 use crate::trash_can::TakingOut;
-use crate::worker::{Carrying, Cleaning, Delivery, Serving, Worker};
+use crate::worker::{Carrying, Cleaning, Delivery, Placing, Serving, Worker};
 use crate::workstation::{WorkStation, is_in_front};
 use bevy::prelude::*;
 
@@ -39,6 +39,7 @@ pub fn cooler_pull_system(
         Option<&Cleaning>,
         Option<&TakingOut>,
         Option<&Carrying>,
+        Option<&Placing>,
     )>,
 ) {
     let Some((cooler_pos, cooler_dims, cooler_ws, mut cooler)) = cooler_query.iter_mut().next()
@@ -47,7 +48,7 @@ pub fn cooler_pull_system(
     };
     let cooler_pos = Vec2::new(cooler_pos.x, cooler_pos.y);
 
-    for (entity, pos, worker, delivery, serving, cleaning, taking_out, carrying) in
+    for (entity, pos, worker, delivery, serving, cleaning, taking_out, carrying, placing) in
         worker_query.iter()
     {
         // Busy gates mirror `worker_idle_system`: a worker with a
@@ -58,6 +59,7 @@ pub fn cooler_pull_system(
             || cleaning.is_some()
             || taking_out.is_some()
             || carrying.is_some()
+            || placing.is_some()
         {
             continue;
         }

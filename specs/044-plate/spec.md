@@ -3,25 +3,28 @@
 **Slug:** `044-plate`
 
 ## Goal
-Establish the plate as the assembly surface that takes over the
-cutting board's ingredient-combining role: a work station holding up
-to 3 ingredients, matched against a recipe of *processed*
-ingredients, consuming the matched ingredients and yielding the
-craving's `Food`. Workers place carried ingredients onto the plate
-as a task (`Placing`, mirroring `Cleaning`); production of the
-processed ingredients stays deferred to later specs.
+Establish the plate as a distinct assembly surface, separate from
+the cutting board: a work station holding up to 3 ingredients,
+matched against a recipe of *processed* ingredients, consuming the
+matched ingredients and yielding the craving's `Food`. Workers place
+carried ingredients onto the plate as a task (`Placing`, mirroring
+`Cleaning`); production of the processed ingredients stays deferred
+to later specs.
 
 ## Behavior
 - WHEN the game enters `LevelOne` THE SYSTEM SHALL spawn one plate
-  at the cutting board's current spot (256, 200), 64x64, rendered as
-  a placeholder rectangle, carrying `Plate { contents, capacity: 3 }`
-  and `WorkStation { side: South }` — mirroring the cutting board's
-  spawn in `src/main.rs` / `tests/harness.rs`. The plate is the
-  cutting board's replacement in the scene: the board entity is
-  removed from the scene (its module and component remain until the
-  cutting-board work-station spec, 045, gives it the exchange role).
-  Idle routing, nav obstacle, and harness scene counts follow the
-  plate.
+  at its own placement (512, 200), 32x32, rendered as a placeholder
+  circle (`Circle::new(16.0)` — radius half the 32x32 footprint,
+  no corner vertices), carrying `Plate { contents, capacity: 3 }` and
+  `WorkStation { side: South }` — mirroring the cutting board's
+  spawn in `src/main.rs` / `tests/harness.rs`. The plate is a
+  separate entity from the cutting board, which remains in the
+  scene at its own placement (256, 200), also with
+  `WorkStation { side: South }`; the two do not share a spot and
+  the board is not removed. The plate's `Dimensions` is 32x32
+  (unlike the board's 64x64), so its front spot is (512, 152)
+  via `station_front_spot`. Idle routing, nav obstacles, and
+  harness scene counts follow both stations.
 - WHEN a worker carries an ingredient (`Carrying`), is not `is_busy`,
   and has no other task (`Delivery` / `Serving` / `Cleaning` /
   `TakingOut` / `Placing`) THE SYSTEM SHALL assign the `Placing`
@@ -71,7 +74,7 @@ processed ingredients stays deferred to later specs.
 ## Out of Scope
 - Processing exchanges: tomato → sliced tomato (cutting board,
   045), patty → cooked patty (griddle, 046).
-- Graphics beyond a placeholder rectangle; moving the plate
+- Graphics beyond a placeholder circle; moving the plate
   (movable entities).
 - Pricing / money for plate-produced food; the food spawner keeps
   spawning food directly.
@@ -91,9 +94,13 @@ All behaviors are automated through the headless harness
 3. **Extras / duplicates** — extra kinds do not block a match;
    duplicate requirement needs two copies. Pure match test.
 4. **Scene presence** — after `enter_level_one`: exactly one
-   `Plate` (with `WorkStation { side: South }`), no `CuttingBoard`
-   in the scene; nav obstacle / idle target the plate's front spot.
-   Fixed scene, no RNG.
+   `Plate` at (512, 200) with `Dimensions` 32x32 (with
+   `WorkStation { side: South }`, front spot (512, 152)) and
+   exactly one `CuttingBoard` at (256, 200) (with `WorkStation {
+   side: South }`); nav obstacles / idle targets cover both front
+   spots. The plate's mesh bounds are ±16 on both axes with no
+   (±16, ±16) corner vertices (circle, not square — via the
+   `food_graphics` bounds helper pattern). Fixed scene, no RNG.
 5. **Placement task** — a `Carrying` worker in front of the plate:
    after one frame, the kind is appended to `contents`, the
    ingredient entity is despawned, `Carrying` / `Placing` are
@@ -106,10 +113,11 @@ All behaviors are automated through the headless harness
    the extras. Deterministic.
 
 ## Decisions (proposed — confirm at approval)
-1. **Plate replaces the cutting board in the scene now** (its spot,
-   size, `WorkStation` South). The board keeps its module/component
-   for spec 045, where it becomes the tomato→sliced-tomato
-   exchange station — distinct from assembly.
+1. **Plate is a separate entity with its own placement** (512, 200,
+   32x32, `WorkStation` South, beside the cooler at 384, 200). The
+   cutting board stays in the scene at (256, 200) — distinct from
+   assembly, and becomes the tomato→sliced-tomato exchange station
+   in spec 045.
 2. **Processed kinds introduced now**: `SlicedTomato` and
    `CookedPatty` added to `IngredientKind` (with color/top-layer
    entries), and the plate recipe table uses them:

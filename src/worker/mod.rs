@@ -23,6 +23,18 @@ pub struct Cleaning {
     pub mess: Entity,
 }
 
+/// A worker placing a carried ingredient onto the plate (spec 044).
+/// Inserted by `plate::systems::plate_place_system`; the worker
+/// walks to the plate's front spot and `plate::Plate::place` runs
+/// on arrival. Removed by the plate system on placement, and by
+/// `day_close_workers_system` at day close. Gates every other task
+/// assignment the same way the other task components do.
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Placing {
+    pub plate: Entity,
+    pub ingredient: Entity,
+}
+
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Serving {
     pub patron: Entity,
@@ -34,8 +46,9 @@ pub struct Serving {
 /// is synced to the carrier every frame by
 /// `worker::systems::worker_carry_sync_system`. Removed at day close
 /// (`day_close_workers_system`) — the ingredient entity itself is
-/// despawned by `reset_scene_system`. Nothing consumes the carry yet;
-/// the griddle/plate backlog items resolve it.
+/// despawned by `reset_scene_system`. The plate's `Placing` task
+/// (spec 044) consumes the carry; the griddle backlog item resolves
+/// the rest.
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Carrying {
     pub ingredient: Entity,

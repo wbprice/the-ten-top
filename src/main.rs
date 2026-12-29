@@ -9,6 +9,7 @@ mod game_state;
 mod ingredient;
 mod mess;
 mod patron;
+mod plate;
 mod recipe;
 mod register;
 mod rent;
@@ -37,6 +38,7 @@ fn main() {
             common::nav::NavPlugin,
             cooler::systems::CoolerPlugin,
             cutting_board::CuttingBoardPlugin,
+            plate::PlatePlugin,
             day::systems::DayPlugin,
             food::systems::FoodPlugin,
             game_state::GameStatePlugin,
@@ -246,6 +248,24 @@ pub fn spawn_initial_scene(
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::srgb(0.35, 0.55, 0.75))),
         Transform::from_xyz(384.0, 200.0, 0.0),
+    ));
+
+    // Plate beside the Cooler (spec 044): 32x32 circle, distinct
+    // from the cutting board at (256, 200). Assembly surface for
+    // processed ingredients; front spot (512, 152).
+    commands.spawn((
+        Position { x: 512.0, y: 200.0 },
+        Dimensions {
+            width: 32.0,
+            height: 32.0,
+        },
+        plate::Plate::default(),
+        WorkStation {
+            side: WorkStationSide::South,
+        },
+        Mesh2d(mesh_assets.add(Circle::new(16.0))),
+        MeshMaterial2d(material_assets.add(Color::srgb(0.92, 0.92, 0.92))),
+        Transform::from_xyz(512.0, 200.0, 0.0),
     ));
 
     // Spawn tables in the bottom half: one 2-seat, one 4-seat, one 6-seat.

@@ -35,6 +35,7 @@ use ten_top::ingredient;
 use ten_top::mess;
 use ten_top::patron;
 use ten_top::patron::{Craving, Patron, PatronState};
+use ten_top::plate;
 use ten_top::register::{Register, RegisterQueue, WaitingQueue};
 use ten_top::rent::{GameOverScreen, RentLedger};
 use ten_top::table;
@@ -76,10 +77,12 @@ pub fn build_app() -> App {
         .register_type::<ingredient::Ingredient>()
         .register_type::<ingredient::IngredientSpawner>()
         .register_type::<cutting_board::CuttingBoard>()
+        .register_type::<plate::Plate>()
         .register_type::<cooler::Cooler>()
         .register_type::<WorkStation>()
         .register_type::<WorkStationSide>()
         .register_type::<worker::Carrying>()
+        .register_type::<worker::Placing>()
         .register_type::<table::Table>()
         .register_type::<table::Seated>()
         .register_type::<NavGrid>()
@@ -189,6 +192,9 @@ pub fn register_systems(app: &mut App) {
                     .run_if(in_state(GameStates::LevelOne))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 cooler::systems::cooler_pull_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+                ten_top::plate::systems::plate_place_system
                     .run_if(in_state(GameStates::LevelOne))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
@@ -472,6 +478,23 @@ fn spawn_scene_system(
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::srgb(0.35, 0.55, 0.75))),
         Transform::from_xyz(384.0, 200.0, 0.0),
+    ));
+
+    // Plate beside the Cooler (spec 044 mirror of main.rs): 32x32
+    // circle, distinct from the cutting board at (256, 200).
+    commands.spawn((
+        Position { x: 512.0, y: 200.0 },
+        Dimensions {
+            width: 32.0,
+            height: 32.0,
+        },
+        plate::Plate::default(),
+        WorkStation {
+            side: WorkStationSide::South,
+        },
+        Mesh2d(mesh_assets.add(Circle::new(16.0))),
+        MeshMaterial2d(material_assets.add(Color::srgb(0.92, 0.92, 0.92))),
+        Transform::from_xyz(512.0, 200.0, 0.0),
     ));
 
     // Trash can beside the tables.
@@ -818,6 +841,7 @@ mod tests {
             1,
             "one cutting board"
         );
+        assert_eq!(count_of!(&plate::Plate), 1, "one plate");
         assert_eq!(count_of!(&cooler::Cooler), 1, "one cooler");
         assert_eq!(count_of!(&table::Table), 3, "three tables");
         assert_eq!(count_of!(&Worker), 2, "two workers");

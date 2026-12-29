@@ -50,9 +50,9 @@
   - [x] Every work station requires a worker to stand in front of it to interact with it
   - [x] In general, work stations are for exchanging a raw ingredient with some processed ingredient
   - [x] "In front of" is defined as being within 32px of the bottom edge of the work station
-- [ ] A plate entity is established
-  - [ ] The plate entity takes over the current cutting board functionality of combining ingredients to make dishes
-  - [ ] When multiple ingredients are placed on the cupboard that correspond to a given food item, the ingredients are despawned and the food item is created
+- [x] A plate entity is established
+  - [x] The plate entity takes over the current cutting board functionality of combining ingredients to make dishes
+  - [x] When multiple ingredients are placed on the cupboard that correspond to a given food item, the ingredients are despawned and the food item is created
   - e.g. cooked hamburger patty + sliced tomato + bun => hamburger
 - [ ] A cutting board work station is implemented 
   - [ ] The cutting board work station allows a worker to exchange tomatoes for sliced tomatoes

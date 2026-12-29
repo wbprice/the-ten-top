@@ -7,7 +7,7 @@ use crate::mess::Mess;
 use crate::patron::{DiningTimer, FoodRequest, MealChoice, MealChoiceKind, Patron, PatronState};
 use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
 use crate::register::WaitingQueue;
-use crate::worker::{Carrying, Cleaning, Delivery, Serving, Worker};
+use crate::worker::{Carrying, Cleaning, Delivery, Placing, Serving, Worker};
 use crate::workstation::{WorkStation, WorkStationSide, station_front_spot};
 use bevy::prelude::*;
 use rand::Rng;
@@ -50,6 +50,7 @@ pub fn worker_delivery_system(
         &Position,
         Option<&mut Delivery>,
         Option<&crate::trash_can::TakingOut>,
+        Option<&Placing>,
     )>,
     mut register_query: Query<(&mut WaitingQueue,)>,
     food_query: Query<(Entity, &Food, &Position)>,
@@ -59,13 +60,13 @@ pub fn worker_delivery_system(
     // deferred insert, or an earlier assignment this run).
     let mut claimed: std::collections::HashSet<Entity> = worker_query
         .iter()
-        .filter_map(|(_, _, _, _, delivery, _)| delivery.as_ref().map(|d| d.food))
+        .filter_map(|(_, _, _, _, delivery, _, _)| delivery.as_ref().map(|d| d.food))
         .collect();
 
-    for (worker_ent, mut worker, mut movement, worker_pos, delivery, taking_out) in
+    for (worker_ent, mut worker, mut movement, worker_pos, delivery, taking_out, placing) in
         worker_query.iter_mut()
     {
-        if taking_out.is_some() {
+        if taking_out.is_some() || placing.is_some() {
             continue;
         }
         if delivery.is_some() {
@@ -205,10 +206,11 @@ pub fn worker_cleaning_system(
         Option<&Delivery>,
         Option<&Serving>,
         Option<&Cleaning>,
+        Option<&Placing>,
     )>,
     mut mess_query: Query<(Entity, &mut Mess, &Position)>,
 ) {
-    for (worker_ent, mut worker, mut movement, worker_pos, delivery, serving, cleaning) in
+    for (worker_ent, mut worker, mut movement, worker_pos, delivery, serving, cleaning, placing) in
         worker_query.iter_mut()
     {
         if cleaning.is_some() {
@@ -226,7 +228,7 @@ pub fn worker_cleaning_system(
                 commands.entity(worker_ent).remove::<Cleaning>();
                 movement.target = Some(worker.home);
             }
-        } else if !worker.is_busy && delivery.is_none() && serving.is_none() {
+        } else if !worker.is_busy && delivery.is_none() && serving.is_none() && placing.is_none() {
             // Assign the oldest unclaimed mess (iteration order = spawn
             // order). Only claim one mess per worker per frame.
             for (mess_ent, mut mess, mess_pos) in mess_query.iter_mut() {
@@ -258,6 +260,7 @@ pub fn worker_take_out_system(
         Option<&Delivery>,
         Option<&Serving>,
         Option<&Cleaning>,
+        Option<&Placing>,
         Option<&mut crate::trash_can::TakingOut>,
     )>,
 ) {
@@ -273,7 +276,7 @@ pub fn worker_take_out_system(
     // One take-out at a time: skip assignment if one is already in flight.
     let any_taking_out = worker_query
         .iter()
-        .any(|(_, _, _, _, _, _, _, taking_out)| taking_out.is_some());
+        .any(|(_, _, _, _, _, _, _, _, taking_out)| taking_out.is_some());
 
     for (
         worker_ent,
@@ -283,6 +286,7 @@ pub fn worker_take_out_system(
         delivery,
         serving,
         cleaning,
+        placing,
         taking_out,
     ) in worker_query.iter_mut()
     {
@@ -326,6 +330,7 @@ pub fn worker_take_out_system(
             && delivery.is_none()
             && serving.is_none()
             && cleaning.is_none()
+            && placing.is_none()
         {
             let mut rng = rand::thread_rng();
             worker.is_busy = true;
@@ -372,6 +377,7 @@ pub fn worker_idle_system(
             Option<&Cleaning>,
             Option<&crate::trash_can::TakingOut>,
             Option<&Carrying>,
+            Option<&Placing>,
         ),
         With<Worker>,
     >,
@@ -428,6 +434,7 @@ pub fn worker_idle_system(
         cleaning,
         taking_out,
         carrying,
+        placing,
     ) in worker_query.iter_mut()
     {
         if worker.is_busy
@@ -438,6 +445,7 @@ pub fn worker_idle_system(
             || cleaning.is_some()
             || taking_out.is_some()
             || carrying.is_some()
+            || placing.is_some()
         {
             continue;
         }
@@ -561,6 +569,7 @@ impl Plugin for WorkerPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<Worker>()
             .register_type::<Delivery>()
+            .register_type::<Placing>()
             .register_type::<Carrying>()
             .add_systems(
                 Update,

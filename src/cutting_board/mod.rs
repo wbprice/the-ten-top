@@ -17,9 +17,10 @@ pub struct CuttingBoard {
     /// system yet**: spec 026 explicitly defers placement ("No
     /// placement in this spec — the board entity and its `contents`
     /// capacity only. Placement is deferred to a later worker
-    /// behavior"), so boards spawn empty. `recipe::match_recipe`
-    /// (spec 027) is the intended consumer once production systems
-    /// land — see `src/recipe/mod.rs` module docs.
+    /// behavior"), so boards spawn empty. Food assembly moved to the
+    /// plate (spec 044); the board's exchange role (tomato →
+    /// sliced tomato) lands in spec 045 — see `src/recipe/mod.rs`
+    /// module docs.
     pub contents: Vec<IngredientKind>,
     pub capacity: usize,
 }

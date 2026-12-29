@@ -425,8 +425,17 @@ fn test_day_advance_restores_stock() {
             if let Some(mut movement) = ent.get_mut::<Movement>() {
                 movement.target = None;
             }
+            if let Some(mut worker) = ent.get_mut::<Worker>() {
+                worker.is_busy = false;
+            }
             if ent.contains::<Path>() {
                 ent.remove::<Path>();
+            }
+            // The plate system may have assigned `Placing` (is_busy)
+            // to the carrying worker during the pull step; a forced
+            // close stands the worker down like `day_close_workers`.
+            if ent.contains::<ten_top::worker::Placing>() {
+                ent.remove::<ten_top::worker::Placing>();
             }
         }
     }

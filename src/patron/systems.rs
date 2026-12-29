@@ -831,6 +831,7 @@ pub fn patron_ordering_system(
         &Position,
         Option<&crate::worker::Delivery>,
         Option<&crate::worker::Serving>,
+        Option<&crate::worker::Placing>,
     )>,
 ) {
     for (queue, _reg_pos) in register_query.iter() {
@@ -868,10 +869,21 @@ pub fn patron_ordering_system(
                 ));
                 // Assign the first available employee to the register.
                 if let Some((_, reg_pos)) = register_query.iter().next() {
-                    for (worker_ent, mut worker, mut movement, _worker_pos, delivery, serving) in
-                        worker_query.iter_mut()
+                    for (
+                        worker_ent,
+                        mut worker,
+                        mut movement,
+                        _worker_pos,
+                        delivery,
+                        serving,
+                        placing,
+                    ) in worker_query.iter_mut()
                     {
-                        if !worker.is_busy && delivery.is_none() && serving.is_none() {
+                        if !worker.is_busy
+                            && delivery.is_none()
+                            && serving.is_none()
+                            && placing.is_none()
+                        {
                             movement.target = Some(Vec2::new(reg_pos.x, reg_pos.y));
                             commands.entity(worker_ent).insert(crate::worker::Serving {
                                 patron: front_ent,

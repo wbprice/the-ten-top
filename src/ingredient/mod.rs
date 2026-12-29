@@ -10,7 +10,10 @@ pub mod systems;
 /// (`src/recipe/mod.rs`) but **no system spawns them yet**: specs
 /// 026/027 deliberately defer ingredient placement and food
 /// production, and the recipe pipeline is unwired (see that
-/// module's docs).
+/// module's docs). `SlicedTomato` and `CookedPatty` are the
+/// processed kinds the plate recipe (spec 044) requires; no
+/// system produces them yet — processing is deferred to specs
+/// 045/046.
 #[derive(Component, Reflect, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IngredientKind {
     Tomato,
@@ -22,6 +25,8 @@ pub enum IngredientKind {
     GroundBeef,
     Crust,
     TomatoSauce,
+    SlicedTomato,
+    CookedPatty,
 }
 
 #[derive(Component, Reflect, Clone, Debug)]
@@ -52,6 +57,8 @@ pub fn ingredient_color(kind: IngredientKind) -> Color {
         IngredientKind::GroundBeef => Color::srgb(0.5, 0.3, 0.2),
         IngredientKind::Crust => Color::srgb(0.85, 0.65, 0.35),
         IngredientKind::TomatoSauce => Color::srgb(0.8, 0.1, 0.1),
+        IngredientKind::SlicedTomato => Color::srgb(0.95, 0.3, 0.3),
+        IngredientKind::CookedPatty => Color::srgb(0.25, 0.12, 0.06),
     }
 }
 
@@ -86,6 +93,14 @@ pub fn ingredient_top_layer(kind: IngredientKind) -> (Mesh, Color) {
         IngredientKind::TomatoSauce => (
             Circle::new(11.0).mesh().build(),
             Color::srgb(0.7, 0.05, 0.05),
+        ),
+        IngredientKind::SlicedTomato => (
+            Rectangle::new(22.0, 12.0).mesh().build(),
+            Color::srgb(0.9, 0.25, 0.25),
+        ),
+        IngredientKind::CookedPatty => (
+            Rectangle::new(28.0, 12.0).mesh().build(),
+            Color::srgb(0.3, 0.16, 0.08),
         ),
     }
 }
