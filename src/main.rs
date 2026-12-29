@@ -18,6 +18,7 @@ mod table;
 mod trash_can;
 mod wages;
 mod worker;
+mod workstation;
 
 use common::EntityName;
 use common::{Dimensions, Movement, Position, Role, name_pool::NamePool};
@@ -52,6 +53,7 @@ fn main() {
             trash_can::TrashCanPlugin,
             wages::systems::WagesPlugin,
             worker::systems::WorkerPlugin,
+            workstation::WorkStationPlugin,
         ))
         .add_systems(OnEnter(GameStates::LevelOne), spawn_initial_scene)
         .add_systems(

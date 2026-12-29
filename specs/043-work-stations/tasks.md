@@ -5,7 +5,7 @@ enabler verified by `cargo check`; Task 2 writes the first failing
 tests). Scene-test helpers follow the precedents in `tests/cooler.rs`
 (`spawn_scene` + `enter_level_one`, direct entity spawns).
 
-- [ ] Task 1: `src/workstation/mod.rs` (new), `src/lib.rs`, `src/main.rs` —
+- [x] Task 1: `src/workstation/mod.rs` (new), `src/lib.rs`, `src/main.rs` —
   `WorkStationSide` enum (`North | South | East | West`,
   `Reflect + Clone + Copy + Debug`), `WorkStation { side: WorkStationSide }`
   component (`Reflect + Clone + Debug`, doc comment: stations exchange a
@@ -14,7 +14,7 @@ tests). Scene-test helpers follow the precedents in `tests/cooler.rs`
   both, mirroring `CuttingBoardPlugin`); declare `pub mod workstation;`
   in lib.rs and `mod workstation;` in main.rs. | Test: — (type enabler) |
   Verify: `cargo check`.
-- [ ] Task 2: `tests/workstation.rs` (new) — pure-geometry tests against
+- [x] Task 2: `tests/workstation.rs` (new) — pure-geometry tests against
   `ten_top::workstation::{station_front_spot, is_in_front}`:
   `test_front_spot_all_sides` (South/North/East/West offsets on a 64x64
   station), `test_in_front_boundary_inclusive` (exactly 32px true,
@@ -25,7 +25,7 @@ tests). Scene-test helpers follow the precedents in `tests/cooler.rs`
   east of right edge within vertical span: true; 30px north of top
   edge: false). Must fail (functions not yet implemented). | Test: the
   five named tests | Verify: `cargo test --test workstation` (red).
-- [ ] Task 3: `src/workstation/mod.rs` — implement
+- [x] Task 3: `src/workstation/mod.rs` — implement
   `IN_FRONT_MAX_DIST = 32.0`, `station_front_spot(pos, dims, side)`
   (32px beyond the facing edge along the facing normal), and
   `is_in_front(worker_pos, station_pos, dims, side)`: distance to the

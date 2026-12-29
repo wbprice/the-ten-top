@@ -19,3 +19,4 @@ pub mod table;
 pub mod trash_can;
 pub mod wages;
 pub mod worker;
+pub mod workstation;
