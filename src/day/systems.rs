@@ -522,6 +522,7 @@ pub fn day_close_workers_system(
         Option<&Carrying>,
         Option<&crate::worker::Placing>,
         Option<&crate::worker::Cutting>,
+        Option<&crate::worker::Cooking>,
     )>,
 ) {
     if *phase != DayPhase::Closing {
@@ -539,6 +540,7 @@ pub fn day_close_workers_system(
         carrying,
         placing,
         cutting,
+        cooking,
     ) in worker_query.iter_mut()
     {
         if delivery.is_some() {
@@ -560,6 +562,9 @@ pub fn day_close_workers_system(
         }
         if placing.is_some() {
             commands.entity(entity).remove::<crate::worker::Placing>();
+        }
+        if cooking.is_some() {
+            commands.entity(entity).remove::<crate::worker::Cooking>();
         }
         if cutting.is_some() {
             commands.entity(entity).remove::<crate::worker::Cutting>();

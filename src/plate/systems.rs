@@ -4,7 +4,7 @@ use crate::ingredient::Ingredient;
 use crate::plate::Plate;
 use crate::recipe::match_recipe;
 use crate::trash_can::TakingOut;
-use crate::worker::{Carrying, Cleaning, Cutting, Delivery, Placing, Serving, Worker};
+use crate::worker::{Carrying, Cleaning, Cooking, Cutting, Delivery, Placing, Serving, Worker};
 use crate::workstation::{WorkStation, is_in_front, station_front_spot};
 use bevy::prelude::*;
 use std::collections::HashMap;
@@ -39,6 +39,7 @@ pub fn plate_place_system(
         Option<&TakingOut>,
         Option<&Placing>,
         Option<&Cutting>,
+        Option<&Cooking>,
     )>,
     ingredient_query: Query<&Ingredient>,
 ) {
@@ -62,6 +63,7 @@ pub fn plate_place_system(
             taking_out,
             placing,
             cutting,
+            cooking,
         ) in worker_query.iter_mut()
         {
             if assigned.contains_key(&worker_entity) {
@@ -74,6 +76,7 @@ pub fn plate_place_system(
                 || taking_out.is_some()
                 || placing.is_some()
                 || cutting.is_some()
+                || cooking.is_some()
             {
                 continue;
             }
@@ -107,6 +110,7 @@ pub fn plate_place_system(
         _,
         placing,
         _cutting,
+        _cooking,
     ) in worker_query.iter_mut()
     {
         let (plate_entity, ingredient_entity) = match placing {

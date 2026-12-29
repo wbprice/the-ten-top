@@ -2,7 +2,7 @@ use crate::common::{Dimensions, Movement, Position};
 use crate::cutting_board::CuttingBoard;
 use crate::ingredient::{Ingredient, IngredientKind, ingredient_color, spawn_ingredient_top_layer};
 use crate::trash_can::TakingOut;
-use crate::worker::{Carrying, Cleaning, Cutting, Delivery, Placing, Serving, Worker};
+use crate::worker::{Carrying, Cleaning, Cooking, Cutting, Delivery, Placing, Serving, Worker};
 use crate::workstation::{WorkStation, is_in_front, station_front_spot};
 use bevy::prelude::*;
 use std::collections::HashMap;
@@ -30,6 +30,7 @@ pub fn cutting_exchange_system(
         Option<&TakingOut>,
         Option<&Placing>,
         Option<&Cutting>,
+        Option<&Cooking>,
     )>,
     ingredient_query: Query<&Ingredient>,
 ) {
@@ -51,6 +52,7 @@ pub fn cutting_exchange_system(
             taking_out,
             placing,
             cutting,
+            cooking,
         ) in worker_query.iter_mut()
         {
             if assigned.contains_key(&worker_entity) {
@@ -69,6 +71,7 @@ pub fn cutting_exchange_system(
                 || taking_out.is_some()
                 || placing.is_some()
                 || cutting.is_some()
+                || cooking.is_some()
             {
                 continue;
             }
@@ -86,8 +89,20 @@ pub fn cutting_exchange_system(
     // one (`Cutting` already flushed) who are in front of the
     // board. Exchange on arrival; cancel if the ingredient or
     // board is gone.
-    for (worker_entity, mut worker, mut movement, worker_pos, _carrying, _, _, _, _, _, cutting) in
-        worker_query.iter_mut()
+    for (
+        worker_entity,
+        mut worker,
+        mut movement,
+        worker_pos,
+        _carrying,
+        _,
+        _,
+        _,
+        _,
+        _,
+        cutting,
+        _cooking,
+    ) in worker_query.iter_mut()
     {
         let (board_entity, ingredient_entity) = match cutting {
             Some(c) => (c.board, c.ingredient),

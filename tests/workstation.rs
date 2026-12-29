@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use ten_top::common::{Dimensions, Movement, Position, Role};
 use ten_top::cooler::Cooler;
 use ten_top::cutting_board::CuttingBoard;
+use ten_top::griddle::Griddle;
 use ten_top::plate::Plate;
 use ten_top::register::Register;
 use ten_top::worker::Worker;
@@ -139,9 +140,10 @@ fn test_corner_and_overshoot() {
     ));
 }
 
-/// The scene's three work stations are the cooler, the cutting board,
-/// and the plate (spec 044), all facing South; the register and every
-/// other entity carry no component (spec 043).
+/// The scene's four work stations are the cooler, the cutting board,
+/// the plate (spec 044), and the griddle (spec 046), all facing
+/// South; the register and every other entity carry no component
+/// (spec 043).
 #[test]
 fn test_workstation_component_presence() {
     let mut app = harness::build_app();
@@ -153,28 +155,34 @@ fn test_workstation_component_presence() {
         Option<&Cooler>,
         Option<&CuttingBoard>,
         Option<&Plate>,
+        Option<&Griddle>,
     )>();
     let stations: Vec<_> = q.iter(app.world()).collect();
     assert_eq!(
         stations.len(),
-        3,
-        "the cooler, the cutting board, and the plate are the work stations"
+        4,
+        "the cooler, the cutting board, the plate, and the griddle are the work stations"
     );
     let cooler_station = stations
         .iter()
-        .find(|(_, cooler, _, _)| cooler.is_some())
+        .find(|(_, cooler, _, _, _)| cooler.is_some())
         .expect("the cooler is a work station");
     let board_station = stations
         .iter()
-        .find(|(_, _, board, _)| board.is_some())
+        .find(|(_, _, board, _, _)| board.is_some())
         .expect("the cutting board is a work station");
     let plate_station = stations
         .iter()
-        .find(|(_, _, _, plate)| plate.is_some())
+        .find(|(_, _, _, plate, _)| plate.is_some())
         .expect("the plate is a work station");
+    let griddle_station = stations
+        .iter()
+        .find(|(_, _, _, _, griddle)| griddle.is_some())
+        .expect("the griddle is a work station");
     assert_eq!(cooler_station.0.side, WorkStationSide::South);
     assert_eq!(board_station.0.side, WorkStationSide::South);
     assert_eq!(plate_station.0.side, WorkStationSide::South);
+    assert_eq!(griddle_station.0.side, WorkStationSide::South);
 
     // Service points are not work stations.
     let mut reg = app.world_mut().query::<(&Register, &WorkStation)>();

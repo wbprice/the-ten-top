@@ -7,7 +7,7 @@ use crate::mess::Mess;
 use crate::patron::{DiningTimer, FoodRequest, MealChoice, MealChoiceKind, Patron, PatronState};
 use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
 use crate::register::WaitingQueue;
-use crate::worker::{Carrying, Cleaning, Cutting, Delivery, Placing, Serving, Worker};
+use crate::worker::{Carrying, Cleaning, Cooking, Cutting, Delivery, Placing, Serving, Worker};
 use crate::workstation::{WorkStation, WorkStationSide, station_front_spot};
 use bevy::prelude::*;
 use rand::Rng;
@@ -52,6 +52,7 @@ pub fn worker_delivery_system(
         Option<&crate::trash_can::TakingOut>,
         Option<&Placing>,
         Option<&Cutting>,
+        Option<&Cooking>,
     )>,
     mut register_query: Query<(&mut WaitingQueue,)>,
     food_query: Query<(Entity, &Food, &Position)>,
@@ -61,7 +62,7 @@ pub fn worker_delivery_system(
     // deferred insert, or an earlier assignment this run).
     let mut claimed: std::collections::HashSet<Entity> = worker_query
         .iter()
-        .filter_map(|(_, _, _, _, delivery, _, _, _)| delivery.as_ref().map(|d| d.food))
+        .filter_map(|(_, _, _, _, delivery, _, _, _, _)| delivery.as_ref().map(|d| d.food))
         .collect();
 
     for (
@@ -73,9 +74,10 @@ pub fn worker_delivery_system(
         taking_out,
         placing,
         cutting,
+        cooking,
     ) in worker_query.iter_mut()
     {
-        if taking_out.is_some() || placing.is_some() || cutting.is_some() {
+        if taking_out.is_some() || placing.is_some() || cutting.is_some() || cooking.is_some() {
             continue;
         }
         if delivery.is_some() {
@@ -217,6 +219,7 @@ pub fn worker_cleaning_system(
         Option<&Cleaning>,
         Option<&Placing>,
         Option<&Cutting>,
+        Option<&Cooking>,
     )>,
     mut mess_query: Query<(Entity, &mut Mess, &Position)>,
 ) {
@@ -230,6 +233,7 @@ pub fn worker_cleaning_system(
         cleaning,
         placing,
         cutting,
+        cooking,
     ) in worker_query.iter_mut()
     {
         if cleaning.is_some() {
@@ -252,6 +256,7 @@ pub fn worker_cleaning_system(
             && serving.is_none()
             && placing.is_none()
             && cutting.is_none()
+            && cooking.is_none()
         {
             // Assign the oldest unclaimed mess (iteration order = spawn
             // order). Only claim one mess per worker per frame.
@@ -286,6 +291,7 @@ pub fn worker_take_out_system(
         Option<&Cleaning>,
         Option<&Placing>,
         Option<&Cutting>,
+        Option<&Cooking>,
         Option<&mut crate::trash_can::TakingOut>,
     )>,
 ) {
@@ -301,7 +307,7 @@ pub fn worker_take_out_system(
     // One take-out at a time: skip assignment if one is already in flight.
     let any_taking_out = worker_query
         .iter()
-        .any(|(_, _, _, _, _, _, _, _, _, taking_out)| taking_out.is_some());
+        .any(|(_, _, _, _, _, _, _, _, _, _, taking_out)| taking_out.is_some());
 
     for (
         worker_ent,
@@ -313,6 +319,7 @@ pub fn worker_take_out_system(
         cleaning,
         placing,
         cutting,
+        cooking,
         taking_out,
     ) in worker_query.iter_mut()
     {
@@ -358,6 +365,7 @@ pub fn worker_take_out_system(
             && cleaning.is_none()
             && placing.is_none()
             && cutting.is_none()
+            && cooking.is_none()
         {
             let mut rng = rand::thread_rng();
             worker.is_busy = true;
@@ -406,6 +414,7 @@ pub fn worker_idle_system(
             Option<&Carrying>,
             Option<&Placing>,
             Option<&Cutting>,
+            Option<&Cooking>,
         ),
         With<Worker>,
     >,
@@ -464,6 +473,7 @@ pub fn worker_idle_system(
         carrying,
         placing,
         cutting,
+        cooking,
     ) in worker_query.iter_mut()
     {
         if worker.is_busy
@@ -476,6 +486,7 @@ pub fn worker_idle_system(
             || carrying.is_some()
             || placing.is_some()
             || cutting.is_some()
+            || cooking.is_some()
         {
             continue;
         }
@@ -601,6 +612,7 @@ impl Plugin for WorkerPlugin {
             .register_type::<Delivery>()
             .register_type::<Placing>()
             .register_type::<Cutting>()
+            .register_type::<Cooking>()
             .register_type::<Carrying>()
             .add_systems(
                 Update,
