@@ -49,8 +49,18 @@ pub fn cooler_pull_system(
     };
     let cooler_pos = Vec2::new(cooler_pos.x, cooler_pos.y);
 
-    for (entity, pos, worker, delivery, serving, cleaning, taking_out, carrying, placing) in
-        worker_query.iter()
+    for (
+        entity,
+        pos,
+        worker,
+        delivery,
+        serving,
+        cleaning,
+        taking_out,
+        carrying,
+        placing,
+        cutting,
+    ) in worker_query.iter()
     {
         // Busy gates mirror `worker_idle_system`: a worker with a
         // task component or `is_busy` set does not pull.

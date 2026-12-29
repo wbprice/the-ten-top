@@ -64,8 +64,16 @@ pub fn worker_delivery_system(
         .filter_map(|(_, _, _, _, delivery, _, _, _)| delivery.as_ref().map(|d| d.food))
         .collect();
 
-    for (worker_ent, mut worker, mut movement, worker_pos, delivery, taking_out, placing) in
-        worker_query.iter_mut()
+    for (
+        worker_ent,
+        mut worker,
+        mut movement,
+        worker_pos,
+        delivery,
+        taking_out,
+        placing,
+        cutting,
+    ) in worker_query.iter_mut()
     {
         if taking_out.is_some() || placing.is_some() || cutting.is_some() {
             continue;
