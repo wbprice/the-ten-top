@@ -7,11 +7,11 @@
 mod harness;
 
 use bevy::prelude::*;
-use ten_top::cooler::Cooler;
 use ten_top::common::{Dimensions, Movement, Position, Role};
-use ten_top::worker::Worker;
+use ten_top::cooler::Cooler;
 use ten_top::cutting_board::CuttingBoard;
 use ten_top::register::Register;
+use ten_top::worker::Worker;
 use ten_top::workstation::{WorkStation, WorkStationSide, is_in_front, station_front_spot};
 
 /// A 64x64 station, centered at the origin (pure-geometry cases).
@@ -147,8 +147,9 @@ fn test_workstation_component_presence() {
     harness::spawn_scene(&mut app);
     harness::enter_level_one(&mut app);
 
-    let mut q =
-        app.world_mut().query::<(&WorkStation, Option<&Cooler>, Option<&CuttingBoard>)>();
+    let mut q = app
+        .world_mut()
+        .query::<(&WorkStation, Option<&Cooler>, Option<&CuttingBoard>)>();
     let stations: Vec<_> = q.iter(app.world()).collect();
     assert_eq!(
         stations.len(),
@@ -183,9 +184,14 @@ fn test_idle_targets_cutting_board_front() {
     // A cutting board and one idle worker; nothing else in the world.
     app.world_mut().spawn((
         Position { x: 256.0, y: 200.0 },
-        Dimensions { width: 64.0, height: 64.0 },
+        Dimensions {
+            width: 64.0,
+            height: 64.0,
+        },
         CuttingBoard::default(),
-        WorkStation { side: WorkStationSide::South },
+        WorkStation {
+            side: WorkStationSide::South,
+        },
     ));
     let worker = app
         .world_mut()
@@ -208,7 +214,10 @@ fn test_idle_targets_cutting_board_front() {
 
     let front = station_front_spot(
         Vec2::new(256.0, 200.0),
-        &Dimensions { width: 64.0, height: 64.0 },
+        &Dimensions {
+            width: 64.0,
+            height: 64.0,
+        },
         WorkStationSide::South,
     );
     assert_eq!(

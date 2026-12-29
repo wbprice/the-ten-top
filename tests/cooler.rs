@@ -12,8 +12,8 @@ use ten_top::cooler::Cooler;
 use ten_top::day::{DayClock, DayPhase};
 use ten_top::ingredient::{Ingredient, IngredientKind};
 use ten_top::patron::Patron;
-use ten_top::workstation::{WorkStation, WorkStationSide};
 use ten_top::worker::{Carrying, Delivery, Worker};
+use ten_top::workstation::{WorkStation, WorkStationSide};
 
 /// Cooler geometry fixed by spec 042.
 const COOLER_X: f32 = 384.0;
@@ -49,7 +49,9 @@ fn spawn_cooler(app: &mut App, stock: Vec<(IngredientKind, u32)>) -> Entity {
                 height: COOLER_SIZE,
             },
             Cooler { stock },
-            WorkStation { side: WorkStationSide::South },
+            WorkStation {
+                side: WorkStationSide::South,
+            },
         ))
         .id()
 }

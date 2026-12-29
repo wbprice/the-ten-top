@@ -399,11 +399,7 @@ pub fn worker_idle_system(
         ));
     }
     for (pos, dims, ws) in work_station_query.iter() {
-        stations.push(station_front_spot(
-            Vec2::new(pos.x, pos.y),
-            dims,
-            ws.side,
-        ));
+        stations.push(station_front_spot(Vec2::new(pos.x, pos.y), dims, ws.side));
     }
     for (pos, dims) in food_spawner_query.iter() {
         stations.push(station_front_spot(

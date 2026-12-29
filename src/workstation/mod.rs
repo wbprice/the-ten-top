@@ -10,7 +10,8 @@ pub struct WorkStationPlugin;
 
 impl Plugin for WorkStationPlugin {
     fn build(&self, app: &mut App) {
-        app.register_type::<WorkStation>().register_type::<WorkStationSide>();
+        app.register_type::<WorkStation>()
+            .register_type::<WorkStationSide>();
     }
 }
 

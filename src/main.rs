@@ -223,7 +223,9 @@ pub fn spawn_initial_scene(
             height: 64.0,
         },
         cutting_board::CuttingBoard::default(),
-        WorkStation { side: WorkStationSide::South },
+        WorkStation {
+            side: WorkStationSide::South,
+        },
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.8, 0.5, 0.3, 1.0)))),
         Transform::from_xyz(256.0, 200.0, 0.0),
@@ -238,7 +240,9 @@ pub fn spawn_initial_scene(
             height: 64.0,
         },
         cooler::Cooler::default(),
-        WorkStation { side: WorkStationSide::South },
+        WorkStation {
+            side: WorkStationSide::South,
+        },
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::srgb(0.35, 0.55, 0.75))),
         Transform::from_xyz(384.0, 200.0, 0.0),
