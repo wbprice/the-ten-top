@@ -31,6 +31,7 @@ use ten_top::day::systems::{
 use ten_top::day::{self, ContinueRequest, DayClock, DayLedger, DayPhase};
 use ten_top::food;
 use ten_top::game_state::{GameStates, MessSpawnChance, Money, PatronSpawnerTimer};
+use ten_top::griddle;
 use ten_top::ingredient;
 use ten_top::mess;
 use ten_top::patron;

@@ -7,6 +7,7 @@ pub mod cutting_board;
 pub mod day;
 pub mod food;
 pub mod game_state;
+pub mod griddle;
 pub mod ingredient;
 pub mod mess;
 pub mod patron;

@@ -6,6 +6,7 @@ mod cutting_board;
 mod day;
 mod food;
 mod game_state;
+mod griddle;
 mod ingredient;
 mod mess;
 mod patron;
