@@ -83,6 +83,7 @@ pub fn build_app() -> App {
         .register_type::<WorkStationSide>()
         .register_type::<worker::Carrying>()
         .register_type::<worker::Placing>()
+        .register_type::<worker::Cutting>()
         .register_type::<table::Table>()
         .register_type::<table::Seated>()
         .register_type::<NavGrid>()
@@ -192,6 +193,9 @@ pub fn register_systems(app: &mut App) {
                     .run_if(in_state(GameStates::LevelOne))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 cooler::systems::cooler_pull_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+                ten_top::cutting_board::systems::cutting_exchange_system
                     .run_if(in_state(GameStates::LevelOne))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 ten_top::plate::systems::plate_place_system

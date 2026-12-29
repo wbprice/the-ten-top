@@ -54,8 +54,8 @@
   - [x] The plate entity takes over the current cutting board functionality of combining ingredients to make dishes
   - [x] When multiple ingredients are placed on the cupboard that correspond to a given food item, the ingredients are despawned and the food item is created
   - e.g. cooked hamburger patty + sliced tomato + bun => hamburger
-- [ ] A cutting board work station is implemented 
-  - [ ] The cutting board work station allows a worker to exchange tomatoes for sliced tomatoes
+- [x] A cutting board work station is implemented
+  - [x] The cutting board work station allows a worker to exchange tomatoes for sliced tomatoes
 - [ ] A griddle work station is implemented
   - [ ] The griddle work station allows a worker to exchange a hamburger patty for a cooked hamburger patty
 - [ ] A concept of a movable entity is established
