@@ -386,10 +386,7 @@ pub fn worker_idle_system(
         (&Position, &crate::common::Dimensions),
         With<crate::ingredient::IngredientSpawner>,
     >,
-    cooler_query: Query<
-        (&Position, &crate::common::Dimensions),
-        With<crate::cooler::Cooler>,
-    >,
+    cooler_query: Query<(&Position, &crate::common::Dimensions), With<crate::cooler::Cooler>>,
 ) {
     // Collect front-of-station standing spots in priority order.
     // `home` is always available as a fallback.
@@ -533,9 +530,7 @@ pub fn worker_carry_sync_system(
     let carrying: Vec<(Vec2, Entity)> = set
         .p2()
         .iter()
-        .map(|(worker_pos, carrying)| {
-            (Vec2::new(worker_pos.x, worker_pos.y), carrying.ingredient)
-        })
+        .map(|(worker_pos, carrying)| (Vec2::new(worker_pos.x, worker_pos.y), carrying.ingredient))
         .collect();
 
     for (worker_pos, ingredient_ent) in carrying {

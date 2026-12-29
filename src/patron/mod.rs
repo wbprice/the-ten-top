@@ -93,5 +93,3 @@ pub struct OrderTimer(pub Timer);
 pub struct QueueVariance {
     pub offset: Vec2,
 }
-
-

@@ -96,7 +96,7 @@ follow the precedents in `tests/spawners.rs` and
   advance the day, stock is `[(Patty, 50)]` again. | Test:
   `test_day_advance_restores_stock` | Verify:
   `cargo test --test cooler test_day_advance_restores_stock`.
-- [ ] Task 12: `BACKLOG.md` — check off "A cooler entity is implemented"
+- [x] Task 12: `BACKLOG.md` — check off "A cooler entity is implemented"
   and its three sub-items. | Test: — | Verify:
   `rg -n "\[.\] A cooler|\[.\] (The cooler|Workers need)" BACKLOG.md`
   shows every cooler line `[x]`.

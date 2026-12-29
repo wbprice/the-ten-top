@@ -1,6 +1,6 @@
-use bevy::prelude::*;
 use crate::common::Role;
 use crate::patron::Craving;
+use bevy::prelude::*;
 
 pub mod systems;
 
@@ -40,5 +40,3 @@ pub struct Serving {
 pub struct Carrying {
     pub ingredient: Entity,
 }
-
-

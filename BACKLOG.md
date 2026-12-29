@@ -42,10 +42,10 @@
   - [x] The user is prompted to press a button to continue
   - [x] The text in the interstitial (the previous day and expenses information) is replaced by "Day N+1"
   - [x] The screen fades-in and the work day starts
-- [ ] A cooler entity is implemented
-  - [ ] The cooler contains different categories of ingredients that require cooling in bulk (e.g. 50x meat, 50x vegetables)
-  - [ ] Initially, the cooler only contains ingredients that are required to make hamburgers (patties)
-  - [ ] Workers need to in front of the cooler to pull ingredients out of the cooler
+- [x] A cooler entity is implemented
+  - [x] The cooler contains different categories of ingredients that require cooling in bulk (e.g. 50x meat, 50x vegetables)
+  - [x] Initially, the cooler only contains ingredients that are required to make hamburgers (patties)
+  - [x] Workers need to in front of the cooler to pull ingredients out of the cooler
 - [ ] A concept of a work station is established:
   - [ ] Every work station requires a worker to stand in front of it to interact with it
   - [ ] In general, work stations are for exchanging a raw ingredient with some processed ingredient
@@ -58,3 +58,11 @@
   - [ ] The cutting board work station allows a worker to exchange tomatoes for sliced tomatoes
 - [ ] A griddle work station is implemented
   - [ ] The griddle work station allows a worker to exchange a hamburger patty for a cooked hamburger patty
+- [ ] A concept of a movable entity is established
+  - Moveable entities are typically furniture and work stations.
+  - Moveable entities slot into 32x32 pixel spaces
+  - Moveable entities can take up more than one 32x32 pixel space
+  - [ ] Moveable entities can be moved by clicking and dragging
+  - [ ] When a moveable entity is picked up, a solid shape repesenting the moveable entity follows the cursor
+  - [ ] On release, the moveable entity movess to the cursor location
+  - [ ] Initially, only tables are moveable

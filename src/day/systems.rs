@@ -525,17 +525,8 @@ pub fn day_close_workers_system(
     if *phase != DayPhase::Closing {
         return;
     }
-    for (
-        entity,
-        worker,
-        mut movement,
-        pos,
-        delivery,
-        serving,
-        cleaning,
-        taking_out,
-        carrying,
-    ) in worker_query.iter_mut()
+    for (entity, worker, mut movement, pos, delivery, serving, cleaning, taking_out, carrying) in
+        worker_query.iter_mut()
     {
         if delivery.is_some() {
             commands.entity(entity).remove::<Delivery>();

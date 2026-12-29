@@ -94,7 +94,11 @@ fn test_food_spawner_blocks_when_food_on_spawner() {
     )));
     app.add_systems(Update, ten_top::food::systems::food_spawner_system);
     app.update();
-    assert_eq!(count_food(&mut app), 1, "food already on spawner blocks spawn");
+    assert_eq!(
+        count_food(&mut app),
+        1,
+        "food already on spawner blocks spawn"
+    );
 }
 
 #[test]
@@ -110,7 +114,11 @@ fn test_food_spawner_allows_when_food_carried_off_spawner() {
     )));
     app.add_systems(Update, ten_top::food::systems::food_spawner_system);
     app.update();
-    assert_eq!(count_food(&mut app), 2, "spawner should spawn when previous food is carried off");
+    assert_eq!(
+        count_food(&mut app),
+        2,
+        "spawner should spawn when previous food is carried off"
+    );
 }
 
 #[test]
@@ -122,9 +130,16 @@ fn test_ingredient_spawner_blocks_when_ingredient_on_spawner() {
         0.0,
         TimerMode::Repeating,
     )));
-    app.add_systems(Update, ten_top::ingredient::systems::ingredient_spawner_system);
+    app.add_systems(
+        Update,
+        ten_top::ingredient::systems::ingredient_spawner_system,
+    );
     app.update();
-    assert_eq!(count_ingredients(&mut app), 1, "ingredient on spawner blocks spawn");
+    assert_eq!(
+        count_ingredients(&mut app),
+        1,
+        "ingredient on spawner blocks spawn"
+    );
 }
 
 #[test]
@@ -137,7 +152,14 @@ fn test_ingredient_spawner_allows_when_ingredient_off_spawner() {
         0.0,
         TimerMode::Repeating,
     )));
-    app.add_systems(Update, ten_top::ingredient::systems::ingredient_spawner_system);
+    app.add_systems(
+        Update,
+        ten_top::ingredient::systems::ingredient_spawner_system,
+    );
     app.update();
-    assert_eq!(count_ingredients(&mut app), 2, "spawner should spawn when previous ingredient is off the spawner");
+    assert_eq!(
+        count_ingredients(&mut app),
+        2,
+        "spawner should spawn when previous ingredient is off the spawner"
+    );
 }

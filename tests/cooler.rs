@@ -10,8 +10,8 @@ use ten_top::common::nav::{NavGrid, Path, compute_path};
 use ten_top::common::{Dimensions, Movement, Position, Role};
 use ten_top::cooler::Cooler;
 use ten_top::day::{DayClock, DayPhase};
-use ten_top::patron::Patron;
 use ten_top::ingredient::{Ingredient, IngredientKind};
+use ten_top::patron::Patron;
 use ten_top::worker::{Carrying, Delivery, Worker};
 
 /// Cooler geometry fixed by spec 042.
@@ -22,11 +22,7 @@ const COOLER_SIZE: f32 = 64.0;
 /// Stock of the scene's single cooler.
 fn stock_of(app: &mut App) -> Vec<(IngredientKind, u32)> {
     let mut q = app.world_mut().query::<&Cooler>();
-    q.iter(app.world())
-        .next()
-        .expect("a cooler")
-        .stock
-        .clone()
+    q.iter(app.world()).next().expect("a cooler").stock.clone()
 }
 
 /// The first worker in the world.
@@ -127,19 +123,19 @@ fn test_busy_workers_no_pull() {
         let food = app.world_mut().spawn_empty().id();
         let patron = app.world_mut().spawn_empty().id();
         let w = spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y - 32.0);
-        app.world_mut()
-            .entity_mut(w)
-            .insert(Delivery {
-                food,
-                patron,
-                carried: false,
-            });
+        app.world_mut().entity_mut(w).insert(Delivery {
+            food,
+            patron,
+            carried: false,
+        });
     }
     // Worker already carrying: holds Carrying.
     {
         let ingredient = app.world_mut().spawn_empty().id();
         let w = spawn_worker(&mut app, COOLER_X + 10.0, COOLER_EDGE_Y - 32.0);
-        app.world_mut().entity_mut(w).insert(Carrying { ingredient });
+        app.world_mut()
+            .entity_mut(w)
+            .insert(Carrying { ingredient });
     }
     app.add_systems(Update, ten_top::cooler::systems::cooler_pull_system);
     harness::step(&mut app);
@@ -209,9 +205,7 @@ fn test_cooler_blocks_nav() {
         .get::<Path>(walker)
         .expect("the route should detour around the cooler, not be cleared");
     assert!(
-        path.waypoints
-            .iter()
-            .any(|w| (w.x - COOLER_X).abs() > 1.0),
+        path.waypoints.iter().any(|w| (w.x - COOLER_X).abs() > 1.0),
         "waypoints should bend around the cooler"
     );
 }

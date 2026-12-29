@@ -285,12 +285,10 @@ fn test_take_out_resets_only_when_adjacent() {
     harness::enter_level_one(&mut app);
     spawn_can(&mut app);
     let worker = spawn_worker(&mut app, CAN_POS.0, CAN_POS.1, Vec2::new(-100.0, 100.0));
-    app.world_mut()
-        .entity_mut(worker)
-        .insert(TakingOut {
-            phase: TakingOutPhase::ToCan,
-            wait: Timer::from_seconds(3.0, TimerMode::Once),
-        });
+    app.world_mut().entity_mut(worker).insert(TakingOut {
+        phase: TakingOutPhase::ToCan,
+        wait: Timer::from_seconds(3.0, TimerMode::Once),
+    });
     app.add_systems(Update, worker_systems::worker_take_out_system);
     app.update();
     assert_eq!(level(&app), 0, "adjacent pickup resets the level");
@@ -304,13 +302,16 @@ fn test_take_out_resets_only_when_adjacent() {
     set_level(&mut app, 100);
     harness::enter_level_one(&mut app);
     spawn_can(&mut app);
-    let worker = spawn_worker(&mut app, CAN_POS.0 + 10.0, CAN_POS.1, Vec2::new(-100.0, 100.0));
-    app.world_mut()
-        .entity_mut(worker)
-        .insert(TakingOut {
-            phase: TakingOutPhase::ToCan,
-            wait: Timer::from_seconds(3.0, TimerMode::Once),
-        });
+    let worker = spawn_worker(
+        &mut app,
+        CAN_POS.0 + 10.0,
+        CAN_POS.1,
+        Vec2::new(-100.0, 100.0),
+    );
+    app.world_mut().entity_mut(worker).insert(TakingOut {
+        phase: TakingOutPhase::ToCan,
+        wait: Timer::from_seconds(3.0, TimerMode::Once),
+    });
     app.add_systems(Update, worker_systems::worker_take_out_system);
     app.update();
     assert_eq!(level(&app), 100, "no reset until adjacent");

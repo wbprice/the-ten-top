@@ -62,7 +62,11 @@ pub const RECIPES: &[Recipe] = &[
 #[allow(dead_code)]
 pub fn match_recipe(contents: &mut Vec<IngredientKind>) -> Option<Craving> {
     for recipe in RECIPES {
-        if !recipe.ingredients.iter().all(|need| contents.contains(need)) {
+        if !recipe
+            .ingredients
+            .iter()
+            .all(|need| contents.contains(need))
+        {
             continue;
         }
         // Consume one occurrence of each required ingredient.

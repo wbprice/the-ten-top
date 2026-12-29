@@ -2,9 +2,7 @@ use crate::common::{Dimensions, Position};
 use crate::cooler::Cooler;
 use crate::day::DayPhase;
 use crate::game_state::GameStates;
-use crate::ingredient::{
-    Ingredient, ingredient_color, spawn_ingredient_top_layer,
-};
+use crate::ingredient::{Ingredient, ingredient_color, spawn_ingredient_top_layer};
 use crate::trash_can::TakingOut;
 use crate::worker::{Carrying, Cleaning, Delivery, Serving, Worker};
 use bevy::prelude::*;
@@ -78,8 +76,7 @@ pub fn cooler_pull_system(
             continue;
         }
         // "In front of": within 32px (inclusive) of the bottom edge.
-        if dist_to_bottom_edge(Vec2::new(pos.x, pos.y), cooler_pos, cooler_dims)
-            > IN_FRONT_MAX_DIST
+        if dist_to_bottom_edge(Vec2::new(pos.x, pos.y), cooler_pos, cooler_dims) > IN_FRONT_MAX_DIST
         {
             continue;
         }
@@ -98,10 +95,7 @@ pub fn cooler_pull_system(
         // carry sync keeps it glued to the worker from here on.
         let ingredient_id = commands
             .spawn((
-                Position {
-                    x: pos.x,
-                    y: pos.y,
-                },
+                Position { x: pos.x, y: pos.y },
                 Dimensions {
                     width: 32.0,
                     height: 32.0,
@@ -115,7 +109,9 @@ pub fn cooler_pull_system(
         commands.entity(ingredient_id).with_children(|parent| {
             spawn_ingredient_top_layer(parent, kind, &mut mesh_assets, &mut material_assets);
         });
-        commands.entity(entity).insert(Carrying { ingredient: ingredient_id });
+        commands.entity(entity).insert(Carrying {
+            ingredient: ingredient_id,
+        });
     }
 }
 
@@ -125,12 +121,11 @@ pub struct CoolerPlugin;
 
 impl Plugin for CoolerPlugin {
     fn build(&self, app: &mut App) {
-        app.register_type::<Cooler>()
-            .add_systems(
-                Update,
-                cooler_pull_system
-                    .run_if(in_state(GameStates::LevelOne))
-                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
-            );
+        app.register_type::<Cooler>().add_systems(
+            Update,
+            cooler_pull_system
+                .run_if(in_state(GameStates::LevelOne))
+                .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+        );
     }
 }
