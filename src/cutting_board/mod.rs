@@ -1,13 +1,22 @@
 use crate::ingredient::IngredientKind;
 use bevy::prelude::*;
 
+pub mod systems;
+
 /// Registers the cutting board component. The board entity is
 /// spawned by `spawn_initial_scene` in `main.rs`.
 pub struct CuttingBoardPlugin;
 
 impl Plugin for CuttingBoardPlugin {
     fn build(&self, app: &mut App) {
-        app.register_type::<CuttingBoard>();
+        app.register_type::<CuttingBoard>().add_systems(
+            Update,
+            systems::cutting_exchange_system
+                .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                .run_if(resource_equals::<crate::day::DayPhase>(
+                    crate::day::DayPhase::Open,
+                )),
+        );
     }
 }
 

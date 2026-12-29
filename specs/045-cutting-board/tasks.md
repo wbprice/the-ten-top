@@ -5,7 +5,7 @@ behavior is testable (Task 2 is a stub enabler so Task 3's tests
 compile red). Scene-test helpers follow `tests/plate.rs`
 (`harness::build_app`, direct entity spawns).
 
-- [ ] Task 1: `src/worker/mod.rs`, `src/worker/systems.rs`,
+- [x] Task 1: `src/worker/mod.rs`, `src/worker/systems.rs`,
   `src/day/systems.rs`, `src/cooler/systems.rs`,
   `src/patron/systems.rs`, `src/plate/systems.rs`,
   `tests/harness.rs` — `Cutting { board: Entity, ingredient:
@@ -16,14 +16,14 @@ compile red). Scene-test helpers follow `tests/plate.rs`
   `register_type::<Cutting>()` in `WorkerPlugin` + harness.
   | Test: — (gate enabler) | Verify: `cargo check` and
   `cargo test --test cooler`.
-- [ ] Task 2: `src/cutting_board/systems.rs` (new),
+- [x] Task 2: `src/cutting_board/systems.rs` (new),
   `src/cutting_board/mod.rs`, `tests/harness.rs` — stub
   `cutting_exchange_system` (no-op); `CuttingBoardPlugin`
   registers it (LevelOne + Open) and `pub mod systems;` is
   declared; harness `register_systems` runs it after
   `cooler_pull_system`, before `plate_place_system`.
   | Test: — (stub enabler) | Verify: `cargo check`.
-- [ ] Task 3: `tests/cutting_board.rs` (new) — harness tests
+- [x] Task 3: `tests/cutting_board.rs` (new) — harness tests
   (system added ungated, as in `tests/plate.rs`):
   `test_exchange_assignment` (worker carrying `Tomato` away
   from the board: `Cutting` inserted, `is_busy` true, target
@@ -36,7 +36,7 @@ compile red). Scene-test helpers follow `tests/plate.rs`
   (`day_close_workers_system` removes `Cutting`).
   Must fail first (stub does nothing). | Test: the four named
   tests | Verify: `cargo test --test cutting_board` (red).
-- [ ] Task 4: `src/cutting_board/systems.rs` — implement
+- [x] Task 4: `src/cutting_board/systems.rs` — implement
   `cutting_exchange_system`: assignment (free `Carrying`
   worker with a `Tomato` ingredient, no other task, board not
   already assigned → `is_busy`, `Movement.target` = front
@@ -48,7 +48,7 @@ compile red). Scene-test helpers follow `tests/plate.rs`
   replace `Carrying`, remove `Cutting`, `is_busy = false`,
   target `home`. Non-`Tomato` kinds are never assigned.
   | Test: Task 3 tests | Verify: `cargo test --test cutting_board`.
-- [ ] Task 5: `BACKLOG.md` — check off "A cutting board work
+- [x] Task 5: `BACKLOG.md` — check off "A cutting board work
   station is implemented" and its sub-item. | Test: — |
   Verify: `grep -n -E '\[.\] (A cutting board|The cutting board)'
   BACKLOG.md` shows every line `[x]`.

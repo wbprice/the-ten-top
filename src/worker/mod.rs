@@ -35,6 +35,19 @@ pub struct Placing {
     pub ingredient: Entity,
 }
 
+/// A worker exchanging a carried `Tomato` for a `SlicedTomato` at
+/// the cutting board (spec 045). Inserted by
+/// `cutting_board::systems::cutting_exchange_system`; the worker
+/// walks to the board's front spot and the exchange runs on
+/// arrival. Removed by the cutting-board system on exchange, and
+/// by `day_close_workers_system` at day close. Gates every other
+/// task assignment the same way the other task components do.
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Cutting {
+    pub board: Entity,
+    pub ingredient: Entity,
+}
+
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Serving {
     pub patron: Entity,

@@ -521,6 +521,7 @@ pub fn day_close_workers_system(
         Option<&TakingOut>,
         Option<&Carrying>,
         Option<&crate::worker::Placing>,
+        Option<&crate::worker::Cutting>,
     )>,
 ) {
     if *phase != DayPhase::Closing {
@@ -537,6 +538,7 @@ pub fn day_close_workers_system(
         taking_out,
         carrying,
         placing,
+        cutting,
     ) in worker_query.iter_mut()
     {
         if delivery.is_some() {
@@ -558,6 +560,9 @@ pub fn day_close_workers_system(
         }
         if placing.is_some() {
             commands.entity(entity).remove::<crate::worker::Placing>();
+        }
+        if cutting.is_some() {
+            commands.entity(entity).remove::<crate::worker::Cutting>();
         }
         // Only assign a home target while the worker is still
         // travelling there. Assigning every frame would undo the
