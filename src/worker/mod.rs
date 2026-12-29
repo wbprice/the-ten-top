@@ -48,6 +48,19 @@ pub struct Cutting {
     pub ingredient: Entity,
 }
 
+/// A worker exchanging a carried `Patty` for a `CookedPatty` at the
+/// griddle (spec 046). Inserted by
+/// `griddle::systems::griddle_exchange_system`; the worker walks to
+/// the griddle's front spot and the exchange runs on arrival.
+/// Removed by the griddle system on exchange, and by
+/// `day_close_workers_system` at day close. Gates every other task
+/// assignment the same way the other task components do.
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct Cooking {
+    pub griddle: Entity,
+    pub ingredient: Entity,
+}
+
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Serving {
     pub patron: Entity,

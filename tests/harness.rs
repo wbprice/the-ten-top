@@ -77,6 +77,7 @@ pub fn build_app() -> App {
         .register_type::<ingredient::Ingredient>()
         .register_type::<ingredient::IngredientSpawner>()
         .register_type::<cutting_board::CuttingBoard>()
+        .register_type::<griddle::Griddle>()
         .register_type::<plate::Plate>()
         .register_type::<cooler::Cooler>()
         .register_type::<WorkStation>()
@@ -84,6 +85,7 @@ pub fn build_app() -> App {
         .register_type::<worker::Carrying>()
         .register_type::<worker::Placing>()
         .register_type::<worker::Cutting>()
+        .register_type::<worker::Cooking>()
         .register_type::<table::Table>()
         .register_type::<table::Seated>()
         .register_type::<NavGrid>()
@@ -196,6 +198,9 @@ pub fn register_systems(app: &mut App) {
                     .run_if(in_state(GameStates::LevelOne))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 ten_top::cutting_board::systems::cutting_exchange_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+                ten_top::griddle::systems::griddle_exchange_system
                     .run_if(in_state(GameStates::LevelOne))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 ten_top::plate::systems::plate_place_system
@@ -499,6 +504,23 @@ fn spawn_scene_system(
         Mesh2d(mesh_assets.add(Circle::new(16.0))),
         MeshMaterial2d(material_assets.add(Color::srgb(0.92, 0.92, 0.92))),
         Transform::from_xyz(512.0, 200.0, 0.0),
+    ));
+
+    // Griddle beside the Plate (spec 046 mirror of main.rs): 64x64
+    // at (640, 200), distinct from the cutting board at (256, 200).
+    commands.spawn((
+        Position { x: 640.0, y: 200.0 },
+        Dimensions {
+            width: 64.0,
+            height: 64.0,
+        },
+        griddle::Griddle {},
+        WorkStation {
+            side: WorkStationSide::South,
+        },
+        Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
+        MeshMaterial2d(material_assets.add(Color::srgb(0.4, 0.4, 0.4))),
+        Transform::from_xyz(640.0, 200.0, 0.0),
     ));
 
     // Trash can beside the tables.
@@ -846,6 +868,7 @@ mod tests {
             "one cutting board"
         );
         assert_eq!(count_of!(&plate::Plate), 1, "one plate");
+        assert_eq!(count_of!(&griddle::Griddle), 1, "one griddle");
         assert_eq!(count_of!(&cooler::Cooler), 1, "one cooler");
         assert_eq!(count_of!(&table::Table), 3, "three tables");
         assert_eq!(count_of!(&Worker), 2, "two workers");

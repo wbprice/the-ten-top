@@ -56,8 +56,8 @@
   - e.g. cooked hamburger patty + sliced tomato + bun => hamburger
 - [x] A cutting board work station is implemented
   - [x] The cutting board work station allows a worker to exchange tomatoes for sliced tomatoes
-- [ ] A griddle work station is implemented
-  - [ ] The griddle work station allows a worker to exchange a hamburger patty for a cooked hamburger patty
+- [x] A griddle work station is implemented
+  - [x] The griddle work station allows a worker to exchange a hamburger patty for a cooked hamburger patty
 - [ ] A concept of a movable entity is established
   - Moveable entities are typically furniture and work stations.
   - Moveable entities slot into 32x32 pixel spaces
