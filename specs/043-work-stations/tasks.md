@@ -58,7 +58,7 @@ tests). Scene-test helpers follow the precedents in `tests/cooler.rs`
   down, 100px east of span: no pull, before and after). | Test: the two
   named tests plus the existing 10 | Verify:
   `cargo test --test cooler`.
-- [ ] Task 6: `src/worker/systems.rs`, `tests/workstation.rs` —
+- [x] Task 6: `src/worker/systems.rs`, `tests/workstation.rs` —
   `worker_idle_system`: replace the five hand-rolled front-spot
   computations with `station_front_spot` — register, food spawner, and
   ingredient spawner as `South` (explicit queries, unchanged);

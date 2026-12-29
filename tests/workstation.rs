@@ -8,7 +8,8 @@ mod harness;
 
 use bevy::prelude::*;
 use ten_top::cooler::Cooler;
-use ten_top::common::Dimensions;
+use ten_top::common::{Dimensions, Movement, Position, Role};
+use ten_top::worker::Worker;
 use ten_top::cutting_board::CuttingBoard;
 use ten_top::register::Register;
 use ten_top::workstation::{WorkStation, WorkStationSide, is_in_front, station_front_spot};
@@ -170,6 +171,50 @@ fn test_workstation_component_presence() {
     assert!(
         reg.iter(app.world()).next().is_none(),
         "the register is not a work station"
+    );
+}
+
+/// The idle system routes an idle worker to a work station's front
+/// spot — the shared `station_front_spot`, not a hand-rolled copy
+/// (spec 043, task 6 equivalence pin).
+#[test]
+fn test_idle_targets_cutting_board_front() {
+    let mut app = harness::build_app();
+    // A cutting board and one idle worker; nothing else in the world.
+    app.world_mut().spawn((
+        Position { x: 256.0, y: 200.0 },
+        Dimensions { width: 64.0, height: 64.0 },
+        CuttingBoard::default(),
+        WorkStation { side: WorkStationSide::South },
+    ));
+    let worker = app
+        .world_mut()
+        .spawn((
+            Position { x: 0.0, y: 0.0 },
+            Worker {
+                role: Role::Server,
+                is_busy: false,
+                home: Vec2::new(0.0, 0.0),
+            },
+            Movement {
+                speed: 100.0,
+                direction: 0.0,
+                target: None,
+            },
+        ))
+        .id();
+    app.add_systems(Update, ten_top::worker::systems::worker_idle_system);
+    harness::step(&mut app);
+
+    let front = station_front_spot(
+        Vec2::new(256.0, 200.0),
+        &Dimensions { width: 64.0, height: 64.0 },
+        WorkStationSide::South,
+    );
+    assert_eq!(
+        app.world().get::<Movement>(worker).unwrap().target,
+        Some(front),
+        "the idle worker targets the cutting board front spot"
     );
 }
 

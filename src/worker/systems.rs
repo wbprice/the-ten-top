@@ -8,6 +8,7 @@ use crate::patron::{DiningTimer, FoodRequest, MealChoice, MealChoiceKind, Patron
 use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
 use crate::register::WaitingQueue;
 use crate::worker::{Carrying, Cleaning, Delivery, Serving, Worker};
+use crate::workstation::{WorkStation, WorkStationSide, station_front_spot};
 use bevy::prelude::*;
 use rand::Rng;
 
@@ -351,11 +352,12 @@ pub fn worker_take_out_system(
 /// (delivery, cleaning, take-out, serving) overwrite the target
 /// when assigned; the worker stands at the station until then.
 ///
-/// Stations are standing spots in *front* of the station (south,
-/// toward the bottom of the screen), not on top of it, so workers
-/// do not overlap the station mesh. Distinct workers take
-/// distinct stations: a station already claimed by another idle
-/// worker is skipped, so two workers do not stack on one spot.
+/// Stations are standing spots in *front* of the station's facing
+/// side (spec 043: the scene's stations face south, toward the bottom
+/// of the screen), not on top of it, so workers do not overlap the
+/// station mesh. Distinct workers take distinct stations: a station
+/// already claimed by another idle worker is skipped, so two workers
+/// do not stack on one spot.
 pub fn worker_idle_system(
     commands: Commands,
     mut worker_query: Query<
@@ -374,10 +376,7 @@ pub fn worker_idle_system(
         With<Worker>,
     >,
     register_query: Query<(&Position, &crate::common::Dimensions), With<crate::register::Register>>,
-    cutting_board_query: Query<
-        (&Position, &crate::common::Dimensions),
-        With<crate::cutting_board::CuttingBoard>,
-    >,
+    work_station_query: Query<(&Position, &crate::common::Dimensions, &WorkStation)>,
     food_spawner_query: Query<
         (&Position, &crate::common::Dimensions),
         With<crate::food::FoodSpawner>,
@@ -386,25 +385,39 @@ pub fn worker_idle_system(
         (&Position, &crate::common::Dimensions),
         With<crate::ingredient::IngredientSpawner>,
     >,
-    cooler_query: Query<(&Position, &crate::common::Dimensions), With<crate::cooler::Cooler>>,
 ) {
     // Collect front-of-station standing spots in priority order.
-    // `home` is always available as a fallback.
+    // Service points (register, spawners) face south; work stations
+    // use their own facing side (spec 043). `home` is always
+    // available as a fallback.
     let mut stations: Vec<Vec2> = Vec::new();
     for (pos, dims) in register_query.iter() {
-        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
+        stations.push(station_front_spot(
+            Vec2::new(pos.x, pos.y),
+            dims,
+            WorkStationSide::South,
+        ));
     }
-    for (pos, dims) in cutting_board_query.iter() {
-        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
+    for (pos, dims, ws) in work_station_query.iter() {
+        stations.push(station_front_spot(
+            Vec2::new(pos.x, pos.y),
+            dims,
+            ws.side,
+        ));
     }
     for (pos, dims) in food_spawner_query.iter() {
-        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
+        stations.push(station_front_spot(
+            Vec2::new(pos.x, pos.y),
+            dims,
+            WorkStationSide::South,
+        ));
     }
     for (pos, dims) in ingredient_spawner_query.iter() {
-        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
-    }
-    for (pos, dims) in cooler_query.iter() {
-        stations.push(Vec2::new(pos.x, pos.y - dims.height / 2.0 - 32.0));
+        stations.push(station_front_spot(
+            Vec2::new(pos.x, pos.y),
+            dims,
+            WorkStationSide::South,
+        ));
     }
     // Stations already claimed by other idle workers in this pass.
     let mut claimed: Vec<Vec2> = Vec::new();
