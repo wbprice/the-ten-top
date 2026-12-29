@@ -89,8 +89,20 @@ pub fn cutting_exchange_system(
     // one (`Cutting` already flushed) who are in front of the
     // board. Exchange on arrival; cancel if the ingredient or
     // board is gone.
-    for (worker_entity, mut worker, mut movement, worker_pos, _carrying, _, _, _, _, _, cutting) in
-        worker_query.iter_mut()
+    for (
+        worker_entity,
+        mut worker,
+        mut movement,
+        worker_pos,
+        _carrying,
+        _,
+        _,
+        _,
+        _,
+        _,
+        cutting,
+        _cooking,
+    ) in worker_query.iter_mut()
     {
         let (board_entity, ingredient_entity) = match cutting {
             Some(c) => (c.board, c.ingredient),
