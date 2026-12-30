@@ -1025,7 +1025,7 @@ fn spawn_idle_patron(app: &mut App, x: f32, y: f32, target: Vec2) -> Entity {
                 state: PatronState::Idle,
                 hunger: 50.0,
                 patience: 50.0,
-                craving: Craving::Taco,
+                craving: Craving::Hamburger,
             },
             Movement {
                 speed: 50.0,

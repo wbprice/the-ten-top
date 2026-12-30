@@ -126,8 +126,6 @@ pub fn day_clock_system(
     workers: Query<Entity, With<Worker>>,
     worker_state: Query<(&Worker, &Movement, &Position)>,
     mut spawner_timer: Option<ResMut<PatronSpawnerTimer>>,
-    mut food_timer: Option<ResMut<crate::food::FoodSpawnerTimer>>,
-    mut ingredient_timer: Option<ResMut<crate::ingredient::IngredientSpawnerTimer>>,
     mut trash_level: ResMut<TrashLevel>,
     mut money: ResMut<crate::game_state::Money>,
     mut ledger: Option<ResMut<crate::wages::WageLedger>>,
@@ -156,12 +154,6 @@ pub fn day_clock_system(
                 // `Announce`.
                 if let Some(timer) = spawner_timer.as_mut() {
                     **timer = PatronSpawnerTimer::default();
-                }
-                if let Some(timer) = food_timer.as_mut() {
-                    **timer = crate::food::FoodSpawnerTimer::default();
-                }
-                if let Some(timer) = ingredient_timer.as_mut() {
-                    **timer = crate::ingredient::IngredientSpawnerTimer::default();
                 }
                 trash_level.0 = 0;
                 // Rent first: if the bank seizes the restaurant, no

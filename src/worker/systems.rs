@@ -420,19 +420,11 @@ pub fn worker_idle_system(
     >,
     register_query: Query<(&Position, &crate::common::Dimensions), With<crate::register::Register>>,
     work_station_query: Query<(&Position, &crate::common::Dimensions, &WorkStation)>,
-    food_spawner_query: Query<
-        (&Position, &crate::common::Dimensions),
-        With<crate::food::FoodSpawner>,
-    >,
-    ingredient_spawner_query: Query<
-        (&Position, &crate::common::Dimensions),
-        With<crate::ingredient::IngredientSpawner>,
-    >,
 ) {
     // Collect front-of-station standing spots in priority order.
-    // Service points (register, spawners) face south; work stations
-    // use their own facing side (spec 043). `home` is always
-    // available as a fallback.
+    // The register faces south; work stations use their own
+    // facing side (spec 043). `home` is always available as a
+    // fallback. Spawner entities are deprecated (spec 048).
     let mut stations: Vec<Vec2> = Vec::new();
     for (pos, dims) in register_query.iter() {
         stations.push(station_front_spot(
@@ -443,20 +435,6 @@ pub fn worker_idle_system(
     }
     for (pos, dims, ws) in work_station_query.iter() {
         stations.push(station_front_spot(Vec2::new(pos.x, pos.y), dims, ws.side));
-    }
-    for (pos, dims) in food_spawner_query.iter() {
-        stations.push(station_front_spot(
-            Vec2::new(pos.x, pos.y),
-            dims,
-            WorkStationSide::South,
-        ));
-    }
-    for (pos, dims) in ingredient_spawner_query.iter() {
-        stations.push(station_front_spot(
-            Vec2::new(pos.x, pos.y),
-            dims,
-            WorkStationSide::South,
-        ));
     }
     // Stations already claimed by other idle workers in this pass.
     let mut claimed: Vec<Vec2> = Vec::new();

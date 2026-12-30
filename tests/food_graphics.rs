@@ -1,14 +1,14 @@
 //! Tests for the food top-layer graphics (040-graphics): each
 //! craving renders a distinct child mesh above the base 32x32
-//! layer, and the spawner path wires the child in.
+//! layer, wired in via `spawn_food_top_layer`. The food spawner
+//! is deprecated (spec 048).
 
 mod harness;
 
 use bevy::prelude::*;
 use ten_top::common::{Dimensions, Position};
-use ten_top::food::{Food, FoodSpawner, FoodSpawnerTimer, craving_color, spawn_food_top_layer};
+use ten_top::food::{Food, craving_color, spawn_food_top_layer};
 use ten_top::patron::Craving;
-use ten_top::register::Register;
 
 fn bounds(app: &mut App, entity: Entity) -> (f32, f32, f32, f32) {
     let handle = app
@@ -196,40 +196,12 @@ fn test_food_top_layer_per_craving() {
 }
 
 #[test]
-fn test_food_spawner_adds_top_layer() {
+fn test_spawn_food_adds_top_layer() {
     let mut app = harness::build_app();
-    // Single-craving register so the spawned food is deterministic.
-    app.world_mut().spawn((
-        Position { x: 0.0, y: 0.0 },
-        Dimensions {
-            width: 32.0,
-            height: 32.0,
-        },
-        Register {
-            cravings: vec![Craving::Pizza],
-        },
-    ));
-    app.world_mut().spawn((
-        Position { x: 0.0, y: 200.0 },
-        Dimensions {
-            width: 48.0,
-            height: 48.0,
-        },
-        FoodSpawner,
-    ));
-    app.insert_resource(FoodSpawnerTimer(Timer::from_seconds(
-        0.0,
-        TimerMode::Repeating,
-    )));
-    app.add_systems(Update, ten_top::food::systems::food_spawner_system);
-    harness::step(&mut app);
-
-    let mut q = app.world_mut().query_filtered::<Entity, With<Food>>();
-    let foods: Vec<Entity> = q.iter(&app.world()).collect();
-    assert_eq!(foods.len(), 1, "one food spawned");
+    let food_id = spawn_food_with_top_layer(&mut app, 0.0, 200.0, Craving::Pizza);
     assert_top_layer(
         &mut app,
-        foods[0],
+        food_id,
         Craving::Pizza,
         (-13.0, -13.0, 13.0, 13.0),
         Color::srgb(0.9, 0.7, 0.3),

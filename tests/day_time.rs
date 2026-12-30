@@ -15,9 +15,9 @@ use ten_top::day::{
     ANNOUNCE_DURATION, ContinueRequest, DAY_LENGTH, DayBanner, DayClock, DayLedger, DayPhase,
     FADE_DURATION, FadeOverlay, day_summary_text, format_clock,
 };
-use ten_top::food::{Food, FoodSpawnerTimer};
+use ten_top::food::Food;
 use ten_top::game_state::{MessSpawnChance, PatronSpawnerTimer};
-use ten_top::ingredient::{Ingredient, IngredientKind, IngredientSpawnerTimer};
+use ten_top::ingredient::{Ingredient, IngredientKind};
 use ten_top::mess::Mess;
 use ten_top::patron::{
     Craving, MealChoice, MealChoiceKind, Patron, PatronState, systems as patron_systems,
@@ -303,14 +303,6 @@ fn test_next_day_resets_scene() {
         0.0,
         TimerMode::Repeating,
     )));
-    app.insert_resource(FoodSpawnerTimer(Timer::from_seconds(
-        0.0,
-        TimerMode::Repeating,
-    )));
-    app.insert_resource(IngredientSpawnerTimer(Timer::from_seconds(
-        0.0,
-        TimerMode::Repeating,
-    )));
     // Worker already home, not busy, no target.
     spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-100.0, 100.0), false);
     // Seed transient state: food, ingredient, mess, a queue.
@@ -390,24 +382,6 @@ fn test_next_day_resets_scene() {
             .duration(),
         Duration::from_secs_f32(2.0),
         "patron spawner timer reset"
-    );
-    assert_eq!(
-        app.world()
-            .get_resource::<FoodSpawnerTimer>()
-            .unwrap()
-            .0
-            .duration(),
-        Duration::from_secs_f32(6.0),
-        "food spawner timer reset"
-    );
-    assert_eq!(
-        app.world()
-            .get_resource::<IngredientSpawnerTimer>()
-            .unwrap()
-            .0
-            .duration(),
-        Duration::from_secs_f32(6.0),
-        "ingredient spawner timer reset"
     );
 }
 

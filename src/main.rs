@@ -164,7 +164,8 @@ pub fn spawn_initial_scene(
             height: 32.0,
         },
         Register {
-            cravings: vec![Craving::Taco, Craving::Pizza],
+            // Only hamburgers (spec 048).
+            cravings: vec![Craving::Hamburger],
         },
         RegisterQueue {
             queue: Vec::new(),
@@ -195,33 +196,9 @@ pub fn spawn_initial_scene(
         Transform::from_xyz(320.0, -120.0, 0.0),
     ));
 
-    // Spawn the Food Spawner at the top of the screen
-    commands.spawn((
-        Position { x: 0.0, y: 200.0 },
-        Dimensions {
-            width: 48.0,
-            height: 48.0,
-        },
-        food::FoodSpawner,
-        Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
-        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.2, 0.6, 0.2, 1.0)))),
-        Transform::from_xyz(0.0, 200.0, 0.0),
-    ));
-
-    // Spawn the Ingredient Spawner beside the Food Spawner
-    commands.spawn((
-        Position { x: 128.0, y: 200.0 },
-        Dimensions {
-            width: 48.0,
-            height: 48.0,
-        },
-        ingredient::IngredientSpawner,
-        Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
-        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.6, 0.6, 0.2, 1.0)))),
-        Transform::from_xyz(128.0, 200.0, 0.0),
-    ));
-
-    // Spawn a Cutting Board beside the Ingredient Spawner
+    // Spawner entities are deprecated (spec 048): food is created
+    // by workers on the plate, ingredients arrive via the cooler.
+    // Spawn a Cutting Board at (256, 200).
     commands.spawn((
         Position { x: 256.0, y: 200.0 },
         Dimensions {
