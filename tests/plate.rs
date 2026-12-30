@@ -33,8 +33,15 @@ fn test_place_capacity() {
     );
     // Fifth placement is a no-op.
     assert!(!plate.place(IngredientKind::Cheese));
-    assert_eq!(plate.contents.len(), 3);
-    assert!(!plate.contents.contains(&IngredientKind::Cheese));
+    assert_eq!(plate.contents.len(), 4);
+    assert_eq!(
+        plate
+            .contents
+            .iter()
+            .filter(|k| **k == IngredientKind::Cheese)
+            .count(),
+        1
+    );
 }
 
 #[test]

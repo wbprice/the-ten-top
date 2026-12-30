@@ -66,3 +66,20 @@
   - [x] When a moveable entity is picked up, a solid shape repesenting the moveable entity follows the cursor
   - [x] On release, the moveable entity movess to the cursor location
   - [x] Initially, only tables are moveable
+- [x] The only food that is created are those created by workers
+  - [x] Ingredient spawn entities are deprecated
+  - [x] The initial register craving is restricted to hamburgers
+  - [x] Only patrons that want hamburgers come into the restaurant
+- [x] The player buys ingredients to be used by the workers before the day starts
+  - [x] The starting ingredients that can be purchased are hamburger patties, buns, tomatoes, and cheese
+  - [x] A "cheeseburger" recipe is added, which is a regular hamburger (bun, cooked patty, tomato) with cheese
+  - [x] On the interstitital, a table with numerical inputs for each ingredient is visible
+    - [x] The user is able to set the quantity of each ingredient to purchase independently with a + and - key
+    - [x] The default value is 50
+  - [x] Each ingredient has an associated cost label
+    - [x] Initially, the cost of each ingredient is $1, e.g. 50 hamburger patties costs $50  
+  - [x] The total cost of all the ingredients is listed
+  - [x] At the bottom of the interstiatial, a button with label "Start Day" exists
+    - [x] Clicking the "Start Day" button locks in the choices and the quantity of each ingredient is added to the cooler
+- [ ] The game state "LevelOne" is renamed simply "Gameplay"
+
