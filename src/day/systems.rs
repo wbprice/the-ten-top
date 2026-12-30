@@ -12,7 +12,7 @@ use crate::patron::{
 use crate::register::{RegisterQueue, WaitingQueue};
 use crate::table::Seated;
 use crate::trash_can::{TakingOut, TrashLevel};
-use crate::worker::{Carrying, Cleaning, Delivery, Serving, Worker};
+use crate::worker::{Carrying, Cleaning, Delivery, FulfillingOrder, Serving, Worker};
 use bevy::prelude::*;
 use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, UiRect, Val};
 use rand::Rng;
@@ -515,6 +515,7 @@ pub fn day_close_workers_system(
         Option<&crate::worker::Placing>,
         Option<&crate::worker::Cutting>,
         Option<&crate::worker::Cooking>,
+        Option<&FulfillingOrder>,
     )>,
 ) {
     if *phase != DayPhase::Closing {
@@ -533,6 +534,7 @@ pub fn day_close_workers_system(
         placing,
         cutting,
         cooking,
+        order,
     ) in worker_query.iter_mut()
     {
         if delivery.is_some() {
@@ -560,6 +562,9 @@ pub fn day_close_workers_system(
         }
         if cutting.is_some() {
             commands.entity(entity).remove::<crate::worker::Cutting>();
+        }
+        if order.is_some() {
+            commands.entity(entity).remove::<FulfillingOrder>();
         }
         // Only assign a home target while the worker is still
         // travelling there. Assigning every frame would undo the

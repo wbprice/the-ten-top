@@ -276,13 +276,12 @@ fn test_plate_scene_presence() {
     assert_eq!(bws.side, WorkStationSide::South);
 }
 
-/// The idle system routes an idle worker to a work station's front
-/// spot — the shared `station_front_spot`, not a hand-rolled copy
-/// (spec 043, task 6 equivalence pin).
+/// Idle workers no longer wander to work stations (spec 052);
+/// they return home instead.
 #[test]
-fn test_idle_targets_cutting_board_front() {
+fn test_idle_worker_returns_home_not_station() {
     let mut app = harness::build_app();
-    // A cutting board and one idle worker; nothing else in the world.
+    // A cutting board and one idle worker away from home.
     app.world_mut().spawn((
         Position { x: 256.0, y: 200.0 },
         Dimensions {
@@ -297,7 +296,7 @@ fn test_idle_targets_cutting_board_front() {
     let worker = app
         .world_mut()
         .spawn((
-            Position { x: 0.0, y: 0.0 },
+            Position { x: 100.0, y: 100.0 },
             Worker {
                 role: Role::Server,
                 is_busy: false,
@@ -313,18 +312,10 @@ fn test_idle_targets_cutting_board_front() {
     app.add_systems(Update, ten_top::worker::systems::worker_idle_system);
     harness::step(&mut app);
 
-    let front = station_front_spot(
-        Vec2::new(256.0, 200.0),
-        &Dimensions {
-            width: 64.0,
-            height: 64.0,
-        },
-        WorkStationSide::South,
-    );
     assert_eq!(
         app.world().get::<Movement>(worker).unwrap().target,
-        Some(front),
-        "the idle worker targets the cutting board front spot"
+        Some(Vec2::new(0.0, 0.0)),
+        "the idle worker returns home, not to the cutting board"
     );
 }
 

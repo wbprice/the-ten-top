@@ -93,14 +93,14 @@
   - [x] Purchasing food on the interstiatial screen decrements the dollar amount by the given amount the next day
   - [x] The dollar amount should persist between days
   - [x] The game starting amount is $500
-- [ ] Workers should not wander to each work station and randomly pick stuff up.
-  - [ ] When a patron makes an order for a hamburger, then the worker goes to the fridge
-  - [ ] Then the worker finds a bun and puts a pun on a plate,
-  - [ ] Then the worker finds a hamburger patty and grills the patty
-  - [ ] Then a worker puts the cooked patty on the bun
-  - [ ] Then a worker finds a tomato and slices it at the cutting board
-  - [ ] Then a worker puts the sliced tomato on the hamburger
-  - [ ] Then a worker gives the completed hamburger food item on a plate to the requesting patron
+- [x] Workers should not wander to each work station and randomly pick stuff up.
+  - [x] When a patron makes an order for a hamburger, then the worker goes to the fridge
+  - [x] Then the worker finds a bun and puts a pun on a plate,
+  - [x] Then the worker finds a hamburger patty and grills the patty
+  - [x] Then a worker puts the cooked patty on the bun
+  - [x] Then a worker finds a tomato and slices it at the cutting board
+  - [x] Then a worker puts the sliced tomato on the hamburger
+  - [x] Then a worker gives the completed hamburger food item on a plate to the requesting patron
 - [ ] The game is made up of 32x32 modules
   - [ ] Every entity needs to be expressed in terms of one or more 32x32 grid modules
   - [ ] Patrons and workers are two modules tall, one module wide
@@ -142,6 +142,6 @@
   - [ ] L = 3x4
   - [ ] Bushes are represented by a forest green square
 - [ ] Placeholder graphics for trees
-  - [ ] Trees are bushes with 1x2 modules coming out the bottom
+  - [ ] Trees are M and L bushes with 1x2 modules coming out the bottom
   - [ ] The additional material is brown
 

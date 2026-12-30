@@ -1,4 +1,5 @@
 use crate::common::Role;
+use crate::ingredient::IngredientKind;
 use crate::patron::Craving;
 use bevy::prelude::*;
 
@@ -78,4 +79,56 @@ pub struct Serving {
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Carrying {
     pub ingredient: Entity,
+}
+
+/// Steps in a single worker's hamburger order fulfillment
+/// sequence (spec 052): pull each ingredient from the
+/// cooler, process it where needed, place it on the
+/// plate, then deliver the completed food.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum OrderStep {
+    PullBun,
+    PlaceBun,
+    PullPatty,
+    GrillPatty,
+    PlacePatty,
+    PullTomato,
+    CutTomato,
+    PlaceTomato,
+    Deliver,
+}
+
+/// A worker fulfilling one waiting patron's hamburger
+/// order end-to-end. One worker per order; one order per
+/// worker. Inserted by `worker_order_assignment_system`;
+/// removed on delivery or at day close.
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct FulfillingOrder {
+    pub patron: Entity,
+    pub step: OrderStep,
+}
+
+/// The ingredient the current `Pull*` step needs, if any.
+pub fn needed_ingredient(step: OrderStep) -> Option<IngredientKind> {
+    match step {
+        OrderStep::PullBun => Some(IngredientKind::Bun),
+        OrderStep::PullPatty => Some(IngredientKind::Patty),
+        OrderStep::PullTomato => Some(IngredientKind::Tomato),
+        _ => None,
+    }
+}
+
+/// The next step after completing `step`, if any.
+pub fn next_step(step: OrderStep) -> Option<OrderStep> {
+    match step {
+        OrderStep::PullBun => Some(OrderStep::PlaceBun),
+        OrderStep::PlaceBun => Some(OrderStep::PullPatty),
+        OrderStep::PullPatty => Some(OrderStep::GrillPatty),
+        OrderStep::GrillPatty => Some(OrderStep::PlacePatty),
+        OrderStep::PlacePatty => Some(OrderStep::PullTomato),
+        OrderStep::PullTomato => Some(OrderStep::CutTomato),
+        OrderStep::CutTomato => Some(OrderStep::PlaceTomato),
+        OrderStep::PlaceTomato => Some(OrderStep::Deliver),
+        OrderStep::Deliver => None,
+    }
 }

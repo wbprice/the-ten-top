@@ -1,10 +1,14 @@
 use crate::common::{Dimensions, Movement, Position};
+use crate::cooler::Cooler;
 use crate::food::{Food, craving_color, spawn_food_top_layer};
 use crate::ingredient::Ingredient;
 use crate::plate::Plate;
 use crate::recipe::match_recipe;
 use crate::trash_can::TakingOut;
-use crate::worker::{Carrying, Cleaning, Cooking, Cutting, Delivery, Placing, Serving, Worker};
+use crate::worker::{
+    Carrying, Cleaning, Cooking, Cutting, Delivery, FulfillingOrder, Placing, Serving, Worker,
+    next_step,
+};
 use crate::workstation::{WorkStation, is_in_front, station_front_spot};
 use bevy::prelude::*;
 use std::collections::HashMap;
@@ -27,6 +31,7 @@ pub fn plate_place_system(
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
     mut plate_query: Query<(Entity, &Position, &Dimensions, &WorkStation, &mut Plate)>,
+    cooler_query: Query<(&Position, &Dimensions, &WorkStation), With<Cooler>>,
     mut worker_query: Query<(
         Entity,
         &mut Worker,
@@ -40,6 +45,7 @@ pub fn plate_place_system(
         Option<&Placing>,
         Option<&Cutting>,
         Option<&Cooking>,
+        Option<&mut FulfillingOrder>,
     )>,
     ingredient_query: Query<&Ingredient>,
 ) {
@@ -64,13 +70,26 @@ pub fn plate_place_system(
             placing,
             cutting,
             cooking,
+            order,
         ) in worker_query.iter_mut()
         {
             if assigned.contains_key(&worker_entity) {
                 continue;
             }
-            if worker.is_busy
-                || delivery.is_some()
+            // Only order workers at a Place* step place their ingredient.
+            let matches_step = matches!(
+                order,
+                Some(o) if matches!(
+                    (o.step, ingredient_query.get(carrying.ingredient).ok().map(|i| i.kind)),
+                    (crate::worker::OrderStep::PlaceBun, Some(crate::ingredient::IngredientKind::Bun))
+                    | (crate::worker::OrderStep::PlacePatty, Some(crate::ingredient::IngredientKind::CookedPatty))
+                    | (crate::worker::OrderStep::PlaceTomato, Some(crate::ingredient::IngredientKind::SlicedTomato))
+                )
+            );
+            if !matches_step {
+                continue;
+            }
+            if delivery.is_some()
                 || serving.is_some()
                 || cleaning.is_some()
                 || taking_out.is_some()
@@ -111,6 +130,7 @@ pub fn plate_place_system(
         placing,
         _cutting,
         _cooking,
+        order,
     ) in worker_query.iter_mut()
     {
         let (plate_entity, ingredient_entity) = match placing {
@@ -153,8 +173,8 @@ pub fn plate_place_system(
         commands.entity(ingredient_entity).despawn();
         commands.entity(worker_entity).remove::<Carrying>();
         commands.entity(worker_entity).remove::<Placing>();
-        worker.is_busy = false;
-        movement.target = Some(worker.home);
+        // A recipe match spawns the food at the plate and ends the
+        // assembly: the order worker goes to the food (Deliver).
         if let Some(craving) = match_recipe(&mut plate.contents) {
             let food_id = commands
                 .spawn((
@@ -175,6 +195,34 @@ pub fn plate_place_system(
             commands.entity(food_id).with_children(|parent| {
                 spawn_food_top_layer(parent, craving, &mut mesh_assets, &mut material_assets);
             });
+            if let Some(mut order) = order {
+                order.step = crate::worker::OrderStep::Deliver;
+                movement.target = Some(Vec2::new(plate_pos.x, plate_pos.y));
+                continue;
+            }
+            worker.is_busy = false;
+            movement.target = Some(worker.home);
+            continue;
         }
+        // No match: order workers advance to the next step
+        // (Pull* -> cooler) and stay busy; others go home.
+        if let Some(mut order) = order {
+            if let Some(next) = next_step(order.step) {
+                order.step = next;
+                movement.target = match next {
+                    crate::worker::OrderStep::PullBun
+                    | crate::worker::OrderStep::PullPatty
+                    | crate::worker::OrderStep::PullTomato => {
+                        cooler_query.iter().next().map(|(pos, dims, ws)| {
+                            station_front_spot(Vec2::new(pos.x, pos.y), dims, ws.side)
+                        })
+                    }
+                    _ => None,
+                };
+                continue;
+            }
+        }
+        worker.is_busy = false;
+        movement.target = Some(worker.home);
     }
 }

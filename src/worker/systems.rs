@@ -7,7 +7,9 @@ use crate::mess::Mess;
 use crate::patron::{DiningTimer, FoodRequest, MealChoice, MealChoiceKind, Patron, PatronState};
 use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
 use crate::register::WaitingQueue;
-use crate::worker::{Carrying, Cleaning, Cooking, Cutting, Delivery, Placing, Serving, Worker};
+use crate::worker::{
+    Carrying, Cleaning, Cooking, Cutting, Delivery, FulfillingOrder, Placing, Serving, Worker,
+};
 use crate::workstation::{WorkStation, WorkStationSide, station_front_spot};
 use bevy::prelude::*;
 use rand::Rng;
@@ -53,6 +55,7 @@ pub fn worker_delivery_system(
         Option<&Placing>,
         Option<&Cutting>,
         Option<&Cooking>,
+        Option<&mut FulfillingOrder>,
     )>,
     mut register_query: Query<(&mut WaitingQueue,)>,
     food_query: Query<(Entity, &Food, &Position)>,
@@ -62,7 +65,7 @@ pub fn worker_delivery_system(
     // deferred insert, or an earlier assignment this run).
     let mut claimed: std::collections::HashSet<Entity> = worker_query
         .iter()
-        .filter_map(|(_, _, _, _, delivery, _, _, _, _)| delivery.as_ref().map(|d| d.food))
+        .filter_map(|(_, _, _, _, delivery, _, _, _, _, _)| delivery.as_ref().map(|d| d.food))
         .collect();
 
     for (
@@ -75,6 +78,7 @@ pub fn worker_delivery_system(
         placing,
         cutting,
         cooking,
+        order,
     ) in worker_query.iter_mut()
     {
         if taking_out.is_some() || placing.is_some() || cutting.is_some() || cooking.is_some() {
@@ -160,6 +164,7 @@ pub fn worker_delivery_system(
                     commands.entity(delivery.patron).remove::<FoodRequest>();
                     commands.entity(delivery.food).despawn();
                     commands.entity(worker_ent).remove::<Delivery>();
+                    commands.entity(worker_ent).remove::<FulfillingOrder>();
                     money.0 += ORDER_INCOME;
                     day_ledger.record_income(ORDER_INCOME);
                     // Keep is_busy until home so the worker is not reassigned mid-return.
@@ -174,8 +179,15 @@ pub fn worker_delivery_system(
                 movement.target = None;
                 worker.is_busy = false;
             }
-        } else if !worker.is_busy {
-            // Find a waiting patron whose request matches a spawned food.
+        } else if order
+            .as_ref()
+            .map(|o| o.step)
+            .map(|s| s == crate::worker::OrderStep::Deliver)
+            .unwrap_or(!worker.is_busy)
+        {
+            // Order workers at Deliver pick up the plate-spawned
+            // food for their patron; other free workers pick up
+            // matching food for any waiting patron.
             let Some((waiting_queue,)) = register_query.iter_mut().next() else {
                 continue;
             };
@@ -186,6 +198,16 @@ pub fn worker_delivery_system(
                 let Some(request) = request else {
                     continue;
                 };
+                if order.is_some()
+                    && order
+                        .as_ref()
+                        .map(|o| o.patron)
+                        .map(|p| p != patron_ent)
+                        .unwrap_or(true)
+                {
+                    continue;
+                }
+                let mut assigned = false;
                 for (food_ent, food, food_pos) in food_query.iter() {
                     if food.craving == request.craving && !claimed.contains(&food_ent) {
                         claimed.insert(food_ent);
@@ -196,10 +218,11 @@ pub fn worker_delivery_system(
                             patron: patron_ent,
                             carried: false,
                         });
+                        assigned = true;
                         break;
                     }
                 }
-                if worker.is_busy {
+                if assigned {
                     break;
                 }
             }
@@ -395,11 +418,98 @@ pub fn worker_take_out_system(
 /// Stations are standing spots in *front* of the station's facing
 /// side (spec 043: the scene's stations face south, toward the bottom
 /// of the screen), not on top of it, so workers do not overlap the
-/// station mesh. Distinct workers take distinct stations: a station
-/// already claimed by another idle worker is skipped, so two workers
-/// do not stack on one spot.
+/// Assigns one free worker to the first waiting patron with a
+/// hamburger order (spec 052). One worker per order, one order
+/// per worker; the worker starts at `PullBun` and targets the
+/// cooler's front spot. One assignment per pass.
+pub fn worker_order_assignment_system(
+    mut commands: Commands,
+    mut worker_query: Query<(
+        Entity,
+        &mut Worker,
+        &mut Movement,
+        Option<&Delivery>,
+        Option<&Serving>,
+        Option<&Cleaning>,
+        Option<&crate::trash_can::TakingOut>,
+        Option<&Carrying>,
+        Option<&Placing>,
+        Option<&Cutting>,
+        Option<&Cooking>,
+        Option<&FulfillingOrder>,
+    )>,
+    cooler_query: Query<(
+        &crate::common::Position,
+        &crate::common::Dimensions,
+        &WorkStation,
+    )>,
+    register_query: Query<&WaitingQueue>,
+    patron_query: Query<(Entity, &crate::patron::Patron, Option<&FoodRequest>)>,
+) {
+    let Some((cooler_pos, cooler_dims, cooler_ws)) = cooler_query.iter().next() else {
+        return;
+    };
+    let front = station_front_spot(
+        Vec2::new(cooler_pos.x, cooler_pos.y),
+        cooler_dims,
+        cooler_ws.side,
+    );
+    for waiting_queue in register_query.iter() {
+        for &patron_ent in &waiting_queue.queue {
+            let Ok((_, _, request)) = patron_query.get(patron_ent) else {
+                continue;
+            };
+            let Some(request) = request else {
+                continue;
+            };
+            if request.craving != crate::patron::Craving::Hamburger {
+                continue;
+            }
+            for (
+                worker_ent,
+                mut worker,
+                mut movement,
+                delivery,
+                serving,
+                cleaning,
+                taking_out,
+                carrying,
+                placing,
+                cutting,
+                cooking,
+                order,
+            ) in worker_query.iter_mut()
+            {
+                if worker.is_busy
+                    || movement.target.is_some()
+                    || delivery.is_some()
+                    || serving.is_some()
+                    || cleaning.is_some()
+                    || taking_out.is_some()
+                    || carrying.is_some()
+                    || placing.is_some()
+                    || cutting.is_some()
+                    || cooking.is_some()
+                    || order.is_some()
+                {
+                    continue;
+                }
+                worker.is_busy = true;
+                movement.target = Some(front);
+                commands.entity(worker_ent).insert(FulfillingOrder {
+                    patron: patron_ent,
+                    step: crate::worker::OrderStep::PullBun,
+                });
+                return;
+            }
+        }
+    }
+}
+
+/// Idle workers stay at / return to home (spec 052): they no
+/// longer wander to work stations. Workers with a task, an
+/// order, a path, or a target are left alone.
 pub fn worker_idle_system(
-    commands: Commands,
     mut worker_query: Query<
         (
             Entity,
@@ -415,29 +525,11 @@ pub fn worker_idle_system(
             Option<&Placing>,
             Option<&Cutting>,
             Option<&Cooking>,
+            Option<&FulfillingOrder>,
         ),
         With<Worker>,
     >,
-    register_query: Query<(&Position, &crate::common::Dimensions), With<crate::register::Register>>,
-    work_station_query: Query<(&Position, &crate::common::Dimensions, &WorkStation)>,
 ) {
-    // Collect front-of-station standing spots in priority order.
-    // The register faces south; work stations use their own
-    // facing side (spec 043). `home` is always available as a
-    // fallback. Spawner entities are deprecated (spec 048).
-    let mut stations: Vec<Vec2> = Vec::new();
-    for (pos, dims) in register_query.iter() {
-        stations.push(station_front_spot(
-            Vec2::new(pos.x, pos.y),
-            dims,
-            WorkStationSide::South,
-        ));
-    }
-    for (pos, dims, ws) in work_station_query.iter() {
-        stations.push(station_front_spot(Vec2::new(pos.x, pos.y), dims, ws.side));
-    }
-    // Stations already claimed by other idle workers in this pass.
-    let mut claimed: Vec<Vec2> = Vec::new();
     for (
         entity,
         worker,
@@ -452,6 +544,7 @@ pub fn worker_idle_system(
         placing,
         cutting,
         cooking,
+        order,
     ) in worker_query.iter_mut()
     {
         if worker.is_busy
@@ -465,25 +558,13 @@ pub fn worker_idle_system(
             || placing.is_some()
             || cutting.is_some()
             || cooking.is_some()
+            || order.is_some()
         {
             continue;
         }
         let here = Vec2::new(pos.x, pos.y);
-        let mut best: Option<Vec2> = None;
-        let mut best_dist = -1.0;
-        for station in stations.iter().chain(std::iter::once(&worker.home)) {
-            if claimed.iter().any(|c| c.distance(*station) < 1.0) {
-                continue;
-            }
-            let d = here.distance(*station);
-            if d > best_dist {
-                best_dist = d;
-                best = Some(*station);
-            }
-        }
-        if let Some(station) = best {
-            movement.target = Some(station);
-            claimed.push(station);
+        if here.distance(worker.home) > 1.0 {
+            movement.target = Some(worker.home);
         }
         let _ = entity;
     }
@@ -587,6 +668,7 @@ pub struct WorkerPlugin;
 impl Plugin for WorkerPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<Worker>()
+            .register_type::<FulfillingOrder>()
             .register_type::<Delivery>()
             .register_type::<Placing>()
             .register_type::<Cutting>()
@@ -603,6 +685,11 @@ impl Plugin for WorkerPlugin {
             .add_systems(
                 Update,
                 (
+                    worker_order_assignment_system
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay))
+                        .run_if(resource_equals::<crate::day::DayPhase>(
+                            crate::day::DayPhase::Open,
+                        )),
                     worker_movement_system
                         .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     worker_serving_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),

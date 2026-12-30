@@ -225,6 +225,14 @@ pub fn register_systems(app: &mut App) {
         )
             .chain(),
     );
+    // `worker_order_assignment_system` would exceed the 16-tuple
+    // chain limit if inlined above, so it registers separately.
+    app.add_systems(
+        Update,
+        worker::systems::worker_order_assignment_system
+            .run_if(in_state(GameStates::Gameplay))
+            .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+    );
 }
 
 /// Enters `Gameplay` and runs one frame, so `OnEnter(Gameplay)` systems

@@ -55,7 +55,7 @@ delivery by the same order worker.
   --test worker_delivery`.
 - [ ] Task 7: `src/day/systems.rs` — `day_close_workers_system`
   removes `FulfillingOrder`. Verify: `cargo test --test day_time`.
-- [ ] Task 8: `src/worker/mod.rs` (plugin registration),
+- [x] Task 8: `src/worker/mod.rs` (plugin registration),
   `tests/harness.rs` (register `worker_order_assignment_system`
   in harness chain) — wire the new system into
   `WorkerPlugin`. Verify: `cargo fmt`, `cargo clippy`,

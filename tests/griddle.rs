@@ -10,7 +10,8 @@ use ten_top::day::DayPhase;
 use ten_top::day::systems::day_close_workers_system;
 use ten_top::griddle::Griddle;
 use ten_top::ingredient::{Ingredient, IngredientKind};
-use ten_top::worker::{Carrying, Cooking, Worker};
+use ten_top::plate::Plate;
+use ten_top::worker::{Carrying, Cooking, FulfillingOrder, OrderStep, Worker};
 use ten_top::workstation::{WorkStation, WorkStationSide};
 
 fn spawn_griddle(app: &mut App) -> Entity {
@@ -43,6 +44,7 @@ fn spawn_worker_carrying(app: &mut App, x: f32, y: f32, kind: IngredientKind) ->
             Ingredient { kind },
         ))
         .id();
+    let patron = app.world_mut().spawn_empty().id();
     let worker_id = app
         .world_mut()
         .spawn((
@@ -63,6 +65,10 @@ fn spawn_worker_carrying(app: &mut App, x: f32, y: f32, kind: IngredientKind) ->
             },
             Carrying {
                 ingredient: ingredient_id,
+            },
+            FulfillingOrder {
+                patron,
+                step: OrderStep::GrillPatty,
             },
         ))
         .id();
@@ -94,6 +100,18 @@ fn test_exchange_assignment() {
 fn test_exchange_execution() {
     let mut app = harness::build_app();
     spawn_griddle(&mut app);
+    // Plate present so the order worker targets its front after cooking.
+    app.world_mut().spawn((
+        Position { x: 512.0, y: 200.0 },
+        Dimensions {
+            width: 32.0,
+            height: 32.0,
+        },
+        Plate::default(),
+        WorkStation {
+            side: WorkStationSide::South,
+        },
+    ));
     // Worker in front of the griddle (640, 136), carrying a Patty.
     let (worker_id, patty_id) =
         spawn_worker_carrying(&mut app, 640.0, 136.0, IngredientKind::Patty);
@@ -124,10 +142,11 @@ fn test_exchange_execution() {
         "Cooking is removed"
     );
     let worker = app.world().get::<Worker>(worker_id).unwrap();
-    assert!(!worker.is_busy);
+    assert!(worker.is_busy, "order worker stays busy after cooking");
     assert_eq!(
         app.world().get::<Movement>(worker_id).unwrap().target,
-        Some(worker.home)
+        Some(Vec2::new(512.0, 200.0 - 16.0 - 32.0)),
+        "order worker targets the plate front after cooking"
     );
 }
 

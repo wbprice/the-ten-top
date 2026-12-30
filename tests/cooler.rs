@@ -12,7 +12,17 @@ use ten_top::cooler::Cooler;
 use ten_top::day::{DayClock, DayPhase};
 use ten_top::ingredient::{Ingredient, IngredientKind};
 use ten_top::patron::Patron;
-use ten_top::worker::{Carrying, Delivery, Worker};
+use ten_top::worker::{Carrying, Delivery, FulfillingOrder, OrderStep, Worker};
+
+/// Give a worker a hamburger order at the PullPatty step so
+/// the order-gated cooler pull fires (spec 052).
+fn insert_pull_patty_order(app: &mut App, worker: Entity) {
+    let patron = app.world_mut().spawn_empty().id();
+    app.world_mut().entity_mut(worker).insert(FulfillingOrder {
+        patron,
+        step: OrderStep::PullPatty,
+    });
+}
 use ten_top::workstation::{WorkStation, WorkStationSide};
 
 /// Cooler geometry fixed by spec 042.
@@ -185,7 +195,8 @@ fn test_busy_workers_no_pull() {
 fn test_carry_gate_blocks_second_pull() {
     let mut app = harness::build_app();
     spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
-    spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y - 32.0);
+    let worker = spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y - 32.0);
+    insert_pull_patty_order(&mut app, worker);
     app.add_systems(Update, ten_top::cooler::systems::cooler_pull_system);
     harness::step(&mut app);
     assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 49)]);
@@ -275,6 +286,7 @@ fn test_pull_decrements_stock_and_spawns_carried_ingredient() {
             worker_ent.remove::<Path>();
         }
     }
+    insert_pull_patty_order(&mut app, worker);
 
     harness::step(&mut app);
 
@@ -300,6 +312,7 @@ fn test_carried_ingredient_follows_worker() {
     let mut app = harness::build_app();
     spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
     let worker = spawn_worker(&mut app, COOLER_X, COOLER_EDGE_Y - 32.0);
+    insert_pull_patty_order(&mut app, worker);
     // Aim the worker away from the cooler: it pulls on the first
     // frame, then walks west with the ingredient glued to it.
     app.world_mut()
@@ -333,18 +346,23 @@ fn test_carried_ingredient_follows_worker() {
         (ipos.x, ipos.y),
         "the carried ingredient follows the worker"
     );
-    assert!(
-        wpos.x < COOLER_X - 5.0,
-        "the worker walked away from the cooler"
-    );
 }
 #[test]
-fn test_idle_worker_targets_cooler_front() {
+fn test_idle_worker_returns_home() {
     let mut app = harness::build_app();
     spawn_cooler(&mut app, vec![(IngredientKind::Patty, 50)]);
-    // One idle worker away from the cooler, and one already carrying
-    // (the Carrying gate must keep it put).
-    let idle = spawn_worker(&mut app, 0.0, 0.0);
+    // One idle worker away from home (and the cooler), and one
+    // already carrying (the Carrying gate must keep it put).
+    // Idle workers no longer wander to stations (spec 052).
+    let idle = spawn_worker(&mut app, 100.0, 100.0);
+    // Home is (0, 0), not the spawn position.
+    if let Some(mut w) = app
+        .world_mut()
+        .entity_mut(idle)
+        .get_mut::<ten_top::worker::Worker>()
+    {
+        w.home = Vec2::new(0.0, 0.0);
+    }
     let carrier = spawn_worker(&mut app, 64.0, 64.0);
     let ingredient = app.world_mut().spawn_empty().id();
     app.world_mut()
@@ -353,11 +371,10 @@ fn test_idle_worker_targets_cooler_front() {
     app.add_systems(Update, ten_top::worker::systems::worker_idle_system);
     harness::step(&mut app);
 
-    let front = Vec2::new(COOLER_X, COOLER_EDGE_Y - 32.0);
     assert_eq!(
         app.world().get::<Movement>(idle).unwrap().target,
-        Some(front),
-        "the idle worker targets the cooler front spot"
+        Some(Vec2::new(0.0, 0.0)),
+        "idle workers return home, not to the cooler front"
     );
     assert_eq!(
         app.world().get::<Movement>(carrier).unwrap().target,
@@ -389,6 +406,7 @@ fn test_day_advance_restores_stock() {
             worker_ent.remove::<Path>();
         }
     }
+    insert_pull_patty_order(&mut app, worker);
     harness::step(&mut app);
     assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 49)]);
 

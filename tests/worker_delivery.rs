@@ -191,8 +191,8 @@ fn test_delivery_end_to_end() {
     );
     assert_eq!(
         app.world().get_resource::<Money>().unwrap().0,
-        10,
-        "money +10"
+        510,
+        "money +10 on the $500 starting amount"
     );
     assert_eq!(
         app.world().get_resource::<DayLedger>().unwrap().income,
@@ -269,8 +269,8 @@ fn test_two_workers_deliver_in_parallel() {
     );
     assert_eq!(
         app.world().get_resource::<Money>().unwrap().0,
-        20,
-        "two deliveries earn $20"
+        520,
+        "two deliveries earn $20 on the $500 starting amount"
     );
     assert_eq!(
         app.world().get_resource::<DayLedger>().unwrap().income,
