@@ -1,12 +1,17 @@
 use crate::cooler::Cooler;
-use crate::game_state::GameStates;
+use crate::game_state::{GameStates, Money};
 use crate::ingredient::IngredientKind;
 use crate::purchase::{
-    INGREDIENT_NAMES, PurchaseRow, PurchaseStartDay, PurchaseState, PurchaseTotal, PurchaseUI,
-    adjust, total_cost,
+    INGREDIENT_NAMES, PurchaseButton, PurchaseButtonAction, PurchaseCostText, PurchaseQuantityText,
+    PurchaseRow, PurchaseStartDay, PurchaseState, PurchaseTotal, PurchaseUI, adjust, total_cost,
 };
 use bevy::prelude::*;
-use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, Val};
+use bevy::text::{Justify, TextLayout};
+use bevy::ui::{
+    AlignItems, BackgroundColor, BorderColor, BorderRadius, Display, FlexDirection, JustifyContent,
+    Node, UiRect, Val,
+};
+use bevy_ui_widgets::{Activate, Button};
 
 /// Spawns the purchase interstital on `Shopping` entry (spec
 /// 049): a table of 4 ingredient rows, a total line, and a
@@ -33,17 +38,115 @@ pub fn spawn_purchase_ui(mut commands: Commands) {
                     ..Default::default()
                 },
                 TextColor(Color::WHITE),
+                TextLayout::justify(Justify::Left),
             ));
+            // Gridded table: one bordered row per ingredient, each
+            // row a flex container of label / quantity / `+` /
+            // cost / `-` (cost between the buttons, spec 051).
             for (index, name) in INGREDIENT_NAMES.iter().enumerate() {
-                parent.spawn((
-                    PurchaseRow { index },
-                    Text::new(format!("{}: {} (${})", name, 50, 50)),
-                    TextFont {
-                        font_size: FontSize::Px(18.0),
-                        ..Default::default()
-                    },
-                    TextColor(Color::WHITE),
-                ));
+                parent
+                    .spawn((
+                        PurchaseRow { index },
+                        Node {
+                            width: Val::Px(520.0),
+                            height: Val::Px(48.0),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Row,
+                            justify_content: JustifyContent::SpaceBetween,
+                            align_items: AlignItems::Center,
+                            border: UiRect::all(Val::Px(1.0)),
+                            ..Default::default()
+                        },
+                        BorderColor::all(Color::WHITE),
+                    ))
+                    .with_children(|row| {
+                        row.spawn((
+                            Text::new(*name),
+                            TextFont {
+                                font_size: FontSize::Px(18.0),
+                                ..Default::default()
+                            },
+                            TextColor(Color::WHITE),
+                            TextLayout::justify(Justify::Left),
+                        ));
+                        row.spawn((
+                            PurchaseQuantityText { index },
+                            Text::new("50"),
+                            TextFont {
+                                font_size: FontSize::Px(18.0),
+                                ..Default::default()
+                            },
+                            TextColor(Color::WHITE),
+                            TextLayout::justify(Justify::Left),
+                        ));
+                        row.spawn((
+                            Button,
+                            PurchaseButton {
+                                index,
+                                action: PurchaseButtonAction::Increment,
+                            },
+                            Node {
+                                width: Val::Px(36.0),
+                                height: Val::Px(36.0),
+                                display: Display::Flex,
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                border: UiRect::all(Val::Px(1.0)),
+                                ..Default::default()
+                            },
+                            BorderColor::all(Color::WHITE),
+                        ))
+                        .with_children(|btn| {
+                            btn.spawn((
+                                Text::new("+"),
+                                TextFont {
+                                    font_size: FontSize::Px(18.0),
+                                    ..Default::default()
+                                },
+                                TextColor(Color::WHITE),
+                                TextLayout::justify(Justify::Left),
+                            ));
+                        });
+                        // Current cost, between the `+` and `-` buttons.
+                        row.spawn((
+                            PurchaseCostText { index },
+                            Text::new("$50"),
+                            TextFont {
+                                font_size: FontSize::Px(18.0),
+                                ..Default::default()
+                            },
+                            TextColor(Color::WHITE),
+                            TextLayout::justify(Justify::Left),
+                        ));
+                        row.spawn((
+                            Button,
+                            PurchaseButton {
+                                index,
+                                action: PurchaseButtonAction::Decrement,
+                            },
+                            Node {
+                                width: Val::Px(36.0),
+                                height: Val::Px(36.0),
+                                display: Display::Flex,
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                border: UiRect::all(Val::Px(1.0)),
+                                ..Default::default()
+                            },
+                            BorderColor::all(Color::WHITE),
+                        ))
+                        .with_children(|btn| {
+                            btn.spawn((
+                                Text::new("-"),
+                                TextFont {
+                                    font_size: FontSize::Px(18.0),
+                                    ..Default::default()
+                                },
+                                TextColor(Color::WHITE),
+                                TextLayout::justify(Justify::Left),
+                            ));
+                        });
+                    });
             }
             parent.spawn((
                 PurchaseTotal,
@@ -53,19 +156,57 @@ pub fn spawn_purchase_ui(mut commands: Commands) {
                     ..Default::default()
                 },
                 TextColor(Color::WHITE),
+                TextLayout::justify(Justify::Left),
             ));
-            parent.spawn((
-                PurchaseStartDay,
-                Node {
-                    width: Val::Px(200.0),
-                    height: Val::Px(48.0),
-                    display: Display::Flex,
-                    justify_content: JustifyContent::Center,
-                    align_items: AlignItems::Center,
-                    ..Default::default()
-                },
-            ));
+            parent
+                .spawn((
+                    PurchaseStartDay,
+                    Button,
+                    Node {
+                        width: Val::Px(200.0),
+                        height: Val::Px(48.0),
+                        display: Display::Flex,
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        border: UiRect::all(Val::Px(1.0)),
+                        border_radius: BorderRadius::all(Val::Px(24.0)),
+                        ..Default::default()
+                    },
+                    BorderColor::all(Color::WHITE),
+                    BackgroundColor(Color::srgb(0.2, 0.2, 0.2)),
+                ))
+                .with_children(|btn| {
+                    btn.spawn((
+                        Text::new("Start Day"),
+                        TextFont {
+                            font_size: FontSize::Px(20.0),
+                            ..Default::default()
+                        },
+                        TextColor(Color::WHITE),
+                        TextLayout::justify(Justify::Left),
+                    ));
+                });
         });
+}
+
+/// Locks in the purchase, enters `Gameplay`, despawns the
+/// purchase UI, and deducts the total cost from `Money`
+/// (spec 051; persists between days, saturating at 0).
+fn start_day(
+    commands: &mut Commands,
+    next_state: &mut NextState<GameStates>,
+    state: &mut PurchaseState,
+    money: &mut Money,
+    ui_query: &Query<Entity, With<PurchaseUI>>,
+) {
+    state.locked = true;
+    money.0 = money
+        .0
+        .saturating_sub(total_cost(&state.quantities, state.unit_cost));
+    next_state.set(GameStates::Gameplay);
+    for entity in ui_query.iter() {
+        commands.entity(entity).despawn();
+    }
 }
 
 /// Purchase interstital keyboard handling (spec 049): `1`-`4`
@@ -76,8 +217,14 @@ pub fn purchase_ui_system(
     mut commands: Commands,
     mut next_state: ResMut<NextState<GameStates>>,
     mut state: ResMut<PurchaseState>,
+    mut money: ResMut<Money>,
     button_input: Res<ButtonInput<KeyCode>>,
-    mut text_query: Query<(&mut Text, Option<&PurchaseRow>, Option<&PurchaseTotal>)>,
+    mut text_query: Query<(
+        &mut Text,
+        Option<&PurchaseQuantityText>,
+        Option<&PurchaseCostText>,
+        Option<&PurchaseTotal>,
+    )>,
     ui_query: Query<Entity, With<PurchaseUI>>,
 ) {
     if button_input.just_pressed(KeyCode::Digit1) {
@@ -97,25 +244,78 @@ pub fn purchase_ui_system(
         let selected = state.selected;
         adjust(&mut state.quantities, selected, -1);
     }
-    for (mut text, row, total) in text_query.iter_mut() {
-        if let Some(row) = row {
-            text.0 = format!(
-                "{}: {} (${})",
-                crate::purchase::INGREDIENT_NAMES[row.index],
-                state.quantities[row.index],
-                state.quantities[row.index] * state.unit_cost
-            );
+    for (mut text, quantity, cost, total) in text_query.iter_mut() {
+        if let Some(marker) = quantity {
+            text.0 = state.quantities[marker.index].to_string();
+        }
+        if let Some(marker) = cost {
+            text.0 = format!("${}", state.quantities[marker.index] * state.unit_cost);
         }
         if total.is_some() {
             text.0 = format!("Total: ${}", total_cost(&state.quantities, state.unit_cost));
         }
     }
     if button_input.just_pressed(KeyCode::Enter) {
-        state.locked = true;
-        next_state.set(GameStates::Gameplay);
-        for entity in ui_query.iter() {
-            commands.entity(entity).despawn();
+        start_day(
+            &mut commands,
+            &mut next_state,
+            &mut state,
+            &mut money,
+            &ui_query,
+        );
+    }
+}
+
+/// Handles `Activate` events from the purchase `+`/`-` and
+/// "Start Day" buttons (spec 051): +/- adjust the button's row,
+/// Start Day locks in, enters `Gameplay`, and deducts the total
+/// cost from `Money`. Registered as an observer by
+/// `PurchasePlugin`.
+pub fn purchase_button_system(
+    event: On<Activate>,
+    mut state: ResMut<PurchaseState>,
+    mut money: ResMut<Money>,
+    mut next_state: ResMut<NextState<GameStates>>,
+    mut commands: Commands,
+    button_query: Query<&PurchaseButton>,
+    mut text_query: Query<(
+        &mut Text,
+        Option<&PurchaseQuantityText>,
+        Option<&PurchaseCostText>,
+    )>,
+    start_day_query: Query<Entity, With<PurchaseStartDay>>,
+    ui_query: Query<Entity, With<PurchaseUI>>,
+) {
+    if let Ok(btn) = button_query.get(event.entity) {
+        match btn.action {
+            PurchaseButtonAction::Increment => {
+                adjust(&mut state.quantities, btn.index, 1);
+            }
+            PurchaseButtonAction::Decrement => {
+                adjust(&mut state.quantities, btn.index, -1);
+            }
         }
+        // Refresh the row's quantity and cost (between `+`/`-`)
+        // immediately; `purchase_ui_system` also refreshes them
+        // each frame in Shopping.
+        for (mut text, quantity, cost) in text_query.iter_mut() {
+            if let Some(marker) = quantity {
+                text.0 = state.quantities[marker.index].to_string();
+            }
+            if let Some(marker) = cost {
+                text.0 = format!("${}", state.quantities[marker.index] * state.unit_cost);
+            }
+        }
+        return;
+    }
+    if start_day_query.contains(event.entity) {
+        start_day(
+            &mut commands,
+            &mut next_state,
+            &mut state,
+            &mut money,
+            &ui_query,
+        );
     }
 }
 

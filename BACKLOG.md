@@ -82,4 +82,66 @@
   - [x] At the bottom of the interstiatial, a button with label "Start Day" exists
     - [x] Clicking the "Start Day" button locks in the choices and the quantity of each ingredient is added to the cooler
 - [x] The game state "LevelOne" is renamed simply "Gameplay"
+- [x] Interstital food ordering level defects
+  - [x] I want each item to appear in a gridded table with cells bordered by white lines
+  - [x] I want all text to be left aligned
+  - [ ] I want a literal + and - button surrounding the label that renders price
+  - [x] At the bottom of the table, a total cost label should render the full cost of the day's ingredients
+  - [x] A button with rounded corners should appear underneath the table. 
+    - [x] Clicking it progresses the game to the next scene
+      - [x] This deprecates the existing behavior of pressing any key to start the day
+  - [x] Purchasing food on the interstiatial screen decrements the dollar amount by the given amount the next day
+  - [x] The dollar amount should persist between days
+  - [x] The game starting amount is $500
+- [ ] Workers should not wander to each work station and randomly pick stuff up.
+  - [ ] When a patron makes an order for a hamburger, then the worker goes to the fridge
+  - [ ] Then the worker finds a bun and puts a pun on a plate,
+  - [ ] Then the worker finds a hamburger patty and grills the patty
+  - [ ] Then a worker puts the cooked patty on the bun
+  - [ ] Then a worker finds a tomato and slices it at the cutting board
+  - [ ] Then a worker puts the sliced tomato on the hamburger
+  - [ ] Then a worker gives the completed hamburger food item on a plate to the requesting patron
+- [ ] The game is made up of 32x32 modules
+  - [ ] Every entity needs to be expressed in terms of one or more 32x32 grid modules
+  - [ ] Patrons and workers are two modules tall, one module wide
+- [ ] A countertop exists
+  - [ ] The top of the countertop is 32px wide and colored gray
+  - [ ] It has rounded corners
+  - [ ] When the countertop is arranged in an L-shape, the rounded corners heal
+  - [ ] The countertop top is impassable to workers and patrons
+  - [ ] The countertop bottom is rendered as a slate blue square. It does not collide with workers or patrons.
+  - [ ] The countertop can be used to place plates and ingredients
+- [ ] A countertop seating style exists
+  - [ ] The top of the countertop is 32x wide and colored eggshell blue
+  - [ ] It has rounded corners
+  - [ ] When the countertop is arranged in an L-shape, the rounded corners heal
+  - [ ] The counter top has a seat, which is rendered as a half circle where the flat edge is facing the countertop
+  - [ ] The countertop top is impassable to workers and patrons
+  - [ ] The countertop bottom is rendered as a slate blue square. It does not collide with workers or patrons.
+- [ ] A countertop seating style exists
+  - [ ] The top of the countertop is 32x wide and colored eggshell blue
+  - [ ] It has rounded corners
+  - [ ] When the countertop is arranged in an L-shape, the rounded corners heal
+  - [ ] The counter top has a seat, which is rendered as a half circle where the flat edge is facing the countertop
+  - [ ] The countertop top is impassable to workers and patrons
+- [ ] Placeholder graphics for a tiled floor
+  - [ ] A tiled floor is one module in length and width
+  - [ ] A tiled floor is divided into quarters
+  - [ ] The top left quarter is dark gray
+  - [ ] The top right quarter is light gray
+  - [ ] The bottom left quarter is light gray
+  - [ ] The bottom right quarter is dark gray
+  - [ ] The floor of the restaurant (worker space and patron space) uses the same flooring
+- [ ] Placeholder graphics for grass outside
+  - [ ] A grass tile is one module wide and one module tall
+  - [ ] It is solid light green
+- [ ] Placeholder graphics for bushes
+  - [ ] A variety of bush entities exist: S, M, L bushes
+  - [ ] S => 1x1
+  - [ ] M = 2x3
+  - [ ] L = 3x4
+  - [ ] Bushes are represented by a forest green square
+- [ ] Placeholder graphics for trees
+  - [ ] Trees are bushes with 1x2 modules coming out the bottom
+  - [ ] The additional material is brown
 

@@ -41,8 +41,15 @@ impl Default for PatronSpawnerTimer {
     }
 }
 
-#[derive(Resource, Default, Reflect)]
+#[derive(Resource, Reflect)]
 pub struct Money(pub u32);
+
+impl Default for Money {
+    /// The game starting amount is $500 (spec 051).
+    fn default() -> Self {
+        Self(500)
+    }
+}
 
 /// Money earned per delivered order (spec 021). Recorded both in
 /// `Money` and in the day ledger's income (spec 041).
