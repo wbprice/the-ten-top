@@ -13,6 +13,7 @@ pub mod mess;
 pub mod moveable;
 pub mod patron;
 pub mod plate;
+pub mod purchase;
 pub mod recipe;
 pub mod register;
 pub mod rent;
