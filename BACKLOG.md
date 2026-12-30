@@ -58,11 +58,11 @@
   - [x] The cutting board work station allows a worker to exchange tomatoes for sliced tomatoes
 - [x] A griddle work station is implemented
   - [x] The griddle work station allows a worker to exchange a hamburger patty for a cooked hamburger patty
-- [ ] A concept of a movable entity is established
+- [x] A concept of a movable entity is established
   - Moveable entities are typically furniture and work stations.
   - Moveable entities slot into 32x32 pixel spaces
   - Moveable entities can take up more than one 32x32 pixel space
-  - [ ] Moveable entities can be moved by clicking and dragging
-  - [ ] When a moveable entity is picked up, a solid shape repesenting the moveable entity follows the cursor
-  - [ ] On release, the moveable entity movess to the cursor location
-  - [ ] Initially, only tables are moveable
+  - [x] Moveable entities can be moved by clicking and dragging
+  - [x] When a moveable entity is picked up, a solid shape repesenting the moveable entity follows the cursor
+  - [x] On release, the moveable entity movess to the cursor location
+  - [x] Initially, only tables are moveable
