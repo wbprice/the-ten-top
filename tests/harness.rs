@@ -34,6 +34,7 @@ use ten_top::game_state::{GameStates, MessSpawnChance, Money, PatronSpawnerTimer
 use ten_top::griddle;
 use ten_top::ingredient;
 use ten_top::mess;
+use ten_top::moveable;
 use ten_top::patron;
 use ten_top::patron::{Craving, Patron, PatronState};
 use ten_top::plate;
@@ -88,6 +89,9 @@ pub fn build_app() -> App {
         .register_type::<worker::Cutting>()
         .register_type::<worker::Cooking>()
         .register_type::<table::Table>()
+        .register_type::<moveable::Moveable>()
+        .register_type::<moveable::Dragging>()
+        .register_type::<moveable::DragGhost>()
         .register_type::<table::Seated>()
         .register_type::<NavGrid>()
         .register_type::<Path>()
@@ -205,6 +209,9 @@ pub fn register_systems(app: &mut App) {
                     .run_if(in_state(GameStates::LevelOne))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 ten_top::plate::systems::plate_place_system
+                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
+                ten_top::moveable::systems::moveable_drag_system
                     .run_if(in_state(GameStates::LevelOne))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
@@ -554,6 +561,7 @@ fn spawn_scene_system(
                 seats,
                 seat_positions: table_seat_positions.clone(),
             },
+            moveable::Moveable {},
             Mesh2d(mesh_assets.add(Rectangle::new(width, height))),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.5, 0.35, 0.2, 1.0)))),
             Transform::from_xyz(x, y, 0.0),

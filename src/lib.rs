@@ -10,6 +10,7 @@ pub mod game_state;
 pub mod griddle;
 pub mod ingredient;
 pub mod mess;
+pub mod moveable;
 pub mod patron;
 pub mod plate;
 pub mod recipe;

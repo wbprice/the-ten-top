@@ -9,6 +9,7 @@ mod game_state;
 mod griddle;
 mod ingredient;
 mod mess;
+mod moveable;
 mod patron;
 mod plate;
 mod recipe;
@@ -46,6 +47,7 @@ fn main() {
             game_state::GameStatePlugin,
             ingredient::systems::IngredientPlugin,
             mess::MessPlugin,
+            moveable::MoveablePlugin,
             patron::systems::PatronPlugin,
         ))
         // Bevy's `Plugins` tuple impl caps at 16; the rest go here.
@@ -304,6 +306,7 @@ pub fn spawn_initial_scene(
                 seats,
                 seat_positions: table_seat_positions.clone(),
             },
+            moveable::Moveable {},
             Mesh2d(mesh_assets.add(Rectangle::new(width, height))),
             MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.5, 0.35, 0.2, 1.0)))),
             Transform::from_xyz(x, y, 0.0),
