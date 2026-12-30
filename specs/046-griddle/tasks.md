@@ -20,7 +20,7 @@ compile red). Scene-test helpers follow `tests/cutting_board.rs`
 - [x] Task 2: `src/griddle/mod.rs` (new), `src/griddle/systems.rs`
   (new), `src/lib.rs`, `src/main.rs`, `tests/harness.rs` — stub
   `griddle_exchange_system` (no-op); `GriddlePlugin` registers it
-  (LevelOne + Open) and `pub mod systems;` is declared; spawn a
+  (Gameplay + Open) and `pub mod systems;` is declared; spawn a
   64x64 `Griddle` + `WorkStation { side: South }` at (640, 200) in
   `spawn_initial_scene` (main + harness), and the harness
   `register_systems` runs it after `cutting_exchange_system`.

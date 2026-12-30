@@ -64,7 +64,7 @@ helpers follow `tests/workstation.rs` (`spawn_scene` +
   in front → `Plate::place`, despawn ingredient, remove
   `Carrying`/`Placing`, `is_busy = false`, target `home`; then
   `recipe::match_recipe` → spawn 32x32 `Food` at the plate with
-  top layer). `PlatePlugin` registers it (LevelOne + Open); main
+  top layer). `PlatePlugin` registers it (Gameplay + Open); main
   and harness `register_systems` run it after `cooler_pull_system`.
   Add `test_placement_task`, `test_placement_full_plate_no_assign`,
   `test_placement_triggers_match` to `tests/plate.rs`. | Test: the

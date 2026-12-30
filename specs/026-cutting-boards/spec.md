@@ -6,7 +6,7 @@ are the required surface on which ingredients are placed before food is
 created from them (recipe graph, spec 027).
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL spawn one cutting
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL spawn one cutting
   board at a fixed position beside the ingredient spawner (e.g.
   x = 256, y = 200), rendered as a 64x64 placeholder rectangle.
 - WHEN a cutting board is spawned THE SYSTEM SHALL attach a
@@ -29,7 +29,7 @@ created from them (recipe graph, spec 027).
 ## Out of Scope
 - Workers picking up or placing ingredients (future behavior).
 - Recipe matching or food creation (spec 027).
-- Multiple cutting boards (one for LevelOne; more is a future option).
+- Multiple cutting boards (one for Gameplay; more is a future option).
 - Cutting board graphics beyond a placeholder rectangle.
 
 ## Decisions (answered 2026-12-23)

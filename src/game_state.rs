@@ -4,7 +4,7 @@ use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, UiRect,
 
 /// Registers the game state and the money UI. `GameStates` is
 /// initialized here so state conditions are valid from the first
-/// frame; the money counter is spawned on `LevelOne` entry.
+/// frame; the money counter is spawned on `Gameplay` entry.
 pub struct GameStatePlugin;
 
 impl Plugin for GameStatePlugin {
@@ -13,12 +13,12 @@ impl Plugin for GameStatePlugin {
             .init_resource::<Money>()
             .register_type::<Money>()
             .add_systems(
-                OnEnter(GameStates::LevelOne),
+                OnEnter(GameStates::Gameplay),
                 (init_mess_spawn_chance, setup_money_counter),
             )
             .add_systems(
                 Update,
-                money_counter_system.run_if(in_state(GameStates::LevelOne)),
+                money_counter_system.run_if(in_state(GameStates::Gameplay)),
             );
     }
 }
@@ -28,7 +28,7 @@ pub enum GameStates {
     #[default]
     TitleScreen,
     Shopping,
-    LevelOne,
+    Gameplay,
     GameOver,
 }
 
@@ -59,7 +59,7 @@ impl Default for MessSpawnChance {
     }
 }
 
-/// Marker for the money counter text entity spawned on `LevelOne` entry.
+/// Marker for the money counter text entity spawned on `Gameplay` entry.
 #[derive(Component)]
 pub struct MoneyCounter;
 

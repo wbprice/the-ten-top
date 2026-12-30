@@ -68,14 +68,14 @@ fn main() {
             OnEnter(GameStates::Shopping),
             splash_page::despawn_title_screen,
         )
-        .add_systems(OnEnter(GameStates::LevelOne), spawn_initial_scene)
+        .add_systems(OnEnter(GameStates::Gameplay), spawn_initial_scene)
         .add_systems(
             Update,
             (
                 handle_input.run_if(in_state(GameStates::TitleScreen)),
                 handle_game_over_input.run_if(in_state(GameStates::GameOver)),
                 handle_continue_input
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<day::DayPhase>(day::DayPhase::Summary)),
             ),
         )

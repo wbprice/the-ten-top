@@ -5,7 +5,7 @@ Track total earnings and display them in the top left. Each completed
 delivery earns $10, starting from $0.
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL initialize a `Money`
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL initialize a `Money`
   resource to `0` and spawn a money counter UI (Text) anchored to the top
   left of the screen.
 - WHEN a worker completes a delivery (patron reaches `Dining` in
@@ -16,8 +16,8 @@ delivery earns $10, starting from $0.
 
 ## Edge Cases & Errors
 - Counter must update on the same frame as the delivery (no stale `$0`).
-- Counter remains visible while in `LevelOne`; it is not shown on the title
-  screen (spawned only on `OnEnter(LevelOne)`).
+- Counter remains visible while in `Gameplay`; it is not shown on the title
+  screen (spawned only on `OnEnter(Gameplay)`).
 - No persistence across restarts — counter resets to `$0` on a new run.
 
 ## Out of Scope
@@ -28,4 +28,4 @@ delivery earns $10, starting from $0.
 ## Decisions (answered 2026-12-22)
 1. Award $10 on delivery completion (patron -> `Dining`).
 2. Display format: `"$10"` (integer dollars, no cents).
-3. Counter only in `LevelOne` (spawned on `OnEnter(LevelOne)`).
+3. Counter only in `Gameplay` (spawned on `OnEnter(Gameplay)`).

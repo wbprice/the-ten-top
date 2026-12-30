@@ -19,7 +19,7 @@ pub enum TakingOutPhase {
     ReturningHome,
 }
 
-/// Resets the trash level on `LevelOne` entry.
+/// Resets the trash level on `Gameplay` entry.
 pub fn init_trash_level(mut commands: Commands) {
     commands.insert_resource(TrashLevel::default());
 }
@@ -35,7 +35,7 @@ impl Plugin for TrashCanPlugin {
             .register_type::<TrashLevel>()
             .register_type::<TakingOut>()
             .add_systems(
-                OnEnter(crate::game_state::GameStates::LevelOne),
+                OnEnter(crate::game_state::GameStates::Gameplay),
                 init_trash_level,
             );
     }

@@ -11,7 +11,7 @@ Migrate the cooler's local copy of this logic onto the shared definition;
 runtime behavior is unchanged.
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL give the cooler and
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL give the cooler and
   the cutting board a `WorkStation { side: WorkStationSide }` component,
   added to their existing spawn bundles in `main.rs` and mirrored in
   `tests/harness.rs`'s `spawn_scene_system`. Both face `South` in this

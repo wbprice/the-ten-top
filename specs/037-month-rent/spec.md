@@ -14,7 +14,7 @@ ends.
   if `Money.0 >= rent`, deduct it and set `next_rent_due += 30`, `month
   += 1`; otherwise set the state to `GameOver`, spawn a `GameOverScreen`
   UI showing "The bank has seized the restaurant", and stop all
-  `LevelOne` systems.
+  `Gameplay` systems.
 - WHEN the state is `GameOver` THE SYSTEM SHALL run only the
   `GameOverScreen` display and the `handle_input` restart path: pressing
   any key returns to `TitleScreen` and resets `Money`, `DayClock`,
@@ -44,7 +44,7 @@ ends.
 Headless harness (`tests/harness.rs`, `ManualDuration(1/60s)`), no window:
 - `test_rent_paid_when_funded`: day advance to 31, `Money(200)`; assert
   `Money == 0`, `next_rent_due == 61`, `month == 2`, state stays
-  `LevelOne`.
+  `Gameplay`.
 - `test_rent_seizes_when_short`: day advance to 31, `Money(199)`; assert
   state becomes `GameOver` and money is unchanged.
 - `test_no_rent_before_due`: day advance to 30 does not deduct or change

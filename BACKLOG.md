@@ -81,5 +81,5 @@
   - [x] The total cost of all the ingredients is listed
   - [x] At the bottom of the interstiatial, a button with label "Start Day" exists
     - [x] Clicking the "Start Day" button locks in the choices and the quantity of each ingredient is added to the cooler
-- [ ] The game state "LevelOne" is renamed simply "Gameplay"
+- [x] The game state "LevelOne" is renamed simply "Gameplay"
 

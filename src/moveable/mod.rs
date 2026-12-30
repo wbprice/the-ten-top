@@ -36,7 +36,7 @@ impl Plugin for MoveablePlugin {
             .add_systems(
                 Update,
                 systems::moveable_drag_system
-                    .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                    .run_if(in_state(crate::game_state::GameStates::Gameplay))
                     .run_if(resource_equals::<crate::day::DayPhase>(
                         crate::day::DayPhase::Open,
                     )),

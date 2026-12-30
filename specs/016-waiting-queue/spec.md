@@ -25,4 +25,4 @@ When a patron places an order, they leave the ordering queue and join a separate
 - `Waiting` is a new `PatronState` variant.
 - `WaitingQueue { pub queue: Vec<Entity>, pub spacing: f32 }` is a separate component on the register entity, spawned alongside `RegisterQueue` (spacing 24.0).
 - Waiting slots: y = register.y, x = register.x + 64.0 + index * (32.0 + spacing) — a horizontal line extending right from the register.
-- System: `patron_waiting_system` in `src/patron/systems.rs`, gated to `LevelOne`, run after `patron_ordering_system` so a patron can order and start waiting in the same frame.
+- System: `patron_waiting_system` in `src/patron/systems.rs`, gated to `Gameplay`, run after `patron_ordering_system` so a patron can order and start waiting in the same frame.

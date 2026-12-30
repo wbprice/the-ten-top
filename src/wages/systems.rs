@@ -7,7 +7,7 @@ use crate::wages::{Paid, WageLedger};
 use crate::worker::{Cleaning, Delivery, Serving, Worker};
 use bevy::prelude::*;
 
-/// Resets the wage ledger on `LevelOne` entry.
+/// Resets the wage ledger on `Gameplay` entry.
 pub fn init_wages(mut commands: Commands) {
     commands.insert_resource(WageLedger::default());
 }
@@ -55,6 +55,6 @@ impl Plugin for WagesPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<WageLedger>()
             .register_type::<Paid>()
-            .add_systems(OnEnter(crate::game_state::GameStates::LevelOne), init_wages);
+            .add_systems(OnEnter(crate::game_state::GameStates::Gameplay), init_wages);
     }
 }

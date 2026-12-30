@@ -49,7 +49,7 @@ follow the precedents in `tests/spawners.rs` and
   worker's position with `ingredient_color` mesh +
   `spawn_ingredient_top_layer`, insert `Carrying { ingredient }` on the
   worker. `CoolerPlugin` (mirroring `IngredientPlugin`):
-  `register_type` + system in `Update`, gated `LevelOne` +
+  `register_type` + system in `Update`, gated `Gameplay` +
   `DayPhase::Open`. Declare `pub mod systems;` in cooler/mod.rs. |
   Test: — (system enabler) | Verify: `cargo check`.
 - [x] Task 7: `src/main.rs`, `tests/harness.rs`, `tests/cooler.rs` —

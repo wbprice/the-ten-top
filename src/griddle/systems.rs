@@ -10,7 +10,7 @@ use std::collections::HashMap;
 /// Exchanges a carried `Patty` for a `CookedPatty` at the griddle
 /// (spec 046), mirroring `cutting_exchange_system`: assignment and
 /// execution in one pass, gated by `GriddlePlugin` / the harness
-/// chain to `LevelOne` + `DayPhase::Open`. At most one worker is
+/// chain to `Gameplay` + `DayPhase::Open`. At most one worker is
 /// assigned per griddle per pass.
 pub fn griddle_exchange_system(
     mut commands: Commands,

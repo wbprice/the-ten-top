@@ -10,7 +10,7 @@ and ensure only patrons that want hamburgers come into the
 restaurant.
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL NOT spawn a
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL NOT spawn a
   `FoodSpawner` or an `IngredientSpawner` entity. The
   `food_spawner_system` / `ingredient_spawner_system`, their
   timers, and their `init_*_spawner_timer` functions are

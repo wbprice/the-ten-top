@@ -595,7 +595,7 @@ impl Plugin for WorkerPlugin {
             .add_systems(
                 Update,
                 worker_idle_system
-                    .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                    .run_if(in_state(crate::game_state::GameStates::Gameplay))
                     .run_if(resource_equals::<crate::day::DayPhase>(
                         crate::day::DayPhase::Open,
                     )),
@@ -604,22 +604,22 @@ impl Plugin for WorkerPlugin {
                 Update,
                 (
                     worker_movement_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    worker_serving_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
+                    worker_serving_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     worker_delivery_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     worker_cleaning_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay))
                         .run_if(resource_equals::<crate::day::DayPhase>(
                             crate::day::DayPhase::Open,
                         )),
                     worker_take_out_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay))
                         .run_if(resource_equals::<crate::day::DayPhase>(
                             crate::day::DayPhase::Open,
                         )),
                     worker_carry_sync_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                 )
                     .chain()
                     .after(crate::patron::systems::patron_movement_system),

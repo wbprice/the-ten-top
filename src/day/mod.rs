@@ -16,7 +16,7 @@ pub const ANNOUNCE_DURATION: f32 = 3.0;
 
 /// Marker for the full-screen black fade overlay entity. Alpha is
 /// driven by `BackgroundColor`; the overlay is spawned once on
-/// `LevelOne` entry and is never despawned.
+/// `Gameplay` entry and is never despawned.
 #[derive(Component)]
 pub struct FadeOverlay;
 
