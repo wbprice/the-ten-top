@@ -12,6 +12,7 @@ mod mess;
 mod moveable;
 mod patron;
 mod plate;
+mod purchase;
 mod recipe;
 mod register;
 mod rent;
@@ -42,6 +43,7 @@ fn main() {
             cutting_board::CuttingBoardPlugin,
             griddle::GriddlePlugin,
             plate::PlatePlugin,
+            purchase::PurchasePlugin,
             day::systems::DayPlugin,
             food::systems::FoodPlugin,
             game_state::GameStatePlugin,
@@ -62,6 +64,10 @@ fn main() {
             worker::systems::WorkerPlugin,
             workstation::WorkStationPlugin,
         ))
+        .add_systems(
+            OnEnter(GameStates::Shopping),
+            splash_page::despawn_title_screen,
+        )
         .add_systems(OnEnter(GameStates::LevelOne), spawn_initial_scene)
         .add_systems(
             Update,
@@ -417,7 +423,7 @@ fn handle_input(
     button_input: Res<ButtonInput<KeyCode>>,
 ) {
     if button_input.any_pressed(keys()) {
-        next_state.set(GameStates::LevelOne);
+        next_state.set(GameStates::Shopping);
     }
 }
 

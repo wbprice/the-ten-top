@@ -38,6 +38,7 @@ use ten_top::moveable;
 use ten_top::patron;
 use ten_top::patron::{Craving, Patron, PatronState};
 use ten_top::plate;
+use ten_top::purchase;
 use ten_top::register::{Register, RegisterQueue, WaitingQueue};
 use ten_top::rent::{GameOverScreen, RentLedger};
 use ten_top::table;
@@ -122,6 +123,7 @@ pub fn build_app() -> App {
         )))
         .insert_resource(DayLedger::default())
         .insert_resource(ContinueRequest::default())
+        .insert_resource(purchase::PurchaseState::default())
         .insert_resource(WageLedger::default())
         .insert_resource(RentLedger::default())
         .add_systems(Startup, spawn_fake_window);

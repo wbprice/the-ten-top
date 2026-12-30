@@ -17,6 +17,7 @@ pub fn craving_color(craving: Craving) -> Color {
         Craving::Taco => Color::srgb(1.0, 0.5, 0.0),
         Craving::Pizza => Color::srgb(1.0, 1.0, 0.0),
         Craving::Hamburger => Color::srgb(0.5, 0.2, 0.0),
+        Craving::Cheeseburger => Color::srgb(0.6, 0.3, 0.1),
         Craving::Fries => Color::srgb(1.0, 1.0, 0.5),
     }
 }
@@ -29,6 +30,10 @@ pub fn food_top_layer(craving: Craving) -> (Mesh, Color) {
         Craving::Hamburger => (
             Circle::new(12.0).mesh().build(),
             Color::srgb(0.9, 0.75, 0.5),
+        ),
+        Craving::Cheeseburger => (
+            Circle::new(12.0).mesh().build(),
+            Color::srgb(0.85, 0.6, 0.35),
         ),
         Craving::Taco => (
             Rectangle::new(28.0, 20.0).mesh().build(),

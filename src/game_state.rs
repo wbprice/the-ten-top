@@ -27,6 +27,7 @@ impl Plugin for GameStatePlugin {
 pub enum GameStates {
     #[default]
     TitleScreen,
+    Shopping,
     LevelOne,
     GameOver,
 }

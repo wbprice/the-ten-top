@@ -36,7 +36,8 @@ impl Default for Plate {
     fn default() -> Self {
         Self {
             contents: Vec::new(),
-            capacity: 3,
+            // Cheeseburger needs 4 ingredients (spec 049).
+            capacity: 4,
         }
     }
 }

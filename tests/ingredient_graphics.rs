@@ -7,7 +7,9 @@ mod harness;
 
 use bevy::prelude::*;
 use ten_top::common::{Dimensions, Position};
-use ten_top::ingredient::{Ingredient, IngredientKind, ingredient_color, spawn_ingredient_top_layer};
+use ten_top::ingredient::{
+    Ingredient, IngredientKind, ingredient_color, spawn_ingredient_top_layer,
+};
 
 fn bounds(app: &mut App, entity: Entity) -> (f32, f32, f32, f32) {
     let handle = app
@@ -212,11 +214,11 @@ fn test_ingredient_top_layer_per_kind() {
     }
 }
 
-
 #[test]
 fn test_spawn_ingredient_adds_top_layer() {
     let mut app = harness::build_app();
-    let ingredient_id = spawn_ingredient_with_top_layer(&mut app, 128.0, 200.0, IngredientKind::Tomato);
+    let ingredient_id =
+        spawn_ingredient_with_top_layer(&mut app, 128.0, 200.0, IngredientKind::Tomato);
     let kind = app
         .world()
         .get::<Ingredient>(ingredient_id)

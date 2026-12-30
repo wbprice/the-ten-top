@@ -23,10 +23,23 @@ pub struct Recipe {
     pub ingredients: &'static [IngredientKind],
 }
 
-/// The recipes, each exactly 3 ingredients (spec 026/027 decision 1).
-/// `Hamburger` uses processed ingredients (spec 044).
+/// The recipes, each exactly 3 ingredients except the cheeseburger
+/// (spec 026/027 decision 1, spec 049). `Hamburger` uses processed
+/// ingredients (spec 044). Cheeseburger is listed first so a
+/// 4-ingredient plate matches it before the plain hamburger.
 #[allow(dead_code)]
 pub const RECIPES: &[Recipe] = &[
+    // Cheeseburger: a regular hamburger with cheese (spec 049).
+    // 4 ingredients — the plate capacity is 4.
+    Recipe {
+        craving: Craving::Cheeseburger,
+        ingredients: &[
+            IngredientKind::CookedPatty,
+            IngredientKind::SlicedTomato,
+            IngredientKind::Bun,
+            IngredientKind::Cheese,
+        ],
+    },
     Recipe {
         craving: Craving::Hamburger,
         ingredients: &[

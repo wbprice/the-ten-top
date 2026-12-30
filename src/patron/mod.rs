@@ -19,6 +19,7 @@ pub enum Craving {
     Taco,
     Pizza,
     Hamburger,
+    Cheeseburger,
     Fries,
 }
 
