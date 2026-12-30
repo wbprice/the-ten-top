@@ -3,7 +3,7 @@ use crate::rent::{GameOverScreen, RentLedger};
 use bevy::prelude::*;
 use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, Val};
 
-/// Resets the rent ledger on `LevelOne` entry.
+/// Resets the rent ledger on `Gameplay` entry.
 pub fn init_rent(mut commands: Commands) {
     commands.insert_resource(RentLedger::default());
 }
@@ -67,6 +67,6 @@ impl Plugin for RentPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<RentLedger>()
             .register_type::<GameOverScreen>()
-            .add_systems(OnEnter(GameStates::LevelOne), init_rent);
+            .add_systems(OnEnter(GameStates::Gameplay), init_rent);
     }
 }

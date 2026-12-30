@@ -12,7 +12,7 @@ tomato leg of the hamburger recipe (`CookedPatty` + `SlicedTomato`
 spec 044, `Carrying` a `Tomato` is set up directly in tests.
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL keep the
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL keep the
   existing cutting board spawn (256, 200), 64x64, rendered as a
   placeholder rectangle, carrying `CuttingBoard` and
   `WorkStation { side: South }` — no new spawn, no position or
@@ -78,7 +78,7 @@ All behaviors are automated through the headless harness
 ## Decisions (answered 2026-12-29)
 1. **Exchange task mirrors `Placing`**: `Cutting { board,
    ingredient }` in `src/worker/mod.rs`, assignment + execution
-   in `src/cutting_board/systems.rs`, gated to `LevelOne` +
+   in `src/cutting_board/systems.rs`, gated to `Gameplay` +
    `DayPhase::Open`, registered after the cooler pull.
 2. **Exchange is despawn + spawn**: the `Tomato` entity is
    despawned and a new `SlicedTomato` `Ingredient` spawns at

@@ -15,14 +15,14 @@ one ingredient at a time.
   `IngredientKind` chosen randomly from the ingredient kinds.
 - WHEN the spawner timer fires AND an ingredient entity already exists
   THE SYSTEM SHALL spawn nothing (the single-item limit).
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL initialize the
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL initialize the
   ingredient spawner timer and spawn the spawner.
 
 ## Edge Cases & Errors
 - An ingredient entity that is removed (e.g. by a future pickup system)
   frees the spawner; the next timer fire may spawn a new ingredient.
 - The timer uses `TimerMode::Repeating`, mirroring `FoodSpawnerTimer`.
-- Spawning is gated to `LevelOne` like the other scene systems.
+- Spawning is gated to `Gameplay` like the other scene systems.
 
 ## Out of Scope
 - Cutting boards, recipes, or the ingredient -> food graph (separate

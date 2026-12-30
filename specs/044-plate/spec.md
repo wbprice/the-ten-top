@@ -12,7 +12,7 @@ carried ingredients onto the plate as a task (`Placing`, mirroring
 to later specs.
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL spawn one plate
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL spawn one plate
   at its own placement (512, 200), 32x32, rendered as a placeholder
   circle (`Circle::new(16.0)` — radius half the 32x32 footprint,
   no corner vertices), carrying `Plate { contents, capacity: 3 }` and
@@ -125,7 +125,7 @@ All behaviors are automated through the headless harness
    recipes keep their raw kinds until their processing specs land.
 3. **Placement is a `Placing` task in `src/plate/systems.rs`
    (cooler-pull precedent)** — assignment + execution in one
-   system, gated to `LevelOne` + `DayPhase::Open`. `Placing`
+   system, gated to `Gameplay` + `DayPhase::Open`. `Placing`
    lives in `src/worker/mod.rs` beside `Cleaning`; the system
    calls the pure `Plate::place` helper and `recipe::match_recipe`.
    The match runs only after a placement, not on a scan.

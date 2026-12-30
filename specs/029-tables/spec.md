@@ -7,7 +7,7 @@ to take the food to go; tables are the destination for eat-in
 `Dining` patrons and the physical structure of the restaurant floor.
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL spawn a set of
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL spawn a set of
   tables (e.g. one 2-seat, one 4-seat, one 6-seat) at fixed positions
   in the bottom half of the screen, away from the register and spawners.
 - WHEN a table is spawned THE SYSTEM SHALL attach a `Table` component

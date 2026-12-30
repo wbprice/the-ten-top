@@ -10,7 +10,7 @@ is being dragged a solid ghost shape follows the cursor; on release
 the entity moves to the (snapped) cursor location.
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL mark every table
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL mark every table
   with `Moveable` (tables are the only moveable entities
   initially). Tables keep their spawned positions and seat
   positions until dragged.
@@ -29,7 +29,7 @@ the entity moves to the (snapped) cursor location.
 - WHEN the left mouse button is just pressed with no `Moveable`
   entity under the cursor THE SYSTEM SHALL start no drag.
 - `Moveable` / `Dragging` gate nothing else: dragging is a player
-  action, not a worker task. The system is gated to `LevelOne` +
+  action, not a worker task. The system is gated to `Gameplay` +
   `DayPhase::Open`, like the other task systems.
 
 ## Edge Cases & Errors

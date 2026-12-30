@@ -21,7 +21,7 @@ use rand::Rng;
 #[derive(Component)]
 pub struct DayClockText;
 
-/// Resets the day clock on `LevelOne` entry, starting on the black
+/// Resets the day clock on `Gameplay` entry, starting on the black
 /// screen in `Announce`: Day 1 has no previous-day summary, so
 /// the announcement holds `ANNOUNCE_DURATION` and the day opens
 /// behind the fading-in screen.
@@ -35,7 +35,7 @@ pub fn init_day_clock(mut commands: Commands) {
 }
 
 /// Spawns the HUD clock text, the full-screen fade overlay, and the
-/// day banner on `LevelOne` entry.
+/// day banner on `Gameplay` entry.
 pub fn setup_day_clock(mut commands: Commands) {
     commands
         .spawn((Node {
@@ -599,24 +599,24 @@ impl Plugin for DayPlugin {
             .init_resource::<DayLedger>()
             .init_resource::<ContinueRequest>()
             .add_systems(
-                OnEnter(crate::game_state::GameStates::LevelOne),
+                OnEnter(crate::game_state::GameStates::Gameplay),
                 (init_day_clock, setup_day_clock),
             )
             .add_systems(
                 Update,
                 (
-                    day_clock_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    day_clock_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     summary_continue_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    announce_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    reset_scene_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
+                    announce_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
+                    reset_scene_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     day_close_patrons_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     day_close_workers_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    day_clock_ui_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    fade_overlay_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    day_banner_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
+                    day_clock_ui_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
+                    fade_overlay_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
+                    day_banner_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
                 )
                     .chain()
                     .after(crate::worker::systems::worker_movement_system),

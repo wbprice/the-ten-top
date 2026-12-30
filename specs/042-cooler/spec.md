@@ -9,7 +9,7 @@ hamburgers require. Workers standing in front of the cooler pull
 ingredients out and carry them.
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL spawn one cooler
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL spawn one cooler
   entity at a fixed position (x = 384, y = 200) as a 64x64 placeholder
   rectangle, carrying `Position` + `Dimensions` and a `Cooler`
   component. The cooler joins the nav obstacle set (added to the
@@ -51,7 +51,7 @@ ingredients out and carry them.
   comparison is inclusive; the idle standing spot sits exactly there).
 - Two workers in front of the same cooler: each pulls once (the
   `Carrying` gate is per-worker), stock decrements by 2 that frame.
-- The pull system is gated to `LevelOne` + `DayPhase::Open`, like the
+- The pull system is gated to `Gameplay` + `DayPhase::Open`, like the
   spawners; no pulls during the day-summary interstitial.
 - The carried ingredient dangles by design: nothing consumes
   `Carrying` in this spec. The griddle/plate backlog items resolve it.

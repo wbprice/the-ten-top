@@ -10,7 +10,7 @@ use std::collections::HashMap;
 /// Exchanges a carried `Tomato` for a `SlicedTomato` at the
 /// cutting board (spec 045), mirroring `plate_place_system`:
 /// assignment and execution in one pass, gated by
-/// `CuttingBoardPlugin` / the harness chain to `LevelOne` +
+/// `CuttingBoardPlugin` / the harness chain to `Gameplay` +
 /// `DayPhase::Open`. At most one worker is assigned per board
 /// per pass.
 pub fn cutting_exchange_system(

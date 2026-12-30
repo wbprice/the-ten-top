@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, Val};
 
 /// Registers the splash screen: spawned on `Startup` and despawned
-/// on `LevelOne` entry. `spawn_splash_page` is also called directly
+/// on `Gameplay` entry. `spawn_splash_page` is also called directly
 /// from the game-over restart path in `main.rs`.
 pub struct SplashPlugin;
 

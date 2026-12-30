@@ -112,7 +112,7 @@ pub fn purchase_ui_system(
     }
     if button_input.just_pressed(KeyCode::Enter) {
         state.locked = true;
-        next_state.set(GameStates::LevelOne);
+        next_state.set(GameStates::Gameplay);
         for entity in ui_query.iter() {
             commands.entity(entity).despawn();
         }
@@ -120,7 +120,7 @@ pub fn purchase_ui_system(
 }
 
 /// Applies locked purchase quantities to the cooler on
-/// `LevelOne` (spec 049): `Patty`, `Bun`, `Tomato`, `Cheese` in
+/// `Gameplay` (spec 049): `Patty`, `Bun`, `Tomato`, `Cheese` in
 /// that order. Runs once per day — the `locked` flag is cleared
 /// on application.
 pub fn apply_purchase_system(

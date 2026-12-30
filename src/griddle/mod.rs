@@ -12,7 +12,7 @@ impl Plugin for GriddlePlugin {
         app.register_type::<Griddle>().add_systems(
             Update,
             systems::griddle_exchange_system
-                .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                .run_if(in_state(crate::game_state::GameStates::Gameplay))
                 .run_if(resource_equals::<crate::day::DayPhase>(
                     crate::day::DayPhase::Open,
                 )),

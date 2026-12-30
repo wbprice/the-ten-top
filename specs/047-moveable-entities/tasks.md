@@ -17,7 +17,7 @@ resources — no picking.
 - [x] Task 2: `src/moveable/systems.rs` (new), `src/moveable/mod.rs`,
   `src/lib.rs`, `src/main.rs`, `tests/harness.rs` — stub
   `moveable_drag_system` (no-op); `MoveablePlugin` registers it
-  (LevelOne + Open); `Moveable` added to every table spawn in
+  (Gameplay + Open); `Moveable` added to every table spawn in
   `spawn_initial_scene` (main + harness); harness
   `register_systems` runs it after `plate_place_system`.
   | Test: — (stub enabler) | Verify: `cargo check`.

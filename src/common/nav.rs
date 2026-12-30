@@ -2,7 +2,7 @@ use crate::common::{Dimensions, Movement, Position};
 use bevy::prelude::*;
 
 /// Registers the A* navigation systems. `build_nav_grid` runs on
-/// the first `Update` after `LevelOne` entry, then
+/// the first `Update` after `Gameplay` entry, then
 /// `worker_idle_system` assigns idle workers, then `compute_path`
 /// and `hatch_render_system` follow — the original chain order.
 pub struct NavPlugin;
@@ -15,15 +15,15 @@ impl Plugin for NavPlugin {
             .add_systems(
                 Update,
                 build_nav_grid
-                    .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                    .run_if(in_state(crate::game_state::GameStates::Gameplay))
                     .chain()
                     .before(crate::worker::systems::worker_idle_system),
             )
             .add_systems(
                 Update,
                 (
-                    compute_path.run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    hatch_render_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    compute_path.run_if(in_state(crate::game_state::GameStates::Gameplay)),
+                    hatch_render_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
                 )
                     .chain()
                     .after(crate::worker::systems::worker_idle_system),
@@ -157,7 +157,7 @@ pub struct Hatch {
 /// can, and the restaurant wall).
 /// Seat markers and characters carry `Position` + `Dimensions` too,
 /// so they are excluded by filtering on the obstacle components.
-/// Runs on the first `Update` after `LevelOne` entry — one frame
+/// Runs on the first `Update` after `Gameplay` entry — one frame
 /// after the scene's deferred spawns flush — and only once.
 /// Obstacles do not move after spawn, so no rebuild is needed.
 pub fn build_nav_grid(

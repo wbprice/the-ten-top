@@ -11,7 +11,7 @@ use crate::table::{Seated, Table};
 use bevy::prelude::*;
 use rand::Rng;
 
-/// Resets the patron spawner timer on `LevelOne` entry.
+/// Resets the patron spawner timer on `Gameplay` entry.
 pub fn init_patron_spawner_timer(mut commands: Commands) {
     commands.insert_resource(PatronSpawnerTimer::default());
 }
@@ -986,55 +986,55 @@ impl Plugin for PatronPlugin {
             .register_type::<MealChoice>()
             .register_type::<DiningTimer>()
             .add_systems(
-                OnEnter(crate::game_state::GameStates::LevelOne),
+                OnEnter(crate::game_state::GameStates::Gameplay),
                 init_patron_spawner_timer,
             )
             .add_systems(
                 Update,
                 (
                     patron_movement_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay))
                         .after(crate::common::nav::compute_path),
                     patron_patience_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     (
                         seat_assignment_system
-                            .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                            .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                         patron_leaving_system
-                            .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                            .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     )
                         .chain(),
                     patron_spawning_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay))
                         .run_if(resource_equals::<crate::day::DayPhase>(
                             crate::day::DayPhase::Open,
                         )),
                     thought_bubble_timer_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     thought_bubble_follow_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     thought_bubble_render_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     thought_bubble_visibility_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     entity_name_render_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    name_cleanup_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
+                    name_cleanup_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     hunger_gain_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne))
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay))
                         .run_if(resource_equals::<crate::day::DayPhase>(
                             crate::day::DayPhase::Open,
                         )),
                     patron_attraction_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
-                    register_queue_system.run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
+                    register_queue_system.run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     (
                         patron_ordering_system
-                            .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                            .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                         order_timer_system
-                            .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                            .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                         patron_waiting_system
-                            .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                            .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     )
                         .chain(),
                 )
@@ -1044,9 +1044,9 @@ impl Plugin for PatronPlugin {
                 Update,
                 (
                     speech_bubble_render_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                     speech_bubble_follow_system
-                        .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                        .run_if(in_state(crate::game_state::GameStates::Gameplay)),
                 )
                     .chain()
                     .after(crate::worker::systems::worker_serving_system)

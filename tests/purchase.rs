@@ -1,6 +1,6 @@
 //! Tests for ingredient purchasing (spec 049): pure helpers,
 //! UI spawn on `Shopping`, `+`/`-` key adjustment, and Start Day
-//! entering `LevelOne` with the cooler stocked. Keys are
+//! entering `Gameplay` with the cooler stocked. Keys are
 //! simulated via `ButtonInput<KeyCode>` (inserted manually —
 //! no input plugin in the harness). Systems are added ungated.
 
@@ -95,7 +95,7 @@ fn test_start_day_enters_level_one() {
     assert!(
         matches!(
             *next,
-            bevy::state::state::NextState::Pending(GameStates::LevelOne)
+            bevy::state::state::NextState::Pending(GameStates::Gameplay)
         ),
         "Enter starts the day"
     );
@@ -103,7 +103,7 @@ fn test_start_day_enters_level_one() {
     assert_eq!(q.iter(app.world()).count(), 0, "purchase UI despawned");
     let state = app.world().get_resource::<PurchaseState>().unwrap();
     assert!(state.locked, "purchase locked in");
-    // Cooler stock equals the purchased quantities on LevelOne.
+    // Cooler stock equals the purchased quantities on Gameplay.
     let cooler_id = app.world_mut().spawn(Cooler::default()).id();
     app.add_systems(Update, ten_top::purchase::systems::apply_purchase_system);
     harness::step(&mut app);

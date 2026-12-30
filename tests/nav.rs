@@ -309,7 +309,7 @@ fn test_nav_grid_built_from_scene() {
     let grid = app
         .world()
         .get_resource::<NavGrid>()
-        .expect("NavGrid built on LevelOne")
+        .expect("NavGrid built on Gameplay")
         .clone();
     // The 96x64 table at (0, -140) blocks its inflated rect.
     assert!(
@@ -528,7 +528,7 @@ fn test_wall_in_scene_blocks_traffic() {
     let grid = app
         .world()
         .get_resource::<NavGrid>()
-        .expect("NavGrid built on LevelOne")
+        .expect("NavGrid built on Gameplay")
         .clone();
     assert!(
         !grid.is_blocked(GridCoord { x: -1, y: -8 }),

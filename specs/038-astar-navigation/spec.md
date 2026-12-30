@@ -68,7 +68,7 @@ return-home) actually move them.
   search (character is already there); the path may still be empty if
   the goal is blocked.
 - Path crosses only blocked cells: A* returns no path; no movement.
-- Grid rebuild: rebuilt once at `LevelOne` entry from the spawned
+- Grid rebuild: rebuilt once at `Gameplay` entry from the spawned
   scene; obstacles do not move after spawn, so no rebuild is needed.
 - Empty `Path` component (no target): movement system does nothing.
 

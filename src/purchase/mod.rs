@@ -34,7 +34,7 @@ pub struct PurchaseState {
     pub unit_cost: u32,
     pub selected: usize,
     /// Set when Start Day is pressed; consumed by the
-    /// `LevelOne` apply system.
+    /// `Gameplay` apply system.
     pub locked: bool,
 }
 
@@ -91,7 +91,7 @@ impl Plugin for PurchasePlugin {
             .add_systems(
                 Update,
                 systems::apply_purchase_system
-                    .run_if(in_state(crate::game_state::GameStates::LevelOne)),
+                    .run_if(in_state(crate::game_state::GameStates::Gameplay)),
             );
     }
 }

@@ -31,9 +31,9 @@ via `ButtonInput<KeyCode>::press`.
 - [x] Task 4: `src/purchase/systems.rs` — implement
   `purchase_ui_system`: `1`–`4` select, `+`/`-` adjust the
   selected row (clamp at 0), refresh quantity/cost/total
-  texts; `Enter` sets `NextState(LevelOne)`, despawns the
+  texts; `Enter` sets `NextState(Gameplay)`, despawns the
   purchase UI, and applies quantities to the `Cooler` on
-  `LevelOne` entry. | Test: Task 3 tests | Verify:
+  `Gameplay` entry. | Test: Task 3 tests | Verify:
   `cargo test --test purchase`.
 - [x] Task 5: `src/recipe/mod.rs`, `src/patron/mod.rs`,
   `src/plate/mod.rs`, `tests/plate.rs` — add

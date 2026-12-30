@@ -12,7 +12,7 @@ cooler is out of scope — as in spec 044/045, `Carrying` a `Patty`
 is set up directly in tests.
 
 ## Behavior
-- WHEN the game enters `LevelOne` THE SYSTEM SHALL spawn one griddle
+- WHEN the game enters `Gameplay` THE SYSTEM SHALL spawn one griddle
   at (640, 200), 64x64, rendered as a placeholder rectangle,
   carrying `Griddle` and `WorkStation { side: South }` — mirroring
   the cutting board / cooler spawn in `src/main.rs` /
@@ -73,7 +73,7 @@ All behaviors are automated through the headless harness
 ## Decisions
 1. **Exchange task mirrors `Cutting`**: `Cooking { griddle,
    ingredient }` in `src/worker/mod.rs`, assignment + execution in
-   `src/griddle/systems.rs`, gated to `LevelOne` + `DayPhase::Open`,
+   `src/griddle/systems.rs`, gated to `Gameplay` + `DayPhase::Open`,
    registered after the cutting-board exchange.
 2. **Exchange is despawn + spawn**: the `Patty` entity is despawned
    and a new `CookedPatty` `Ingredient` spawns at the worker's

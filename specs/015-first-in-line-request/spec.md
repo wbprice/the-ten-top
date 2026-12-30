@@ -24,5 +24,5 @@ The patron at the front of a register queue (index 0) transitions from `Queuing`
 
 ## Design Decisions
 - Component: `FoodRequest { pub craving: Craving }` in `src/patron/mod.rs`.
-- System: `patron_ordering_system` in `src/patron/systems.rs`, gated to `LevelOne`.
+- System: `patron_ordering_system` in `src/patron/systems.rs`, gated to `Gameplay`.
 - Arrival threshold: 1.0 px distance from `QueuePosition.target`, matching `patron_movement_system`'s `diff.length() > 1.0` cutoff.

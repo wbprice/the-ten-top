@@ -95,7 +95,7 @@ fn test_rent_paid_when_funded() {
     assert_eq!(money(&app), 0, "rent deducted in full");
     assert_eq!(ledger(&app).next_rent_due, 61);
     assert_eq!(ledger(&app).month, 2);
-    assert_eq!(state(&app), GameStates::LevelOne);
+    assert_eq!(state(&app), GameStates::Gameplay);
     assert_eq!(count_game_over_screens(&mut app), 0);
 }
 
@@ -144,7 +144,7 @@ fn test_no_rent_before_due() {
     assert_eq!(money(&app), 200, "no rent before day 31");
     assert_eq!(ledger(&app).next_rent_due, 31);
     assert_eq!(ledger(&app).month, 1);
-    assert_eq!(state(&app), GameStates::LevelOne);
+    assert_eq!(state(&app), GameStates::Gameplay);
 }
 
 #[test]

@@ -41,7 +41,7 @@ WHEN the `AnnounceTimer` finishes THE SYSTEM SHALL enter `DayPhase::Open`, zero 
 
 ### 7. Day 1 startup
 
-WHEN the game enters `LevelOne` THE SYSTEM SHALL start in `DayPhase::Announce` with a running `AnnounceTimer` — no summary, because no previous day exists.
+WHEN the game enters `Gameplay` THE SYSTEM SHALL start in `DayPhase::Announce` with a running `AnnounceTimer` — no summary, because no previous day exists.
 
 ### 8. Banner visibility contract
 
@@ -50,7 +50,7 @@ WHEN `Closing` THE SYSTEM SHALL keep the banner hidden (the screen fades to blac
 ## Edge cases
 
 - Labor greater than income → net renders negative (`-$15`); zero labor → no minus sign.
-- Rent seizure during the advance → `GameOver` (spec 037): the summary never displays (LevelOne systems stop); the restart path resets `DayLedger` and `ContinueRequest`.
+- Rent seizure during the advance → `GameOver` (spec 037): the summary never displays (Gameplay systems stop); the restart path resets `DayLedger` and `ContinueRequest`.
 - A key pressed while `Open`/`Closing`/`Announce` cannot reach the summary flow: the input system is gated on `Summary` only.
 - Day 1 never shows a summary (behavior 7).
 - Payday gating (`next_payday`) is retained even though it now fires daily, so ledgers can still be pinned in tests.

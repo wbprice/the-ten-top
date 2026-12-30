@@ -16,7 +16,7 @@ Gate the `Idle → SeekingRegister` transition on a hunger threshold so patrons 
 - A patron already above the threshold at spawn (e.g. if initial hunger is changed) SHALL be treated as hungry immediately and gated normally.
 - `hunger` is stored as a `float`; the gain SHALL cap at 100.0 (no per-patron timers).
 - A patron with `hunger` above the threshold but no matching craving register in range SHALL remain in `Idle` (unchanged from current behavior).
-- The gain system SHALL run in the same state gate as the attraction system (`LevelOne`).
+- The gain system SHALL run in the same state gate as the attraction system (`Gameplay`).
 
 ## Out of Scope
 

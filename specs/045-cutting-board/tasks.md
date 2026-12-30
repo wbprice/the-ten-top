@@ -19,7 +19,7 @@ compile red). Scene-test helpers follow `tests/plate.rs`
 - [x] Task 2: `src/cutting_board/systems.rs` (new),
   `src/cutting_board/mod.rs`, `tests/harness.rs` — stub
   `cutting_exchange_system` (no-op); `CuttingBoardPlugin`
-  registers it (LevelOne + Open) and `pub mod systems;` is
+  registers it (Gameplay + Open) and `pub mod systems;` is
   declared; harness `register_systems` runs it after
   `cooler_pull_system`, before `plate_place_system`.
   | Test: — (stub enabler) | Verify: `cargo check`.

@@ -14,7 +14,7 @@ cheese) is added.
 ## Behavior
 - WHEN the player presses any key on the title screen THE
   SYSTEM SHALL enter the new `Shopping` game state instead of
-  `LevelOne`; the title screen despawns on `Shopping` entry.
+  `Gameplay`; the title screen despawns on `Shopping` entry.
 - WHILE in `Shopping` THE SYSTEM SHALL show a purchase table:
   one row per ingredient (Hamburger Patty, Bun, Tomato,
   Cheese), each with a quantity display, a `$` cost label
@@ -24,7 +24,7 @@ cheese) is added.
   ingredient row; `+`/`-` adjust the selected row's quantity by
   1 (never below 0); the total cost updates.
 - WHEN the player presses `Enter` (the "Start Day" action) THE
-  SYSTEM SHALL enter `LevelOne`, despawn the purchase UI, and
+  SYSTEM SHALL enter `Gameplay`, despawn the purchase UI, and
   set the `Cooler` stock to the purchased quantities (Patty,
   Bun, Tomato, Cheese in that order).
 - The default quantity for every ingredient is 50 and the unit
@@ -36,7 +36,7 @@ cheese) is added.
 ## Edge Cases & Errors
 - Decreasing below 0 is a no-op (quantity clamps at 0).
 - `Shopping` systems do not run outside `Shopping`; pressing
-  keys during `LevelOne` does nothing (gated by state).
+  keys during `Gameplay` does nothing (gated by state).
 - Pressing `Enter` with all quantities at 0 is allowed — the
   cooler stock is empty and the day still starts.
 - Cheeseburger requires 4 slots; `Plate::place` allows up to
@@ -69,7 +69,7 @@ In a new `tests/purchase.rs`:
 3. **Key adjustment** — pressing `1` then `+` increments
    patties to 51 and updates the total display.
 4. **Start Day** — pressing `Enter` sets `NextState` to
-   `LevelOne`, despawns the purchase UI, and the cooler stock
+   `Gameplay`, despawns the purchase UI, and the cooler stock
    equals the purchased quantities.
 5. **Cheeseburger** — `match_recipe` on
    `[CookedPatty, SlicedTomato, Bun, Cheese]` returns
@@ -77,13 +77,13 @@ In a new `tests/purchase.rs`:
 
 ## Decisions
 1. **New `Shopping` state**: `TitleScreen` any-key goes to
-   `Shopping` instead of `LevelOne`; `Shopping` Enter goes to
-   `LevelOne`. Title despawn moves to `Shopping` entry.
+   `Shopping` instead of `Gameplay`; `Shopping` Enter goes to
+   `Gameplay`. Title despawn moves to `Shopping` entry.
 2. **Keyboard input**: `1`–`4` select, `+`/`-` adjust,
    `Enter` starts the day. No picking feature is enabled, so
    mouse clicks on buttons are out of scope; the Start Day
    button is a UI node that Enter activates.
-3. **Cooler stock on entry**: an `OnEnter(LevelOne)` system in
+3. **Cooler stock on entry**: an `OnEnter(Gameplay)` system in
    `purchase` applies `PurchaseState` quantities to the
    `Cooler` entity (spawned by `spawn_initial_scene`).
 4. **Cheeseburger = 4 ingredients**: plate capacity 3 → 4;

@@ -45,7 +45,7 @@ runs at task 8.
   | Verify: `cargo check --tests` |
 
 - [x] T6. Main wiring — `src/main.rs`
-  `handle_continue_input` (gated on `LevelOne` + `Summary`, reuses `keys()`);
+  `handle_continue_input` (gated on `Gameplay` + `Summary`, reuses `keys()`);
   `handle_game_over_input` resets `DayLedger` + `ContinueRequest`.
   | Test: none headless — `ButtonInput` exception listed in spec §Testability |
   | Verify: `cargo clippy --all-targets` (no new warnings) |

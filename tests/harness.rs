@@ -5,7 +5,7 @@
 //! tests that need controlled state spawn entities directly via
 //! `Commands` and assert on components via `World` queries.
 //!
-//! `register_systems` mirrors `src/main.rs` (gated to `LevelOne`, except
+//! `register_systems` mirrors `src/main.rs` (gated to `Gameplay`, except
 //! `handle_input`, which needs `ButtonInput`; the harness sets the state
 //! directly instead).
 
@@ -135,106 +135,106 @@ fn spawn_fake_window(mut commands: Commands) {
 }
 
 /// Registers the game's real `Update` systems in the same order/chains
-/// as `src/main.rs`, gated to `LevelOne`. `handle_input` is omitted —
-/// headless has no `ButtonInput`; set `GameStates::LevelOne` directly.
+/// as `src/main.rs`, gated to `Gameplay`. `handle_input` is omitted —
+/// headless has no `ButtonInput`; set `GameStates::Gameplay` directly.
 pub fn register_systems(app: &mut App) {
     app.add_systems(
         Update,
         (
             (
                 (
-                    build_nav_grid.run_if(in_state(GameStates::LevelOne)),
+                    build_nav_grid.run_if(in_state(GameStates::Gameplay)),
                     worker::systems::worker_idle_system
-                        .run_if(in_state(GameStates::LevelOne))
+                        .run_if(in_state(GameStates::Gameplay))
                         .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
-                    compute_path.run_if(in_state(GameStates::LevelOne)),
-                    hatch_render_system.run_if(in_state(GameStates::LevelOne)),
+                    compute_path.run_if(in_state(GameStates::Gameplay)),
+                    hatch_render_system.run_if(in_state(GameStates::Gameplay)),
                 )
                     .chain(),
-                patron::systems::patron_movement_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::patron_patience_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::patron_movement_system.run_if(in_state(GameStates::Gameplay)),
+                patron::systems::patron_patience_system.run_if(in_state(GameStates::Gameplay)),
                 (
-                    patron::systems::seat_assignment_system.run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::patron_leaving_system.run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::seat_assignment_system.run_if(in_state(GameStates::Gameplay)),
+                    patron::systems::patron_leaving_system.run_if(in_state(GameStates::Gameplay)),
                 )
                     .chain(),
                 patron::systems::patron_spawning_system
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
-                patron::systems::thought_bubble_timer_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::thought_bubble_timer_system.run_if(in_state(GameStates::Gameplay)),
                 patron::systems::thought_bubble_follow_system
-                    .run_if(in_state(GameStates::LevelOne)),
+                    .run_if(in_state(GameStates::Gameplay)),
                 patron::systems::thought_bubble_render_system
-                    .run_if(in_state(GameStates::LevelOne)),
+                    .run_if(in_state(GameStates::Gameplay)),
                 patron::systems::thought_bubble_visibility_system
-                    .run_if(in_state(GameStates::LevelOne)),
-                patron::systems::entity_name_render_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::name_cleanup_system.run_if(in_state(GameStates::LevelOne)),
+                    .run_if(in_state(GameStates::Gameplay)),
+                patron::systems::entity_name_render_system.run_if(in_state(GameStates::Gameplay)),
+                patron::systems::name_cleanup_system.run_if(in_state(GameStates::Gameplay)),
                 patron::systems::hunger_gain_system
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
-                patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
-                patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
+                patron::systems::patron_attraction_system.run_if(in_state(GameStates::Gameplay)),
+                patron::systems::register_queue_system.run_if(in_state(GameStates::Gameplay)),
                 (
-                    patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
-                    patron::systems::patron_waiting_system.run_if(in_state(GameStates::LevelOne)),
+                    patron::systems::patron_ordering_system.run_if(in_state(GameStates::Gameplay)),
+                    patron::systems::order_timer_system.run_if(in_state(GameStates::Gameplay)),
+                    patron::systems::patron_waiting_system.run_if(in_state(GameStates::Gameplay)),
                 )
                     .chain(),
             )
                 .chain(),
             (
-                worker::systems::worker_movement_system.run_if(in_state(GameStates::LevelOne)),
-                worker::systems::worker_serving_system.run_if(in_state(GameStates::LevelOne)),
-                worker::systems::worker_delivery_system.run_if(in_state(GameStates::LevelOne)),
+                worker::systems::worker_movement_system.run_if(in_state(GameStates::Gameplay)),
+                worker::systems::worker_serving_system.run_if(in_state(GameStates::Gameplay)),
+                worker::systems::worker_delivery_system.run_if(in_state(GameStates::Gameplay)),
                 worker::systems::worker_cleaning_system
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 worker::systems::worker_take_out_system
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 cooler::systems::cooler_pull_system
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 ten_top::cutting_board::systems::cutting_exchange_system
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 ten_top::griddle::systems::griddle_exchange_system
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 ten_top::plate::systems::plate_place_system
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 ten_top::moveable::systems::moveable_drag_system
-                    .run_if(in_state(GameStates::LevelOne))
+                    .run_if(in_state(GameStates::Gameplay))
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
-                worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::LevelOne)),
-                day_clock_system.run_if(in_state(GameStates::LevelOne)),
-                summary_continue_system.run_if(in_state(GameStates::LevelOne)),
-                announce_system.run_if(in_state(GameStates::LevelOne)),
-                reset_scene_system.run_if(in_state(GameStates::LevelOne)),
-                day_close_patrons_system.run_if(in_state(GameStates::LevelOne)),
-                day_close_workers_system.run_if(in_state(GameStates::LevelOne)),
-                day_clock_ui_system.run_if(in_state(GameStates::LevelOne)),
-                fade_overlay_system.run_if(in_state(GameStates::LevelOne)),
-                day_banner_system.run_if(in_state(GameStates::LevelOne)),
+                worker::systems::worker_carry_sync_system.run_if(in_state(GameStates::Gameplay)),
+                day_clock_system.run_if(in_state(GameStates::Gameplay)),
+                summary_continue_system.run_if(in_state(GameStates::Gameplay)),
+                announce_system.run_if(in_state(GameStates::Gameplay)),
+                reset_scene_system.run_if(in_state(GameStates::Gameplay)),
+                day_close_patrons_system.run_if(in_state(GameStates::Gameplay)),
+                day_close_workers_system.run_if(in_state(GameStates::Gameplay)),
+                day_clock_ui_system.run_if(in_state(GameStates::Gameplay)),
+                fade_overlay_system.run_if(in_state(GameStates::Gameplay)),
+                day_banner_system.run_if(in_state(GameStates::Gameplay)),
             )
                 .chain(),
-            patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::LevelOne)),
-            patron::systems::speech_bubble_follow_system.run_if(in_state(GameStates::LevelOne)),
+            patron::systems::speech_bubble_render_system.run_if(in_state(GameStates::Gameplay)),
+            patron::systems::speech_bubble_follow_system.run_if(in_state(GameStates::Gameplay)),
         )
             .chain(),
     );
 }
 
-/// Enters `LevelOne` and runs one frame, so `OnEnter(LevelOne)` systems
+/// Enters `Gameplay` and runs one frame, so `OnEnter(Gameplay)` systems
 /// (timers, scene spawn) run before the caller registers `Update`
 /// systems and steps.
 pub fn enter_level_one(app: &mut App) {
     app.world_mut()
         .get_resource_mut::<bevy::state::state::NextState<GameStates>>()
         .unwrap()
-        .set(GameStates::LevelOne);
+        .set(GameStates::Gameplay);
     app.update();
 }
 
@@ -246,7 +246,7 @@ pub fn enter_level_one(app: &mut App) {
 /// direction/speed, as in the game.
 pub fn spawn_scene(app: &mut App) {
     app.add_systems(
-        OnEnter(GameStates::LevelOne),
+        OnEnter(GameStates::Gameplay),
         (
             spawn_scene_system,
             init_patron_spawner_timer,

@@ -123,7 +123,7 @@ pub fn cooler_pull_system(
 }
 
 /// Registers the cooler domain: the `Cooler` type and the pull
-/// system, gated to `LevelOne` + `DayPhase::Open` like the spawners.
+/// system, gated to `Gameplay` + `DayPhase::Open` like the spawners.
 pub struct CoolerPlugin;
 
 impl Plugin for CoolerPlugin {
@@ -131,7 +131,7 @@ impl Plugin for CoolerPlugin {
         app.register_type::<Cooler>().add_systems(
             Update,
             cooler_pull_system
-                .run_if(in_state(GameStates::LevelOne))
+                .run_if(in_state(GameStates::Gameplay))
                 .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
         );
     }

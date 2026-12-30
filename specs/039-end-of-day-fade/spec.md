@@ -11,7 +11,7 @@ back in over 2 seconds.
   2.0 seconds, driven by `time.delta_secs()`. The overlay is a
   `FadeOverlay` component on a full-screen `Node` with a black
   `BackgroundColor`; alpha is its `Color::rgba(0.0, 0.0, 0.0, alpha)`.
-  The overlay spawns once on `LevelOne` entry and is never despawned.
+  The overlay spawns once on `Gameplay` entry and is never despawned.
 - WHEN `Closing` and every patron has left/despawned AND every worker
   is home (`is_busy` false, no `Movement.target`) THE SYSTEM SHALL
   reset the scene behind the black screen, increment `day`, reset
