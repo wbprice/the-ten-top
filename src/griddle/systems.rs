@@ -1,8 +1,12 @@
 use crate::common::{Dimensions, Movement, Position};
 use crate::griddle::Griddle;
 use crate::ingredient::{Ingredient, IngredientKind, ingredient_color, spawn_ingredient_top_layer};
+use crate::plate::Plate;
 use crate::trash_can::TakingOut;
-use crate::worker::{Carrying, Cleaning, Cooking, Cutting, Delivery, Placing, Serving, Worker};
+use crate::worker::{
+    Carrying, Cleaning, Cooking, Cutting, Delivery, FulfillingOrder, Placing, Serving, Worker,
+    next_step,
+};
 use crate::workstation::{WorkStation, is_in_front, station_front_spot};
 use bevy::prelude::*;
 use std::collections::HashMap;
@@ -17,6 +21,7 @@ pub fn griddle_exchange_system(
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
     griddle_query: Query<(Entity, &Position, &Dimensions, &WorkStation, &Griddle)>,
+    plate_query: Query<(&Position, &Dimensions, &WorkStation), With<Plate>>,
     mut worker_query: Query<(
         Entity,
         &mut Worker,
@@ -30,6 +35,7 @@ pub fn griddle_exchange_system(
         Option<&Placing>,
         Option<&Cutting>,
         Option<&Cooking>,
+        Option<&mut FulfillingOrder>,
     )>,
     ingredient_query: Query<&Ingredient>,
 ) {
@@ -52,6 +58,7 @@ pub fn griddle_exchange_system(
             placing,
             cutting,
             cooking,
+            order,
         ) in worker_query.iter_mut()
         {
             if assigned.contains_key(&worker_entity) {
@@ -63,8 +70,15 @@ pub fn griddle_exchange_system(
             if ingredient.kind != IngredientKind::Patty {
                 continue;
             }
-            if worker.is_busy
-                || delivery.is_some()
+            // Only order workers at the GrillPatty step cook (spec 052).
+            if order
+                .map(|o| o.step)
+                .map(|s| s != crate::worker::OrderStep::GrillPatty)
+                .unwrap_or(true)
+            {
+                continue;
+            }
+            if delivery.is_some()
                 || serving.is_some()
                 || cleaning.is_some()
                 || taking_out.is_some()
@@ -105,6 +119,7 @@ pub fn griddle_exchange_system(
         _,
         _,
         cooking,
+        order,
     ) in worker_query.iter_mut()
     {
         let (griddle_entity, ingredient_entity) = match cooking {
@@ -171,6 +186,15 @@ pub fn griddle_exchange_system(
             .entity(worker_entity)
             .insert(Carrying { ingredient: new_id });
         commands.entity(worker_entity).remove::<Cooking>();
+        if let Some(mut order) = order {
+            if let Some(next) = next_step(order.step) {
+                order.step = next;
+                movement.target = plate_query.iter().next().map(|(pos, dims, ws)| {
+                    station_front_spot(Vec2::new(pos.x, pos.y), dims, ws.side)
+                });
+                continue;
+            }
+        }
         worker.is_busy = false;
         movement.target = Some(worker.home);
     }

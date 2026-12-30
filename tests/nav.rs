@@ -781,12 +781,12 @@ fn test_idle_patron_stays_in_bottom_128px() {
 }
 
 #[test]
-fn test_idle_worker_goes_to_station() {
+fn test_idle_worker_returns_home() {
     let mut app = harness::build_app();
     app.insert_resource(NavGrid::from_obstacles(&[]));
-    let worker = spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-100.0, 100.0));
-    // Register is the farthest station from the worker's home.
-    // Front-of-station spot: (300, 100 - 16 - 32) = (300, 52).
+    let worker = spawn_worker(&mut app, -100.0, 100.0, Vec2::new(0.0, 0.0));
+    // A register exists, but idle workers no longer wander to
+    // stations (spec 052).
     app.world_mut().spawn((
         Position { x: 300.0, y: 100.0 },
         Dimensions {
@@ -814,30 +814,29 @@ fn test_idle_worker_goes_to_station() {
     harness::step(&mut app);
     assert_eq!(
         app.world().get::<Movement>(worker).unwrap().target,
-        Some(Vec2::new(300.0, 52.0)),
-        "idle worker assigned the front of the farthest station"
+        Some(Vec2::new(0.0, 0.0)),
+        "idle worker returns home, not to a station"
     );
-    // 7s at 100px/s covers the ~524px A* detour to (300, 52).
     for _ in 0..420 {
         harness::step(&mut app);
-        if position(&app, worker).distance(Vec2::new(300.0, 52.0)) <= 1.0 {
+        if position(&app, worker).distance(Vec2::new(0.0, 0.0)) <= 1.0 {
             break;
         }
     }
     assert!(
-        position(&app, worker).distance(Vec2::new(300.0, 52.0)) <= 1.0,
-        "idle worker reaches the front of the station"
+        position(&app, worker).distance(Vec2::new(0.0, 0.0)) <= 1.0,
+        "idle worker reaches home"
     );
 }
 
 #[test]
-fn test_idle_workers_take_distinct_stations() {
+fn test_idle_workers_return_home() {
     let mut app = harness::build_app();
     app.insert_resource(NavGrid::from_obstacles(&[]));
-    let worker1 = spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-100.0, 100.0));
-    let worker2 = spawn_worker(&mut app, 0.0, 100.0, Vec2::new(0.0, 100.0));
-    // Two stations: register at (300, 100) and cutting board at
-    // (-300, 100). Front spots: (300, 52) and (-300, 36).
+    let worker1 = spawn_worker(&mut app, -100.0, 100.0, Vec2::new(-50.0, 0.0));
+    let worker2 = spawn_worker(&mut app, 0.0, 100.0, Vec2::new(50.0, 0.0));
+    // Two stations exist, but idle workers no longer wander
+    // to them (spec 052).
     app.world_mut().spawn((
         Position { x: 300.0, y: 100.0 },
         Dimensions {
@@ -877,19 +876,15 @@ fn test_idle_workers_take_distinct_stations() {
     );
 
     harness::step(&mut app);
-    let t1 = app.world().get::<Movement>(worker1).unwrap().target;
-    let t2 = app.world().get::<Movement>(worker2).unwrap().target;
-    assert!(t1.is_some() && t2.is_some(), "both workers assigned");
-    assert_ne!(t1, t2, "workers take distinct stations");
-    assert!(
-        t1.unwrap().distance(Vec2::new(300.0, 52.0)) < 1.0
-            || t1.unwrap().distance(Vec2::new(-300.0, 36.0)) < 1.0,
-        "worker1 at a front-of-station spot"
+    assert_eq!(
+        app.world().get::<Movement>(worker1).unwrap().target,
+        Some(Vec2::new(-50.0, 0.0)),
+        "worker1 returns home"
     );
-    assert!(
-        t2.unwrap().distance(Vec2::new(300.0, 52.0)) < 1.0
-            || t2.unwrap().distance(Vec2::new(-300.0, 36.0)) < 1.0,
-        "worker2 at a front-of-station spot"
+    assert_eq!(
+        app.world().get::<Movement>(worker2).unwrap().target,
+        Some(Vec2::new(50.0, 0.0)),
+        "worker2 returns home"
     );
 }
 

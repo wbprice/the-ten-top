@@ -11,7 +11,7 @@ use ten_top::ingredient::{Ingredient, IngredientKind};
 use ten_top::patron::Craving;
 use ten_top::plate::Plate;
 use ten_top::recipe::match_recipe;
-use ten_top::worker::{Carrying, Placing, Worker};
+use ten_top::worker::{Carrying, FulfillingOrder, OrderStep, Placing, Worker};
 use ten_top::workstation::{WorkStation, WorkStationSide};
 
 #[test]
@@ -133,8 +133,15 @@ fn spawn_plate(app: &mut App) -> Entity {
 }
 
 /// Spawns an ingredient entity at the plate's front spot (512, 152)
-/// and a worker carrying it there, with `home` at (0, 0).
+/// and a worker carrying it there, with `home` at (0, 0), at the
+/// matching `Place*` order step (spec 052).
 fn spawn_worker_carrying(app: &mut App, kind: IngredientKind) -> (Entity, Entity) {
+    let step = match kind {
+        IngredientKind::Bun => OrderStep::PlaceBun,
+        IngredientKind::CookedPatty => OrderStep::PlacePatty,
+        IngredientKind::SlicedTomato => OrderStep::PlaceTomato,
+        _ => OrderStep::PlaceBun,
+    };
     let ingredient_id = app
         .world_mut()
         .spawn((
@@ -146,6 +153,7 @@ fn spawn_worker_carrying(app: &mut App, kind: IngredientKind) -> (Entity, Entity
             Ingredient { kind },
         ))
         .id();
+    let patron = app.world_mut().spawn_empty().id();
     let worker_id = app
         .world_mut()
         .spawn((
@@ -167,6 +175,7 @@ fn spawn_worker_carrying(app: &mut App, kind: IngredientKind) -> (Entity, Entity
             Carrying {
                 ingredient: ingredient_id,
             },
+            FulfillingOrder { patron, step },
         ))
         .id();
     (worker_id, ingredient_id)
@@ -195,9 +204,11 @@ fn test_placement_task() {
         "Placing is removed"
     );
     let worker = app.world().get::<Worker>(worker_id).expect("worker");
-    assert!(!worker.is_busy);
+    assert!(worker.is_busy, "order worker stays busy after placing");
     let movement = app.world().get::<Movement>(worker_id).expect("movement");
-    assert_eq!(movement.target, Some(worker.home));
+    // Next step is PullPatty (cooler), but no cooler in this test,
+    // so the target is None rather than home.
+    assert_eq!(movement.target, None);
 }
 
 #[test]
@@ -254,5 +265,14 @@ fn test_placement_triggers_match() {
         "matched ingredients are consumed"
     );
     assert!(app.world().get::<Carrying>(worker_id).is_none());
-    assert!(!app.world().get::<Worker>(worker_id).unwrap().is_busy);
+    assert!(app.world().get::<Worker>(worker_id).unwrap().is_busy);
+    assert_eq!(
+        app.world().get::<FulfillingOrder>(worker_id).unwrap().step,
+        OrderStep::Deliver
+    );
+    assert_eq!(
+        app.world().get::<Movement>(worker_id).unwrap().target,
+        Some(Vec2::new(512.0, 200.0)),
+        "order worker targets the plate food after the match"
+    );
 }
