@@ -820,7 +820,7 @@ mod tests {
         }
         assert_eq!(count_of!(&Register), 1, "one register");
         assert_eq!(
-            count_of!(&ingredient::IngredientSpawner),
+            count_of!(&cutting_board::CuttingBoard),
             1,
             "one cutting board"
         );
