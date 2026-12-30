@@ -168,8 +168,6 @@ pub fn build_nav_grid(
         Or<(
             With<crate::table::Table>,
             With<crate::register::Register>,
-            With<crate::food::FoodSpawner>,
-            With<crate::ingredient::IngredientSpawner>,
             With<crate::cutting_board::CuttingBoard>,
             With<crate::cooler::Cooler>,
             With<crate::plate::Plate>,

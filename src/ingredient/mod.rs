@@ -4,8 +4,10 @@ pub mod systems;
 
 /// An ingredient entity's kind.
 ///
-/// `Tomato`, `Cheese`, `Lettuce`, `Bun` are the kinds the spawner
-/// currently produces (spec 025). `Patty`, `Shell`, `GroundBeef`,
+/// `Tomato`, `Cheese`, `Lettuce`, `Bun` are the kinds the food
+/// pipeline consumes (spec 025). The ingredient spawner is
+/// deprecated (spec 048); ingredients now arrive via the cooler
+/// pull. `Patty`, `Shell`, `GroundBeef`,
 /// `Crust`, `TomatoSauce` exist for the recipe data model
 /// (`src/recipe/mod.rs`) but **no system spawns them yet**: specs
 /// 026/027 deliberately defer ingredient placement and food
@@ -32,18 +34,6 @@ pub enum IngredientKind {
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Ingredient {
     pub kind: IngredientKind,
-}
-
-#[derive(Component, Reflect, Clone, Debug)]
-pub struct IngredientSpawner;
-
-#[derive(Resource)]
-pub struct IngredientSpawnerTimer(pub Timer);
-
-impl Default for IngredientSpawnerTimer {
-    fn default() -> Self {
-        Self(Timer::from_seconds(6.0, TimerMode::Repeating))
-    }
 }
 
 pub fn ingredient_color(kind: IngredientKind) -> Color {

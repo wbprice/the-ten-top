@@ -1,15 +1,13 @@
 //! Tests for the ingredient top-layer graphics (040-graphics):
 //! each kind renders a distinct child mesh above the base 32x32
-//! layer, and the spawner path wires the child in.
+//! layer, wired in via `spawn_ingredient_top_layer`. The
+//! ingredient spawner is deprecated (spec 048).
 
 mod harness;
 
 use bevy::prelude::*;
 use ten_top::common::{Dimensions, Position};
-use ten_top::ingredient::{
-    Ingredient, IngredientKind, IngredientSpawner, IngredientSpawnerTimer, ingredient_color,
-    spawn_ingredient_top_layer,
-};
+use ten_top::ingredient::{Ingredient, IngredientKind, ingredient_color, spawn_ingredient_top_layer};
 
 fn bounds(app: &mut App, entity: Entity) -> (f32, f32, f32, f32) {
     let handle = app
@@ -214,38 +212,17 @@ fn test_ingredient_top_layer_per_kind() {
     }
 }
 
-#[test]
-fn test_ingredient_spawner_adds_top_layer() {
-    let mut app = harness::build_app();
-    app.world_mut().spawn((
-        Position { x: 128.0, y: 200.0 },
-        Dimensions {
-            width: 48.0,
-            height: 48.0,
-        },
-        IngredientSpawner,
-    ));
-    app.insert_resource(IngredientSpawnerTimer(Timer::from_seconds(
-        0.0,
-        TimerMode::Repeating,
-    )));
-    app.add_systems(
-        Update,
-        ten_top::ingredient::systems::ingredient_spawner_system,
-    );
-    harness::step(&mut app);
 
-    let mut q = app.world_mut().query_filtered::<Entity, With<Ingredient>>();
-    let ingredients: Vec<Entity> = q.iter(&app.world()).collect();
-    assert_eq!(ingredients.len(), 1, "one ingredient spawned");
-    // The spawner picks one of the first four kinds at random; assert
-    // the child matches whatever kind was spawned.
+#[test]
+fn test_spawn_ingredient_adds_top_layer() {
+    let mut app = harness::build_app();
+    let ingredient_id = spawn_ingredient_with_top_layer(&mut app, 128.0, 200.0, IngredientKind::Tomato);
     let kind = app
         .world()
-        .get::<Ingredient>(ingredients[0])
+        .get::<Ingredient>(ingredient_id)
         .expect("ingredient component")
         .kind;
-    let child = only_child(&mut app, ingredients[0]);
+    let child = only_child(&mut app, ingredient_id);
     let t = app
         .world()
         .get::<Transform>(child)
@@ -257,11 +234,11 @@ fn test_ingredient_spawner_adds_top_layer() {
     );
     assert_eq!(
         app.world().get::<ChildOf>(child).unwrap().parent(),
-        ingredients[0],
+        ingredient_id,
         "top layer is a child of the ingredient"
     );
     assert_eq!(
-        material_color(&mut app, ingredients[0]),
+        material_color(&mut app, ingredient_id),
         ingredient_color(kind),
         "base color matches kind"
     );

@@ -75,9 +75,7 @@ pub fn build_app() -> App {
         .register_type::<patron::MealChoice>()
         .register_type::<patron::DiningTimer>()
         .register_type::<food::Food>()
-        .register_type::<food::FoodSpawner>()
         .register_type::<ingredient::Ingredient>()
-        .register_type::<ingredient::IngredientSpawner>()
         .register_type::<cutting_board::CuttingBoard>()
         .register_type::<griddle::Griddle>()
         .register_type::<plate::Plate>()
@@ -175,12 +173,6 @@ pub fn register_systems(app: &mut App) {
                     .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 patron::systems::patron_attraction_system.run_if(in_state(GameStates::LevelOne)),
                 patron::systems::register_queue_system.run_if(in_state(GameStates::LevelOne)),
-                food::systems::food_spawner_system
-                    .run_if(in_state(GameStates::LevelOne))
-                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
-                ingredient::systems::ingredient_spawner_system
-                    .run_if(in_state(GameStates::LevelOne))
-                    .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
                 (
                     patron::systems::patron_ordering_system.run_if(in_state(GameStates::LevelOne)),
                     patron::systems::order_timer_system.run_if(in_state(GameStates::LevelOne)),
@@ -245,8 +237,8 @@ pub fn enter_level_one(app: &mut App) {
 }
 
 /// Spawns the scene equivalent to `spawn_initial_scene` in `src/main.rs`:
-/// register, food spawner, ingredient spawner, cutting board, 3 tables
-/// with seat markers, 2 workers, 3 patrons, plus the spawner timers.
+/// register, cutting board, 3 tables with seat markers, 2 workers,
+/// 3 patrons. Spawner entities are deprecated (spec 048).
 /// Must be called before `enter_level_one` — it runs as an `OnEnter`
 /// system. Patrons/wokers are deterministic except for their random
 /// direction/speed, as in the game.
@@ -256,8 +248,6 @@ pub fn spawn_scene(app: &mut App) {
         (
             spawn_scene_system,
             init_patron_spawner_timer,
-            init_food_spawner_timer,
-            init_ingredient_spawner_timer,
             setup_day_clock,
             init_rent,
         ),
@@ -343,16 +333,8 @@ fn setup_day_clock(mut commands: Commands) {
     });
 }
 
-fn init_food_spawner_timer(mut commands: Commands) {
-    commands.insert_resource(food::FoodSpawnerTimer::default());
-}
-
 fn init_rent(mut commands: Commands) {
     commands.insert_resource(RentLedger::default());
-}
-
-fn init_ingredient_spawner_timer(mut commands: Commands) {
-    commands.insert_resource(ingredient::IngredientSpawnerTimer::default());
 }
 
 fn spawn_scene_system(
@@ -424,7 +406,8 @@ fn spawn_scene_system(
             height: 32.0,
         },
         Register {
-            cravings: vec![Craving::Taco, Craving::Pizza],
+            // Only hamburgers (spec 048).
+            cravings: vec![Craving::Hamburger],
         },
         RegisterQueue {
             queue: Vec::new(),
@@ -439,33 +422,8 @@ fn spawn_scene_system(
         Transform::from_xyz(0.0, 0.0, 0.0),
     ));
 
-    // Food Spawner at the top of the screen.
-    commands.spawn((
-        Position { x: 0.0, y: 200.0 },
-        Dimensions {
-            width: 48.0,
-            height: 48.0,
-        },
-        food::FoodSpawner,
-        Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
-        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.2, 0.6, 0.2, 1.0)))),
-        Transform::from_xyz(0.0, 200.0, 0.0),
-    ));
-
-    // Ingredient Spawner beside the Food Spawner.
-    commands.spawn((
-        Position { x: 128.0, y: 200.0 },
-        Dimensions {
-            width: 48.0,
-            height: 48.0,
-        },
-        ingredient::IngredientSpawner,
-        Mesh2d(mesh_assets.add(Rectangle::new(48.0, 48.0))),
-        MeshMaterial2d(material_assets.add(Color::Srgba(Srgba::new(0.6, 0.6, 0.2, 1.0)))),
-        Transform::from_xyz(128.0, 200.0, 0.0),
-    ));
-
-    // Cutting Board beside the Ingredient Spawner.
+    // Spawner entities are deprecated (spec 048).
+    // Cutting Board at (256, 200).
     commands.spawn((
         Position { x: 256.0, y: 200.0 },
         Dimensions {
@@ -626,12 +584,8 @@ fn spawn_scene_system(
 
     // 3 patrons in the bottom half.
     let mut rng = rand::thread_rng();
-    let cravings = [
-        Craving::Taco,
-        Craving::Pizza,
-        Craving::Hamburger,
-        Craving::Fries,
-    ];
+    // Only hamburgers come in (spec 048).
+    let cravings = [Craving::Hamburger];
     for i in 0..3 {
         let direction = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
         let speed = rng.gen_range(25.0..75.0);
@@ -649,7 +603,7 @@ fn spawn_scene_system(
                     state: PatronState::Idle,
                     hunger: 50.0,
                     patience: 50.0,
-                    craving: cravings[rng.gen_range(0..4)],
+                    craving: cravings[0],
                 },
                 Transform::from_xyz(x, y, 0.0),
                 Movement {
@@ -865,12 +819,6 @@ mod tests {
             }};
         }
         assert_eq!(count_of!(&Register), 1, "one register");
-        assert_eq!(count_of!(&food::FoodSpawner), 1, "one food spawner");
-        assert_eq!(
-            count_of!(&ingredient::IngredientSpawner),
-            1,
-            "one ingredient spawner"
-        );
         assert_eq!(
             count_of!(&cutting_board::CuttingBoard),
             1,

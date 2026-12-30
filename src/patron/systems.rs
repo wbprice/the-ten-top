@@ -379,12 +379,8 @@ pub fn patron_spawning_system(
         let direction = if rng.gen_bool(0.5) { 1.0 } else { -1.0 };
         // Default patrons walk at half the previous pace.
         let speed = rng.gen_range(25.0..75.0);
-        let cravings = [
-            Craving::Taco,
-            Craving::Pizza,
-            Craving::Hamburger,
-            Craving::Fries,
-        ];
+        // Only hamburgers come in (spec 048).
+        let cravings = [Craving::Hamburger];
 
         let half_width = window.width() / 2.0;
         let half_height = window.height() / 2.0;
@@ -429,7 +425,7 @@ pub fn patron_spawning_system(
                     state: PatronState::Idle,
                     hunger: 50.0,
                     patience: 50.0,
-                    craving: cravings[rng.gen_range(0..4)],
+                    craving: cravings[0],
                 },
                 Transform::from_xyz(x, y, 0.0),
                 Movement {
