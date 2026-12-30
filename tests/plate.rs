@@ -17,22 +17,43 @@ use ten_top::workstation::{WorkStation, WorkStationSide};
 #[test]
 fn test_place_capacity() {
     let mut plate = Plate::default();
-    assert_eq!(plate.capacity, 3);
+    assert_eq!(plate.capacity, 4);
     assert!(plate.place(IngredientKind::CookedPatty));
     assert!(plate.place(IngredientKind::SlicedTomato));
     assert!(plate.place(IngredientKind::Bun));
+    assert!(plate.place(IngredientKind::Cheese));
     assert_eq!(
         plate.contents,
         vec![
             IngredientKind::CookedPatty,
             IngredientKind::SlicedTomato,
             IngredientKind::Bun,
+            IngredientKind::Cheese,
         ]
     );
-    // Fourth placement is a no-op.
+    // Fifth placement is a no-op.
     assert!(!plate.place(IngredientKind::Cheese));
     assert_eq!(plate.contents.len(), 3);
     assert!(!plate.contents.contains(&IngredientKind::Cheese));
+}
+
+#[test]
+fn test_match_cheeseburger() {
+    let mut contents = vec![
+        IngredientKind::CookedPatty,
+        IngredientKind::SlicedTomato,
+        IngredientKind::Bun,
+        IngredientKind::Cheese,
+    ];
+    assert_eq!(match_recipe(&mut contents), Some(Craving::Cheeseburger));
+    assert!(contents.is_empty(), "all four ingredients consumed");
+    // Without cheese, the same three fall back to a plain hamburger.
+    let mut contents = vec![
+        IngredientKind::CookedPatty,
+        IngredientKind::SlicedTomato,
+        IngredientKind::Bun,
+    ];
+    assert_eq!(match_recipe(&mut contents), Some(Craving::Hamburger));
 }
 
 #[test]
@@ -66,16 +87,15 @@ fn test_match_processed_vs_raw() {
 
 #[test]
 fn test_match_extras_and_duplicates() {
-    // Extra kinds do not block a match; only the required kinds are
-    // consumed.
+    // Four ingredients now match the cheeseburger (spec 049).
     let mut contents = vec![
         IngredientKind::CookedPatty,
         IngredientKind::SlicedTomato,
         IngredientKind::Bun,
         IngredientKind::Cheese,
     ];
-    assert_eq!(match_recipe(&mut contents), Some(Craving::Hamburger));
-    assert_eq!(contents, vec![IngredientKind::Cheese]);
+    assert_eq!(match_recipe(&mut contents), Some(Craving::Cheeseburger));
+    assert!(contents.is_empty());
 
     // A duplicate of a required kind does not block the match, and
     // only one occurrence of each required kind is consumed.
@@ -182,6 +202,7 @@ fn test_placement_full_plate_no_assign() {
         plate.place(IngredientKind::CookedPatty);
         plate.place(IngredientKind::SlicedTomato);
         plate.place(IngredientKind::Bun);
+        plate.place(IngredientKind::Cheese);
     }
     let (worker_id, _ingredient_id) = spawn_worker_carrying(&mut app, IngredientKind::Cheese);
     app.add_systems(Update, ten_top::plate::systems::plate_place_system);
@@ -199,7 +220,7 @@ fn test_placement_full_plate_no_assign() {
     assert!(!worker.is_busy);
     assert_eq!(app.world().get::<Movement>(worker_id).unwrap().target, None);
     let plate = app.world().get::<Plate>(plate_id).expect("plate");
-    assert_eq!(plate.contents.len(), 3);
+    assert_eq!(plate.contents.len(), 4);
 }
 
 #[test]

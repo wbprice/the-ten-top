@@ -12,6 +12,7 @@ mod mess;
 mod moveable;
 mod patron;
 mod plate;
+mod purchase;
 mod recipe;
 mod register;
 mod rent;
@@ -42,6 +43,7 @@ fn main() {
             cutting_board::CuttingBoardPlugin,
             griddle::GriddlePlugin,
             plate::PlatePlugin,
+            purchase::PurchasePlugin,
             day::systems::DayPlugin,
             food::systems::FoodPlugin,
             game_state::GameStatePlugin,

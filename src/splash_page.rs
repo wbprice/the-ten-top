@@ -9,7 +9,7 @@ pub struct SplashPlugin;
 impl Plugin for SplashPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup_splash_page).add_systems(
-            OnEnter(crate::game_state::GameStates::LevelOne),
+            OnEnter(crate::game_state::GameStates::Shopping),
             despawn_title_screen,
         );
     }
