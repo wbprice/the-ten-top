@@ -26,6 +26,36 @@ pub struct PurchaseTotal;
 #[derive(Component, Reflect)]
 pub struct PurchaseStartDay;
 
+/// Marker for the quantity text of a purchase row. `index`
+/// indexes into `PurchaseState.quantities`.
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct PurchaseQuantityText {
+    pub index: usize,
+}
+
+/// Marker for the cost text of a purchase row, displayed
+/// between the row's literal `+` and `-` buttons.
+/// Updated to `quantity * unit_cost`.
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct PurchaseCostText {
+    pub index: usize,
+}
+
+/// Which button action a `+`/`-` button performs (spec 051).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum PurchaseButtonAction {
+    Increment,
+    Decrement,
+}
+
+/// Marker for a literal `+`/`-` button next to a row's price
+/// (spec 051). `index` is the ingredient row it adjusts.
+#[derive(Component, Reflect, Clone, Debug)]
+pub struct PurchaseButton {
+    pub index: usize,
+    pub action: PurchaseButtonAction,
+}
+
 /// The player's purchase choices for the upcoming day (spec 049).
 /// Default: 50 of each ingredient, $1 each, first row selected.
 #[derive(Resource, Clone, Debug)]
@@ -79,19 +109,25 @@ impl Plugin for PurchasePlugin {
             .register_type::<PurchaseRow>()
             .register_type::<PurchaseTotal>()
             .register_type::<PurchaseStartDay>()
-            .add_systems(
-                OnEnter(crate::game_state::GameStates::Shopping),
-                systems::spawn_purchase_ui,
-            )
-            .add_systems(
-                Update,
-                systems::purchase_ui_system
-                    .run_if(in_state(crate::game_state::GameStates::Shopping)),
-            )
-            .add_systems(
-                Update,
-                systems::apply_purchase_system
-                    .run_if(in_state(crate::game_state::GameStates::Gameplay)),
-            );
+            .register_type::<PurchaseButton>()
+            .register_type::<PurchaseQuantityText>()
+            .register_type::<PurchaseCostText>()
+            .register_type::<bevy_ui_widgets::Button>();
+        // ButtonPlugin is already in DefaultPlugins (via
+        // UiWidgetsPlugins); adding it here panics at startup.
+        app.add_observer(systems::purchase_button_system);
+        app.add_systems(
+            OnEnter(crate::game_state::GameStates::Shopping),
+            systems::spawn_purchase_ui,
+        )
+        .add_systems(
+            Update,
+            systems::purchase_ui_system.run_if(in_state(crate::game_state::GameStates::Shopping)),
+        )
+        .add_systems(
+            Update,
+            systems::apply_purchase_system
+                .run_if(in_state(crate::game_state::GameStates::Gameplay)),
+        );
     }
 }

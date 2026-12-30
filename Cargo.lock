@@ -5184,6 +5184,7 @@ dependencies = [
  "bevy",
  "bevy_sprite",
  "bevy_state",
+ "bevy_ui_widgets",
  "rand 0.8.8",
 ]
 
