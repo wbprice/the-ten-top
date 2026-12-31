@@ -7,6 +7,7 @@ mod day;
 mod food;
 mod game_state;
 mod griddle;
+mod countertop;
 mod ingredient;
 mod mess;
 mod moveable;
@@ -56,6 +57,7 @@ fn main() {
         .add_plugins((
             register::RegisterPlugin,
             rent::systems::RentPlugin,
+            countertop::CountertopPlugin,
             scene::ScenePlugin,
             splash_page::SplashPlugin,
             table::TablePlugin,
@@ -117,13 +119,26 @@ pub fn spawn_initial_scene(
         Transform::from_xyz(0.0, -296.0, -2.0),
     ));
 
-    // Counter in front of the food truck (visual only).
-    commands.spawn((
-        scene::Counter,
-        Mesh2d(mesh_assets.add(Rectangle::new(256.0, 24.0))),
-        MeshMaterial2d(material_assets.add(Color::srgb(0.6, 0.4, 0.2))),
-        Transform::from_xyz(0.0, 128.0, -1.0),
-    ));
+    // Countertop: an L of 32x32 modules in front of the food truck
+    // (horizontal row at y=128, vertical leg at x=-48). Gray top,
+    // slate-blue bottom, rounded outer corners; impassable via
+    // Position + Dimensions in the nav grid.
+    let countertop_positions: Vec<Vec2> = vec![
+        Vec2::new(-48.0, 128.0),
+        Vec2::new(-16.0, 128.0),
+        Vec2::new(16.0, 128.0),
+        Vec2::new(48.0, 128.0),
+        Vec2::new(-48.0, 160.0),
+    ];
+    for pos in &countertop_positions {
+        countertop::systems::spawn_countertop(
+            &mut commands,
+            &mut mesh_assets,
+            &mut material_assets,
+            *pos,
+            &countertop_positions,
+        );
+    }
 
     // Restaurant wall: a 32px-thick border around the interior.
     // The north/west/east walls sit on the window bounds; the

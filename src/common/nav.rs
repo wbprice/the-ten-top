@@ -173,6 +173,7 @@ pub fn build_nav_grid(
             With<crate::plate::Plate>,
             With<crate::trash_can::TrashCan>,
             With<crate::scene::Wall>,
+            With<crate::countertop::Countertop>,
         )>,
     >,
 ) {

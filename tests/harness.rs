@@ -100,6 +100,7 @@ pub fn build_app() -> App {
         .register_type::<ten_top::trash_can::TrashCan>()
         .register_type::<ten_top::trash_can::TrashLevel>()
         .register_type::<ten_top::trash_can::TakingOut>()
+        .register_type::<ten_top::countertop::Countertop>()
         .register_type::<DayClock>()
         .register_type::<DayPhase>()
         .register_type::<ten_top::day::systems::AnnounceTimer>()
@@ -380,13 +381,24 @@ fn spawn_scene_system(
         Transform::from_xyz(0.0, -296.0, -2.0),
     ));
 
-    // Counter in front of the food truck (visual only).
-    commands.spawn((
-        ten_top::scene::Counter,
-        Mesh2d(mesh_assets.add(Rectangle::new(256.0, 24.0))),
-        MeshMaterial2d(material_assets.add(Color::srgb(0.6, 0.4, 0.2))),
-        Transform::from_xyz(0.0, 128.0, -1.0),
-    ));
+    // Countertop: an L of 32x32 modules in front of the food truck
+    // (horizontal row at y=128, vertical leg at x=-48).
+    let countertop_positions: Vec<Vec2> = vec![
+        Vec2::new(-48.0, 128.0),
+        Vec2::new(-16.0, 128.0),
+        Vec2::new(16.0, 128.0),
+        Vec2::new(48.0, 128.0),
+        Vec2::new(-48.0, 160.0),
+    ];
+    for pos in &countertop_positions {
+        ten_top::countertop::systems::spawn_countertop(
+            &mut commands,
+            &mut mesh_assets,
+            &mut material_assets,
+            *pos,
+            &countertop_positions,
+        );
+    }
 
     // Restaurant wall: mirrors main.rs (5 segments, 32px thick).
     // The south wall sits at the top of the sidewalk band (y = -248)
@@ -782,27 +794,28 @@ mod tests {
             "light-gray sidewalk"
         );
 
-        // Counter: 256x24 at (0, 128, -1).
-        let counter = query_one::<ten_top::scene::Counter>(&mut app);
-        let c = app
-            .world()
-            .get::<Transform>(counter)
-            .expect("counter transform");
-        assert_eq!(c.translation, Vec3::new(0.0, 128.0, -1.0));
-        assert_eq!(mesh_bounds(&mut app, counter), (-128.0, -12.0, 128.0, 12.0));
-        assert_eq!(
-            material_color(&mut app, counter),
-            Color::srgb(0.6, 0.4, 0.2),
-            "counter color"
-        );
+        // Countertop: 5 32x32 modules in an L at y=128 (plus a
+        // vertical leg at x=-48, y=160). Gray top, slate-blue
+        // bottom child, and Position + Dimensions so the top
+        // enters the nav obstacle set.
+        let mut countertops = app.world_mut().query::<(Entity, &ten_top::countertop::Countertop)>();
+        assert_eq!(countertops.iter(app.world()).count(), 5, "five countertop modules");
+        for (countertop, _) in countertops.iter(app.world()) {
+            let dims = app
+                .world()
+                .get::<ten_top::common::Dimensions>(countertop)
+                .expect("countertop has Dimensions");
+            assert_eq!((dims.width, dims.height), (32.0, 32.0), "countertop module is 32x32");
+            assert!(
+                app.world().get::<ten_top::common::Position>(countertop)
+                    .is_some(),
+                "countertop has Position"
+            );
+        }
 
-        // None of the three carries Position/Dimensions, so they
-        // cannot enter the nav obstacle set.
-        for (name, entity) in [
-            ("truck", truck),
-            ("sidewalk", sidewalk),
-            ("counter", counter),
-        ] {
+        // Truck and sidewalk are visual-only; countertop modules
+        // are not.
+        for (name, entity) in [("truck", truck), ("sidewalk", sidewalk)] {
             assert!(
                 app.world().get::<Position>(entity).is_none(),
                 "{name} has no Position"

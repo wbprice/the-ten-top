@@ -104,13 +104,13 @@
 - [x] The game is made up of 32x32 modules
   - [x] Every entity needs to be expressed in terms of one or more 32x32 grid modules
   - [x] Patrons and workers are two modules tall, one module wide
-- [ ] A countertop exists
-  - [ ] The top of the countertop is 32px wide and colored gray
-  - [ ] It has rounded corners
-  - [ ] When the countertop is arranged in an L-shape, the rounded corners heal
-  - [ ] The countertop top is impassable to workers and patrons
-  - [ ] The countertop bottom is rendered as a slate blue square. It does not collide with workers or patrons.
-  - [ ] The countertop can be used to place plates and ingredients
+- [x] A countertop exists
+  - [x] The top of the countertop is 32px wide and colored gray
+  - [x] It has rounded corners
+  - [x] When the countertop is arranged in an L-shape, the rounded corners heal
+  - [x] The countertop top is impassable to workers and patrons
+  - [x] The countertop bottom is rendered as a slate blue square. It does not collide with workers or patrons.
+  - [x] The countertop can be used to place plates and ingredients
 - [ ] A countertop seating style exists
   - [ ] The top of the countertop is 32x wide and colored eggshell blue
   - [ ] It has rounded corners

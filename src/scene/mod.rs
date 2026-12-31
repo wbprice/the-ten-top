@@ -8,7 +8,6 @@ impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<FoodTruck>()
             .register_type::<Sidewalk>()
-            .register_type::<Counter>()
             .register_type::<Wall>();
     }
 }
@@ -18,8 +17,9 @@ impl Plugin for ScenePlugin {
 /// These markers carry no `Position`/`Dimensions` and are never
 /// queried by `build_nav_grid`, so they do not block A* and do not
 /// enter the nav obstacle set. Their meshes are spawned at
-/// `z = -2` (truck, sidewalk) / `z = -1` (counter), below all
-/// character meshes (`z = 0`) and hatch lines (`z = -1`).
+/// `z = -2` (truck, sidewalk), below all character meshes (`z = 0`)
+/// and hatch lines (`z = -1`). The countertop is now a functional
+/// entity in `crate::countertop`, not scene dressing.
 ///
 /// The food truck behind the counter: a 512x128 rectangle at
 /// (0, 288), with a dark serving-window child on its front face.
@@ -31,10 +31,6 @@ pub struct FoodTruck;
 #[derive(Component, Reflect)]
 pub struct Sidewalk;
 
-/// The counter: a 256x24 rectangle at (0, 128), in front of the
-/// food truck, spanning the register and spawner row.
-#[derive(Component, Reflect)]
-pub struct Counter;
 
 /// The restaurant wall: a 32px-thick border around the interior
 /// (window bounds on the north/west/east sides; the south wall sits
