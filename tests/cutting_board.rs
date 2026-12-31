@@ -11,7 +11,7 @@ use ten_top::day::DayPhase;
 use ten_top::day::systems::day_close_workers_system;
 use ten_top::ingredient::{Ingredient, IngredientKind};
 use ten_top::plate::Plate;
-use ten_top::worker::{Carrying, Cutting, FulfillingOrder, OrderStep, Worker};
+use ten_top::worker::{Carrying, Cutting, CurrentTask, OrderStep, Worker};
 use ten_top::workstation::{WorkStation, WorkStationSide};
 
 fn spawn_board(app: &mut App) -> Entity {
@@ -66,7 +66,7 @@ fn spawn_worker_carrying(app: &mut App, x: f32, y: f32, kind: IngredientKind) ->
             Carrying {
                 ingredient: ingredient_id,
             },
-            FulfillingOrder {
+            CurrentTask {
                 patron,
                 step: OrderStep::CutTomato,
             },

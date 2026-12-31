@@ -81,10 +81,11 @@ pub struct Carrying {
     pub ingredient: Entity,
 }
 
-/// Steps in a single worker's hamburger order fulfillment
-/// sequence (spec 052): pull each ingredient from the
-/// cooler, process it where needed, place it on the
-/// plate, then deliver the completed food.
+/// Stages within a single ingredient task (spec 052, shared
+/// queue): pull each ingredient from the cooler, process it
+/// where needed, place it on the plate, then deliver. A
+/// worker claims one ingredient task at a time, not a whole
+/// order end-to-end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
 pub enum OrderStep {
     PullBun,
@@ -98,14 +99,83 @@ pub enum OrderStep {
     Deliver,
 }
 
-/// A worker fulfilling one waiting patron's hamburger
-/// order end-to-end. One worker per order; one order per
-/// worker. Inserted by `worker_order_assignment_system`;
-/// removed on delivery or at day close.
+/// A queued hamburger task in the shared task queue. One
+/// task per ingredient (pull + process + place), plus
+/// `Deliver` for the completed food. Any free worker may
+/// claim a task; no worker owns a whole order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub enum TaskKind {
+    PullBun,
+    PullPatty,
+    PullTomato,
+    Deliver,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub struct HamburgerTask {
+    pub patron: Entity,
+    pub kind: TaskKind,
+}
+
+/// The shared hamburger task queue: tasks for waiting
+/// patrons, in the order they should be taken. Initialized
+/// by `WorkerPlugin`; cleared on day close / reset.
+#[derive(Resource, Reflect, Clone, Debug, Default)]
+pub struct HamburgerTaskQueue {
+    pub tasks: Vec<HamburgerTask>,
+}
+
+/// A worker's currently claimed task: the stage they are on
+/// within that ingredient task. Inserted by
+/// `worker_task_assignment_system`; removed when the task
+/// completes (placement or delivery), or at day close.
 #[derive(Component, Reflect, Clone, Debug)]
-pub struct FulfillingOrder {
+pub struct CurrentTask {
     pub patron: Entity,
     pub step: OrderStep,
+}
+
+/// The `TaskKind` for a task whose first stage is `step`.
+pub fn task_kind_for_step(step: OrderStep) -> Option<TaskKind> {
+    match step {
+        OrderStep::PullBun | OrderStep::PlaceBun => Some(TaskKind::PullBun),
+        OrderStep::PullPatty | OrderStep::GrillPatty | OrderStep::PlacePatty => {
+            Some(TaskKind::PullPatty)
+        }
+        OrderStep::PullTomato | OrderStep::CutTomato | OrderStep::PlaceTomato => {
+            Some(TaskKind::PullTomato)
+        }
+        OrderStep::Deliver => Some(TaskKind::Deliver),
+    }
+}
+
+/// The next queued task after completing a placement stage.
+/// `Pull*` stages are inside a claimed task and never enqueue;
+/// only `Place*` stages complete a task. `PlaceTomato` always
+/// matches (plate reservation guarantees the three ingredients),
+/// so the placing worker delivers directly instead of queuing
+/// a `Deliver` task.
+pub fn next_task_kind_for_step(step: OrderStep) -> Option<TaskKind> {
+    match step {
+        OrderStep::PlaceBun => Some(TaskKind::PullPatty),
+        OrderStep::PlacePatty => Some(TaskKind::PullTomato),
+        _ => None,
+    }
+}
+
+/// Enqueues `kind` for `patron` unless a task of that kind
+/// for that patron is already queued. Claimed tasks are not
+/// in the queue, so callers must also check workers before
+/// enqueuing when a duplicate would be harmful.
+pub fn enqueue_task(queue: &mut HamburgerTaskQueue, patron: Entity, kind: TaskKind) {
+    if queue
+        .tasks
+        .iter()
+        .any(|t| t.patron == patron && t.kind == kind)
+    {
+        return;
+    }
+    queue.tasks.push(HamburgerTask { patron, kind });
 }
 
 /// The ingredient the current `Pull*` step needs, if any.

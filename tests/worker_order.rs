@@ -10,7 +10,7 @@ use ten_top::patron::{Craving, FoodRequest, Patron, PatronState};
 use ten_top::plate::Plate;
 use ten_top::register::{Register, RegisterQueue, WaitingQueue};
 use ten_top::worker::{
-    Carrying, FulfillingOrder, OrderStep, needed_ingredient, next_step, systems as worker_systems,
+    Carrying, CurrentTask, OrderStep, needed_ingredient, next_step, systems as worker_systems,
 };
 use ten_top::workstation::{WorkStation, WorkStationSide};
 
@@ -118,15 +118,15 @@ fn test_order_assignment() {
     let worker = spawn_worker(&mut app, -100.0, 100.0);
     spawn_cooler(&mut app);
     spawn_register(&mut app, vec![patron]);
-    app.add_systems(Update, worker_systems::worker_order_assignment_system);
+    app.add_systems(Update, worker_systems::worker_task_assignment_system);
     harness::step(&mut app);
 
-    let order = app
+    let task = app
         .world()
-        .get::<FulfillingOrder>(worker)
-        .expect("worker assigned an order");
-    assert_eq!(order.patron, patron);
-    assert_eq!(order.step, OrderStep::PullBun);
+        .get::<CurrentTask>(worker)
+        .expect("worker assigned a task");
+    assert_eq!(task.patron, patron);
+    assert_eq!(task.step, OrderStep::PullBun);
     assert!(
         app.world()
             .get::<ten_top::worker::Worker>(worker)
@@ -151,12 +151,12 @@ fn test_order_assignment_one_per_patron() {
     let worker_b = spawn_worker(&mut app, 100.0, 100.0);
     spawn_cooler(&mut app);
     spawn_register(&mut app, vec![patron]);
-    app.add_systems(Update, worker_systems::worker_order_assignment_system);
+    app.add_systems(Update, worker_systems::worker_task_assignment_system);
     harness::step(&mut app);
 
     let assigned = [worker_a, worker_b]
         .iter()
-        .filter(|&w| app.world().get::<FulfillingOrder>(*w).is_some())
+        .filter(|&w| app.world().get::<CurrentTask>(*w).is_some())
         .count();
     assert_eq!(assigned, 1, "only one worker claims the patron");
 }
@@ -266,7 +266,7 @@ fn test_full_hamburger_order_sequence() {
     app.add_systems(
         Update,
         (
-            worker_systems::worker_order_assignment_system,
+            worker_systems::worker_task_assignment_system,
             ten_top::cooler::systems::cooler_pull_system,
             ten_top::griddle::systems::griddle_exchange_system,
             ten_top::cutting_board::systems::cutting_exchange_system,
@@ -305,7 +305,7 @@ fn test_full_hamburger_order_sequence() {
             break;
         }
     }
-    assert!(app.world().get::<FulfillingOrder>(worker).is_none());
+    assert!(app.world().get::<CurrentTask>(worker).is_none());
     assert!(
         !app.world()
             .get::<ten_top::worker::Worker>(worker)
@@ -337,7 +337,7 @@ fn test_cooler_pulls_needed_kind() {
     spawn_plate(&mut app);
     let worker = spawn_worker(&mut app, 384.0, 200.0 - 32.0 - 32.0);
     let patron = spawn_patron(&mut app, 64.0, 0.0);
-    app.world_mut().entity_mut(worker).insert(FulfillingOrder {
+    app.world_mut().entity_mut(worker).insert(CurrentTask {
         patron,
         step: OrderStep::PullBun,
     });
@@ -359,11 +359,11 @@ fn test_cooler_pulls_needed_kind() {
         ing_q.iter(app.world()).next().unwrap().kind,
         IngredientKind::Bun
     );
-    let order = app
+    let task = app
         .world()
-        .get::<FulfillingOrder>(worker)
-        .expect("order still present");
-    assert_eq!(order.step, OrderStep::PlaceBun);
+        .get::<CurrentTask>(worker)
+        .expect("task still present");
+    assert_eq!(task.step, OrderStep::PlaceBun);
     assert!(
         app.world()
             .get::<ten_top::worker::Worker>(worker)
@@ -383,7 +383,7 @@ fn test_cooler_no_pull_wrong_step() {
     spawn_cooler_with_stock(&mut app, vec![(IngredientKind::Bun, 50)]);
     let worker = spawn_worker(&mut app, 384.0, 200.0 - 32.0 - 32.0);
     let patron = spawn_patron(&mut app, 64.0, 0.0);
-    app.world_mut().entity_mut(worker).insert(FulfillingOrder {
+    app.world_mut().entity_mut(worker).insert(CurrentTask {
         patron,
         step: OrderStep::PlaceBun,
     });

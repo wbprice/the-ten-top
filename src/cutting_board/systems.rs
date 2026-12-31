@@ -4,7 +4,7 @@ use crate::ingredient::{Ingredient, IngredientKind, ingredient_color, spawn_ingr
 use crate::plate::Plate;
 use crate::trash_can::TakingOut;
 use crate::worker::{
-    Carrying, Cleaning, Cooking, Cutting, Delivery, FulfillingOrder, Placing, Serving, Worker,
+    Carrying, Cleaning, Cooking, Cutting, CurrentTask, Delivery, Placing, Serving, Worker,
     next_step,
 };
 use crate::workstation::{WorkStation, is_in_front, station_front_spot};
@@ -36,7 +36,7 @@ pub fn cutting_exchange_system(
         Option<&Placing>,
         Option<&Cutting>,
         Option<&Cooking>,
-        Option<&mut FulfillingOrder>,
+        Option<&mut CurrentTask>,
     )>,
     ingredient_query: Query<&Ingredient>,
 ) {

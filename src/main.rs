@@ -221,7 +221,8 @@ pub fn spawn_initial_scene(
     ));
 
     // Cooler beside the Cutting Board (spec 042): bulk ingredient
-    // stock, initially 50x patties. Pulls happen in front of it.
+    // stock, initially 50 of each (Patty, Bun, Tomato, Cheese).
+    // Pulls happen in front of it.
     commands.spawn((
         Position { x: 384.0, y: 200.0 },
         Dimensions {
@@ -258,9 +259,10 @@ pub fn spawn_initial_scene(
     // Griddle beside the Plate (spec 046): 64x64, distinct from the
     // cutting board at (256, 200) and the plate at (512, 200).
     // Exchanges a carried Patty for a CookedPatty; front spot
-    // (640, 136).
+    // (560, 136). At (640, 200) the front spot maps to grid cell
+    // x = 20, outside the nav grid, so workers could never reach it.
     commands.spawn((
-        Position { x: 640.0, y: 200.0 },
+        Position { x: 560.0, y: 200.0 },
         Dimensions {
             width: 64.0,
             height: 64.0,
@@ -271,7 +273,7 @@ pub fn spawn_initial_scene(
         },
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::srgb(0.4, 0.4, 0.4))),
-        Transform::from_xyz(640.0, 200.0, 0.0),
+        Transform::from_xyz(560.0, 200.0, 0.0),
     ));
 
     // Spawn tables in the bottom half: one 2-seat, one 4-seat, one 6-seat.

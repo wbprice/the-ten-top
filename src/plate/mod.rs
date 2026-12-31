@@ -26,10 +26,19 @@ impl Plugin for PlatePlugin {
 /// ingredients onto it via the `Placing` task; once the contents
 /// match a recipe, the matched ingredients are consumed and a
 /// `Food` is spawned at the plate.
+///
+/// `owner` reserves the plate for one patron at a time: the first
+/// placement on an empty plate sets it, a recipe match clears it.
+/// Workers building a different patron's hamburger wait at the
+/// plate (still carrying) rather than placing their ingredient
+/// into another patron's assembly — which would complete that
+/// other patron's order and strand this worker holding a
+/// duplicate ingredient forever.
 #[derive(Component, Reflect, Clone, Debug)]
 pub struct Plate {
     pub contents: Vec<IngredientKind>,
     pub capacity: usize,
+    pub owner: Option<Entity>,
 }
 
 impl Default for Plate {
@@ -38,6 +47,7 @@ impl Default for Plate {
             contents: Vec::new(),
             // Cheeseburger needs 4 ingredients (spec 049).
             capacity: 4,
+            owner: None,
         }
     }
 }

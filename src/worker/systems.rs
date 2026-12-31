@@ -7,8 +7,10 @@ use crate::mess::Mess;
 use crate::patron::{DiningTimer, FoodRequest, MealChoice, MealChoiceKind, Patron, PatronState};
 use crate::patron::{SpeechBubble, SpeechKind, VisibilityTimer};
 use crate::register::WaitingQueue;
+use crate::plate::Plate;
 use crate::worker::{
-    Carrying, Cleaning, Cooking, Cutting, Delivery, FulfillingOrder, Placing, Serving, Worker,
+    Carrying, Cleaning, Cooking, Cutting, CurrentTask, Delivery, HamburgerTaskQueue, Placing,
+    Serving, TaskKind, Worker,
 };
 use crate::workstation::{WorkStation, WorkStationSide, station_front_spot};
 use bevy::prelude::*;
@@ -55,7 +57,7 @@ pub fn worker_delivery_system(
         Option<&Placing>,
         Option<&Cutting>,
         Option<&Cooking>,
-        Option<&mut FulfillingOrder>,
+        Option<&mut CurrentTask>,
     )>,
     mut register_query: Query<(&mut WaitingQueue,)>,
     food_query: Query<(Entity, &Food, &Position)>,
@@ -66,6 +68,15 @@ pub fn worker_delivery_system(
     let mut claimed: std::collections::HashSet<Entity> = worker_query
         .iter()
         .filter_map(|(_, _, _, _, delivery, _, _, _, _, _)| delivery.as_ref().map(|d| d.food))
+        .collect();
+    // Patrons who already have a worker on a Deliver task: free
+    // workers must not claim their food, or the claiming worker
+    // waits forever at the plate while the food is carried away.
+    let deliver_patrons: std::collections::HashSet<Entity> = worker_query
+        .iter()
+        .filter_map(|(_, _, _, _, _, _, _, _, _, task)| {
+            task.filter(|t| t.step == crate::worker::OrderStep::Deliver).map(|t| t.patron)
+        })
         .collect();
 
     for (
@@ -98,8 +109,9 @@ pub fn worker_delivery_system(
                 .iter_mut()
                 .next()
                 .is_some_and(|(queue,)| queue.queue.contains(&delivery.patron));
-            if !waiting || food_pos.is_none() {
-                commands.entity(worker_ent).remove::<Delivery>();
+                    if !waiting || food_pos.is_none() {
+                        commands.entity(worker_ent).remove::<Delivery>();
+                        commands.entity(worker_ent).remove::<CurrentTask>();
                 // Keep is_busy until home so the worker is not reassigned mid-return.
                 movement.target = Some(worker.home);
                 continue;
@@ -107,8 +119,7 @@ pub fn worker_delivery_system(
 
             if !delivery.carried {
                 if let Some(food_pos) = food_pos {
-                    if Vec2::new(worker_pos.x, worker_pos.y)
-                        .distance(Vec2::new(food_pos.x, food_pos.y))
+                    if Vec2::new(worker_pos.x, worker_pos.y).distance(Vec2::new(food_pos.x, food_pos.y))
                         <= 1.0
                     {
                         // Picked up: retarget to the patron.
@@ -125,11 +136,10 @@ pub fn worker_delivery_system(
             } else if let Some(patron_pos) = patron_pos {
                 // Patron keeps moving into their waiting slot; track them live.
                 movement.target = Some(Vec2::new(patron_pos.x, patron_pos.y));
-                if Vec2::new(worker_pos.x, worker_pos.y)
-                    .distance(Vec2::new(patron_pos.x, patron_pos.y))
-                    <= 1.0
-                {
-                    // Delivered.
+                    if Vec2::new(worker_pos.x, worker_pos.y).distance(Vec2::new(patron_pos.x, patron_pos.y))
+                        <= 1.0
+                    {
+                        // Delivered.
                     for (mut waiting_queue,) in register_query.iter_mut() {
                         waiting_queue.queue.retain(|&e| e != delivery.patron);
                     }
@@ -164,7 +174,7 @@ pub fn worker_delivery_system(
                     commands.entity(delivery.patron).remove::<FoodRequest>();
                     commands.entity(delivery.food).despawn();
                     commands.entity(worker_ent).remove::<Delivery>();
-                    commands.entity(worker_ent).remove::<FulfillingOrder>();
+                    commands.entity(worker_ent).remove::<CurrentTask>();
                     money.0 += ORDER_INCOME;
                     day_ledger.record_income(ORDER_INCOME);
                     // Keep is_busy until home so the worker is not reassigned mid-return.
@@ -185,9 +195,9 @@ pub fn worker_delivery_system(
             .map(|s| s == crate::worker::OrderStep::Deliver)
             .unwrap_or(!worker.is_busy)
         {
-            // Order workers at Deliver pick up the plate-spawned
-            // food for their patron; other free workers pick up
-            // matching food for any waiting patron.
+            // Workers who claimed the Deliver task pick up the
+            // plate-spawned food for their patron only; free
+            // workers pick up matching food for any waiting patron.
             let Some((waiting_queue,)) = register_query.iter_mut().next() else {
                 continue;
             };
@@ -205,6 +215,11 @@ pub fn worker_delivery_system(
                         .map(|p| p != patron_ent)
                         .unwrap_or(true)
                 {
+                    continue;
+                }
+                // Free workers must not claim food for a patron who
+                // already has a worker on a Deliver task.
+                if order.is_none() && deliver_patrons.contains(&patron_ent) {
                     continue;
                 }
                 let mut assigned = false;
@@ -418,11 +433,14 @@ pub fn worker_take_out_system(
 /// Stations are standing spots in *front* of the station's facing
 /// side (spec 043: the scene's stations face south, toward the bottom
 /// of the screen), not on top of it, so workers do not overlap the
-/// Assigns one free worker to the first waiting patron with a
-/// hamburger order (spec 052). One worker per order, one order
-/// per worker; the worker starts at `PullBun` and targets the
-/// cooler's front spot. One assignment per pass.
-pub fn worker_order_assignment_system(
+/// Shared-queue task assignment (spec 052): waiting hamburger
+/// patrons get a `PullBun` task enqueued once, then any free
+/// worker claims the first queued task — one ingredient task
+/// per worker, not a whole order end-to-end. Completing a task
+/// enqueues the next ingredient task for the same patron (see
+/// the station systems), so different workers can build the
+/// same hamburger in parallel.
+pub fn worker_task_assignment_system(
     mut commands: Commands,
     mut worker_query: Query<(
         Entity,
@@ -436,24 +454,47 @@ pub fn worker_order_assignment_system(
         Option<&Placing>,
         Option<&Cutting>,
         Option<&Cooking>,
-        Option<&FulfillingOrder>,
+        Option<&CurrentTask>,
     )>,
-    cooler_query: Query<(
-        &crate::common::Position,
-        &crate::common::Dimensions,
-        &WorkStation,
-    )>,
+    mut task_queue: ResMut<HamburgerTaskQueue>,
+    cooler_query: Query<(&crate::common::Position, &crate::common::Dimensions, &WorkStation), With<crate::cooler::Cooler>>,
+    plate_query: Query<(&crate::common::Position, &crate::common::Dimensions, &WorkStation, &Plate)>,
     register_query: Query<&WaitingQueue>,
     patron_query: Query<(Entity, &crate::patron::Patron, Option<&FoodRequest>)>,
 ) {
-    let Some((cooler_pos, cooler_dims, cooler_ws)) = cooler_query.iter().next() else {
-        return;
-    };
-    let front = station_front_spot(
-        Vec2::new(cooler_pos.x, cooler_pos.y),
-        cooler_dims,
-        cooler_ws.side,
-    );
+    let cooler_front = cooler_query.iter().next().map(|(pos, dims, ws)| {
+        station_front_spot(Vec2::new(pos.x, pos.y), dims, ws.side)
+    });
+    let plate_front = plate_query
+        .iter()
+        .next()
+        .map(|(pos, dims, ws, _)| station_front_spot(Vec2::new(pos.x, pos.y), dims, ws.side));
+    // Patrons already being worked on (claimed) or already queued.
+    let active_patrons: std::collections::HashSet<Entity> = worker_query
+        .iter()
+        .filter_map(|(_, _, _, _, _, _, _, _, _, _, _, task)| task.map(|t| t.patron))
+        .collect();
+    // The plate is a single shared assembly surface: only one
+    // patron's assembly may be in progress at a time. Enqueueing
+    // a second patron's PullBun while the first patron's plate
+    // is still being built strands both workers at the plate
+    // carrying duplicate ingredients, and the queued PullTomato
+    // task can never be claimed (both workers are stuck).
+    // Wait until the plate is clear and no ingredient task is
+    // claimed or queued before enqueueing a new PullBun.
+    let plate_has_contents = plate_query
+        .iter()
+        .any(|(_, _, _, plate)| !plate.contents.is_empty());
+    let ingredient_task_claimed = worker_query
+        .iter()
+        .any(|(_, _, _, _, _, _, _, _, _, _, _, task)| {
+            task.as_ref().map(|t| t.step != crate::worker::OrderStep::Deliver).unwrap_or(false)
+        });
+    let ingredient_task_queued = task_queue
+        .tasks
+        .iter()
+        .any(|t| t.kind != crate::worker::TaskKind::Deliver);
+    let mut plate_free = !plate_has_contents && !ingredient_task_claimed && !ingredient_task_queued;
     for waiting_queue in register_query.iter() {
         for &patron_ent in &waiting_queue.queue {
             let Ok((_, _, request)) = patron_query.get(patron_ent) else {
@@ -465,44 +506,73 @@ pub fn worker_order_assignment_system(
             if request.craving != crate::patron::Craving::Hamburger {
                 continue;
             }
-            for (
-                worker_ent,
-                mut worker,
-                mut movement,
-                delivery,
-                serving,
-                cleaning,
-                taking_out,
-                carrying,
-                placing,
-                cutting,
-                cooking,
-                order,
-            ) in worker_query.iter_mut()
+            if active_patrons.contains(&patron_ent)
+                || task_queue
+                    .tasks
+                    .iter()
+                    .any(|t| t.patron == patron_ent)
+                || !plate_free
             {
-                if worker.is_busy
-                    || movement.target.is_some()
-                    || delivery.is_some()
-                    || serving.is_some()
-                    || cleaning.is_some()
-                    || taking_out.is_some()
-                    || carrying.is_some()
-                    || placing.is_some()
-                    || cutting.is_some()
-                    || cooking.is_some()
-                    || order.is_some()
-                {
-                    continue;
-                }
-                worker.is_busy = true;
-                movement.target = Some(front);
-                commands.entity(worker_ent).insert(FulfillingOrder {
-                    patron: patron_ent,
-                    step: crate::worker::OrderStep::PullBun,
-                });
-                return;
+                continue;
             }
+            // Only one PullBun per pass: the plate is reserved for
+            // that patron now, so stop enqueuing for others.
+            crate::worker::enqueue_task(&mut task_queue, patron_ent, TaskKind::PullBun);
+            plate_free = false;
+            break;
         }
+    }
+    if task_queue.tasks.is_empty() {
+        return;
+    }
+    for (
+        worker_ent,
+        mut worker,
+        mut movement,
+        delivery,
+        serving,
+        cleaning,
+        taking_out,
+        carrying,
+        placing,
+        cutting,
+        cooking,
+        task,
+    ) in worker_query.iter_mut()
+    {
+        if worker.is_busy
+            || movement.target.is_some()
+            || delivery.is_some()
+            || serving.is_some()
+            || cleaning.is_some()
+            || taking_out.is_some()
+            || carrying.is_some()
+            || placing.is_some()
+            || cutting.is_some()
+            || cooking.is_some()
+            || task.is_some()
+        {
+            continue;
+        }
+        let Some(front_task) = task_queue.tasks.first() else {
+            return;
+        };
+        let (patron, kind) = (front_task.patron, front_task.kind);
+        task_queue.tasks.remove(0);
+        worker.is_busy = true;
+        movement.target = match kind {
+            TaskKind::PullBun | TaskKind::PullPatty | TaskKind::PullTomato => cooler_front,
+            TaskKind::Deliver => plate_front,
+        };
+        commands.entity(worker_ent).insert(CurrentTask {
+            patron,
+            step: match kind {
+                TaskKind::PullBun => crate::worker::OrderStep::PullBun,
+                TaskKind::PullPatty => crate::worker::OrderStep::PullPatty,
+                TaskKind::PullTomato => crate::worker::OrderStep::PullTomato,
+                TaskKind::Deliver => crate::worker::OrderStep::Deliver,
+            },
+        });
     }
 }
 
@@ -525,7 +595,7 @@ pub fn worker_idle_system(
             Option<&Placing>,
             Option<&Cutting>,
             Option<&Cooking>,
-            Option<&FulfillingOrder>,
+            Option<&CurrentTask>,
         ),
         With<Worker>,
     >,
@@ -544,7 +614,7 @@ pub fn worker_idle_system(
         placing,
         cutting,
         cooking,
-        order,
+        task,
     ) in worker_query.iter_mut()
     {
         if worker.is_busy
@@ -558,7 +628,7 @@ pub fn worker_idle_system(
             || placing.is_some()
             || cutting.is_some()
             || cooking.is_some()
-            || order.is_some()
+            || task.is_some()
         {
             continue;
         }
@@ -668,7 +738,8 @@ pub struct WorkerPlugin;
 impl Plugin for WorkerPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<Worker>()
-            .register_type::<FulfillingOrder>()
+            .register_type::<CurrentTask>()
+        .init_resource::<HamburgerTaskQueue>()
             .register_type::<Delivery>()
             .register_type::<Placing>()
             .register_type::<Cutting>()
@@ -685,7 +756,7 @@ impl Plugin for WorkerPlugin {
             .add_systems(
                 Update,
                 (
-                    worker_order_assignment_system
+                    worker_task_assignment_system
                         .run_if(in_state(crate::game_state::GameStates::Gameplay))
                         .run_if(resource_equals::<crate::day::DayPhase>(
                             crate::day::DayPhase::Open,

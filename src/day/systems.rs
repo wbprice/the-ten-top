@@ -12,7 +12,7 @@ use crate::patron::{
 use crate::register::{RegisterQueue, WaitingQueue};
 use crate::table::Seated;
 use crate::trash_can::{TakingOut, TrashLevel};
-use crate::worker::{Carrying, Cleaning, Delivery, FulfillingOrder, Serving, Worker};
+use crate::worker::{Carrying, Cleaning, CurrentTask, Delivery, HamburgerTaskQueue, Serving, Worker};
 use bevy::prelude::*;
 use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, UiRect, Val};
 use rand::Rng;
@@ -272,6 +272,7 @@ pub fn reset_scene_system(
     mut commands: Commands,
     clock: Res<DayClock>,
     mut last_reset_day: Local<u32>,
+    mut task_queue: ResMut<HamburgerTaskQueue>,
     mut set: ParamSet<(
         Query<Entity, With<crate::food::Food>>,
         Query<Entity, With<crate::ingredient::Ingredient>>,
@@ -319,6 +320,7 @@ pub fn reset_scene_system(
     for mut cooler in set.p7().iter_mut() {
         cooler.stock = Cooler::default().stock;
     }
+    task_queue.tasks.clear();
 }
 
 /// Drives the full-screen black fade overlay: while `Closing`, alpha
@@ -515,8 +517,9 @@ pub fn day_close_workers_system(
         Option<&crate::worker::Placing>,
         Option<&crate::worker::Cutting>,
         Option<&crate::worker::Cooking>,
-        Option<&FulfillingOrder>,
+        Option<&CurrentTask>,
     )>,
+    mut task_queue: ResMut<HamburgerTaskQueue>,
 ) {
     if *phase != DayPhase::Closing {
         return;
@@ -564,7 +567,7 @@ pub fn day_close_workers_system(
             commands.entity(entity).remove::<crate::worker::Cutting>();
         }
         if order.is_some() {
-            commands.entity(entity).remove::<FulfillingOrder>();
+            commands.entity(entity).remove::<CurrentTask>();
         }
         // Only assign a home target while the worker is still
         // travelling there. Assigning every frame would undo the
@@ -575,6 +578,7 @@ pub fn day_close_workers_system(
             movement.target = Some(worker.home);
         }
     }
+    task_queue.tasks.clear();
 }
 
 /// Updates the HUD clock text only when the formatted string changes.

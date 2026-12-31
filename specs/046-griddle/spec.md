@@ -13,12 +13,14 @@ is set up directly in tests.
 
 ## Behavior
 - WHEN the game enters `Gameplay` THE SYSTEM SHALL spawn one griddle
-  at (640, 200), 64x64, rendered as a placeholder rectangle,
+  at (560, 200), 64x64, rendered as a placeholder rectangle,
   carrying `Griddle` and `WorkStation { side: South }` — mirroring
   the cutting board / cooler spawn in `src/main.rs` /
   `tests/harness.rs`. The griddle is a distinct entity from the
-  cutting board, cooler, and plate. Its front spot is (640, 136)
-  via `station_front_spot`.
+  cutting board, cooler, and plate. Its front spot is (560, 136)
+  via `station_front_spot`. (At (640, 200) the front spot mapped to
+  nav grid cell x = 20, outside the grid, and workers could never
+  be routed to it.)
 - WHEN a worker carries a `Patty`, is not `is_busy`, and has no
   other task THE SYSTEM SHALL assign the `Cooking` task: set
   `is_busy = true`, `Movement.target` to the griddle's front spot,
@@ -59,7 +61,7 @@ All behaviors are automated through the headless harness
 
 1. **Exchange assignment** — a worker carrying a `Patty` away from
    the griddle: after one frame, `Cooking` is inserted, `is_busy`
-   is true, `Movement.target` is (640, 136).
+   is true, `Movement.target` is (560, 136).
 2. **Exchange execution** — a worker carrying a `Patty` in front
    of the griddle: after one frame, the `Patty` entity is despawned,
    the worker carries a new `CookedPatty` `Ingredient` entity at the

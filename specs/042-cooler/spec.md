@@ -3,10 +3,10 @@
 **Slug:** `042-cooler`
 
 ## Goal
-Implement a cooler entity that stores ingredient stock in bulk — initially
-only patties, the one ingredient no other system spawns and that
-hamburgers require. Workers standing in front of the cooler pull
-ingredients out and carry them.
+Implement a cooler entity that stores ingredient stock in bulk — 50 of
+each starting ingredient (Patty, Bun, Tomato, Cheese) so workers
+standing in front of it can pull what hamburgers require and carry
+ingredients out.
 
 ## Behavior
 - WHEN the game enters `Gameplay` THE SYSTEM SHALL spawn one cooler
@@ -15,7 +15,7 @@ ingredients out and carry them.
   component. The cooler joins the nav obstacle set (added to the
   `build_nav_grid` obstacle filter), like the cutting board.
 - WHEN the cooler is spawned THE SYSTEM SHALL initialize its stock to
-  one bulk entry: 50x `IngredientKind::Patty`.
+  50 of each: `Patty`, `Bun`, `Tomato`, and `Cheese` (in that order).
 - WHEN a worker is within 32px of the cooler's bottom edge THE SYSTEM
   SHALL treat that worker as "in front of" the cooler: distance from
   the worker position to the cooler's bottom-edge segment (horizontal
@@ -40,7 +40,8 @@ ingredients out and carry them.
   `worker_idle_system`, alongside register, cutting board, food
   spawner, and ingredient spawner.
 - WHEN the day advances THE SYSTEM SHALL reset the cooler's stock to
-  its initial state (50x Patty), matching the end-of-day scene-reset
+  its initial state (50 of each starting ingredient), matching the
+  end-of-day scene-reset
   pattern (queues cleared, food/mess/ingredients despawned, workers
   closed).
 
@@ -80,7 +81,8 @@ All behaviors are automated through the headless harness
 
 1. **Spawn** — cooler mirrored into the harness `spawn_scene_system`;
    after `enter_level_one`, assert a `Cooler` entity at (384, 200),
-   64x64, stock exactly `[(Patty, 50)]`. Fixed spawn, no RNG.
+   64x64, stock exactly `[(Patty, 50), (Bun, 50), (Tomato, 50),
+   (Cheese, 50)]`. Fixed spawn, no RNG.
 2. **Pull happy path** — cooler + one worker spawned directly at the
    front spot (helpers in the style of `tests/spawners.rs`); step one
    frame; stock is 49, exactly one `Ingredient` entity exists at the
@@ -100,7 +102,8 @@ All behaviors are automated through the headless harness
    front spot (farthest-station choice with one candidate is
    deterministic).
 9. **Day reset** — after a day advance (day-time harness pattern from
-   `tests/day_time.rs`), stock is back to `[(Patty, 50)]`.
+   `tests/day_time.rs`), stock is back to `[(Patty, 50), (Bun, 50),
+   (Tomato, 50), (Cheese, 50)]`.
 
 No behavior is untestable; the cooler renders as a placeholder
 rectangle whose presence/size is asserted, not pixels.
@@ -111,9 +114,10 @@ rectangle whose presence/size is asserted, not pixels.
    over a loose entity at the cooler's front and over direct cutting-board
    placement. The carry dangles until the griddle/plate specs land —
    accepted deliberately.
-2. **Initial stock: 50x `Patty` only.** Cheese and bun already come from
-   the ingredient spawner; the cooler exists for the ingredient nothing
-   else spawns.
+2. **Initial stock: 50 of each starting ingredient** (`Patty`, `Bun`,
+   `Tomato`, `Cheese`), matching `purchase::default_quantities()`.
+   Hamburger fulfillment starts with `PullBun` (spec 052), so Bun and
+   Tomato must be pullable from the cooler, not just Patty.
 3. **The cooler's front spot joins the idle station rotation**, so workers
    autonomously visit and pulls fire in-game.
 4. **Pacing (derived):** the `Carrying` gate replaces the earlier

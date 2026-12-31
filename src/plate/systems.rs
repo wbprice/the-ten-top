@@ -5,10 +5,7 @@ use crate::ingredient::Ingredient;
 use crate::plate::Plate;
 use crate::recipe::match_recipe;
 use crate::trash_can::TakingOut;
-use crate::worker::{
-    Carrying, Cleaning, Cooking, Cutting, Delivery, FulfillingOrder, Placing, Serving, Worker,
-    next_step,
-};
+use crate::worker::{Carrying, Cleaning, Cooking, Cutting, CurrentTask, Delivery, Placing, Serving, Worker};
 use crate::workstation::{WorkStation, is_in_front, station_front_spot};
 use bevy::prelude::*;
 use std::collections::HashMap;
@@ -31,7 +28,7 @@ pub fn plate_place_system(
     mut mesh_assets: ResMut<Assets<Mesh>>,
     mut material_assets: ResMut<Assets<ColorMaterial>>,
     mut plate_query: Query<(Entity, &Position, &Dimensions, &WorkStation, &mut Plate)>,
-    cooler_query: Query<(&Position, &Dimensions, &WorkStation), With<Cooler>>,
+    mut task_queue: ResMut<crate::worker::HamburgerTaskQueue>,
     mut worker_query: Query<(
         Entity,
         &mut Worker,
@@ -45,7 +42,7 @@ pub fn plate_place_system(
         Option<&Placing>,
         Option<&Cutting>,
         Option<&Cooking>,
-        Option<&mut FulfillingOrder>,
+        Option<&mut CurrentTask>,
     )>,
     ingredient_query: Query<&Ingredient>,
 ) {
@@ -78,7 +75,7 @@ pub fn plate_place_system(
             }
             // Only order workers at a Place* step place their ingredient.
             let matches_step = matches!(
-                order,
+                &order,
                 Some(o) if matches!(
                     (o.step, ingredient_query.get(carrying.ingredient).ok().map(|i| i.kind)),
                     (crate::worker::OrderStep::PlaceBun, Some(crate::ingredient::IngredientKind::Bun))
@@ -88,6 +85,30 @@ pub fn plate_place_system(
             );
             if !matches_step {
                 continue;
+            }
+            // A second worker building the same hamburger on the
+            // shared plate must not place a duplicate kind: wait
+            // (still carrying, still at the plate) until the plate
+            // clears on a match, rather than filling it with two
+            // Buns / two CookedPatties and deadlocking both orders.
+            if let Ok(ingredient) = ingredient_query.get(carrying.ingredient) {
+                if plate.contents.contains(&ingredient.kind) {
+                    continue;
+                }
+            }
+            // The plate is reserved for one patron at a time: a
+            // worker building a different patron's hamburger must
+            // wait at the plate (still carrying) until it clears,
+            // rather than completing that other patron's order and
+            // stranding this worker with a duplicate ingredient.
+            if let Some(owner) = plate.owner {
+                if let Some(order) = order {
+                    if owner != order.patron {
+                        continue;
+                    }
+                } else {
+                    continue;
+                }
             }
             if delivery.is_some()
                 || serving.is_some()
@@ -163,6 +184,14 @@ pub fn plate_place_system(
             movement.target = Some(worker.home);
             continue;
         };
+        if plate.contents.contains(&ingredient.kind) {
+            // Another worker already placed this kind (shared plate):
+            // wait at the plate, still carrying, until the plate
+            // clears on a match, rather than placing a duplicate.
+            commands.entity(worker_entity).remove::<Placing>();
+            continue;
+        }
+        let was_empty = plate.contents.is_empty();
         if !plate.place(ingredient.kind) {
             // Full plate: cancel, keep carrying, go home.
             commands.entity(worker_entity).remove::<Placing>();
@@ -170,11 +199,17 @@ pub fn plate_place_system(
             movement.target = Some(worker.home);
             continue;
         }
+        if was_empty {
+            if let Some(order) = &order {
+                plate.owner = Some(order.patron);
+            }
+        }
         commands.entity(ingredient_entity).despawn();
         commands.entity(worker_entity).remove::<Carrying>();
         commands.entity(worker_entity).remove::<Placing>();
         // A recipe match spawns the food at the plate and ends the
-        // assembly: the order worker goes to the food (Deliver).
+        // assembly: this ingredient task is complete, so free the
+        // worker and enqueue a Deliver task for any free worker.
         if let Some(craving) = match_recipe(&mut plate.contents) {
             let food_id = commands
                 .spawn((
@@ -195,32 +230,35 @@ pub fn plate_place_system(
             commands.entity(food_id).with_children(|parent| {
                 spawn_food_top_layer(parent, craving, &mut mesh_assets, &mut material_assets);
             });
-            if let Some(mut order) = order {
-                order.step = crate::worker::OrderStep::Deliver;
+            plate.owner = None;
+            if let Some(order) = order {
+                // The placing worker delivers directly: the food is
+                // at the plate and the worker is already in front of
+                // it. Queueing a separate Deliver task instead
+                // stranded both workers at the plate front, neither
+                // ever picking up the food.
+                commands.entity(worker_entity).insert(crate::worker::Delivery {
+                    food: food_id,
+                    patron: order.patron,
+                    carried: false,
+                });
+                commands.entity(worker_entity).remove::<CurrentTask>();
                 movement.target = Some(Vec2::new(plate_pos.x, plate_pos.y));
                 continue;
             }
+            commands.entity(worker_entity).remove::<CurrentTask>();
             worker.is_busy = false;
             movement.target = Some(worker.home);
             continue;
         }
-        // No match: order workers advance to the next step
-        // (Pull* -> cooler) and stay busy; others go home.
-        if let Some(mut order) = order {
-            if let Some(next) = next_step(order.step) {
-                order.step = next;
-                movement.target = match next {
-                    crate::worker::OrderStep::PullBun
-                    | crate::worker::OrderStep::PullPatty
-                    | crate::worker::OrderStep::PullTomato => {
-                        cooler_query.iter().next().map(|(pos, dims, ws)| {
-                            station_front_spot(Vec2::new(pos.x, pos.y), dims, ws.side)
-                        })
-                    }
-                    _ => None,
-                };
-                continue;
+        // No match: this ingredient task is complete; enqueue the
+        // next ingredient task for the same patron and free the
+        // worker. Another worker may claim it from the queue.
+        if let Some(order) = order {
+            if let Some(next_kind) = crate::worker::next_task_kind_for_step(order.step) {
+                crate::worker::enqueue_task(&mut task_queue, order.patron, next_kind);
             }
+            commands.entity(worker_entity).remove::<CurrentTask>();
         }
         worker.is_busy = false;
         movement.target = Some(worker.home);

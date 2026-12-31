@@ -12,13 +12,13 @@ use ten_top::cooler::Cooler;
 use ten_top::day::{DayClock, DayPhase};
 use ten_top::ingredient::{Ingredient, IngredientKind};
 use ten_top::patron::Patron;
-use ten_top::worker::{Carrying, Delivery, FulfillingOrder, OrderStep, Worker};
+use ten_top::worker::{Carrying, Delivery, CurrentTask, OrderStep, Worker};
 
 /// Give a worker a hamburger order at the PullPatty step so
 /// the order-gated cooler pull fires (spec 052).
 fn insert_pull_patty_order(app: &mut App, worker: Entity) {
     let patron = app.world_mut().spawn_empty().id();
-    app.world_mut().entity_mut(worker).insert(FulfillingOrder {
+    app.world_mut().entity_mut(worker).insert(CurrentTask {
         patron,
         step: OrderStep::PullPatty,
     });
@@ -290,7 +290,15 @@ fn test_pull_decrements_stock_and_spawns_carried_ingredient() {
 
     harness::step(&mut app);
 
-    assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 49)]);
+    assert_eq!(
+        stock_of(&mut app),
+        vec![
+            (IngredientKind::Patty, 49),
+            (IngredientKind::Bun, 50),
+            (IngredientKind::Tomato, 50),
+            (IngredientKind::Cheese, 50),
+        ]
+    );
 
     let mut ing_q = app.world_mut().query::<(Entity, &Ingredient, &Position)>();
     let (ing_ent, _ing, ing_pos) = ing_q
@@ -408,7 +416,15 @@ fn test_day_advance_restores_stock() {
     }
     insert_pull_patty_order(&mut app, worker);
     harness::step(&mut app);
-    assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 49)]);
+    assert_eq!(
+        stock_of(&mut app),
+        vec![
+            (IngredientKind::Patty, 49),
+            (IngredientKind::Bun, 50),
+            (IngredientKind::Tomato, 50),
+            (IngredientKind::Cheese, 50),
+        ]
+    );
 
     // Force the close conditions the day-time tests set up: no
     // patrons, every worker standing at home, day at its last
@@ -465,10 +481,18 @@ fn test_day_advance_restores_stock() {
         2,
         "the day advanced"
     );
-    assert_eq!(stock_of(&mut app), vec![(IngredientKind::Patty, 50)]);
+    assert_eq!(
+        stock_of(&mut app),
+        vec![
+            (IngredientKind::Patty, 50),
+            (IngredientKind::Bun, 50),
+            (IngredientKind::Tomato, 50),
+            (IngredientKind::Cheese, 50),
+        ]
+    );
 }
 #[test]
-fn test_cooler_spawns_with_patty_stock() {
+fn test_cooler_spawns_with_full_stock() {
     let mut app = harness::build_app();
     harness::spawn_scene(&mut app);
     harness::enter_level_one(&mut app);
@@ -480,5 +504,13 @@ fn test_cooler_spawns_with_patty_stock() {
         .expect("the scene should spawn a cooler");
     assert_eq!((pos.x, pos.y), (COOLER_X, COOLER_Y));
     assert_eq!((dims.width, dims.height), (COOLER_SIZE, COOLER_SIZE));
-    assert_eq!(cooler.stock, vec![(IngredientKind::Patty, 50)]);
+    assert_eq!(
+        cooler.stock,
+        vec![
+            (IngredientKind::Patty, 50),
+            (IngredientKind::Bun, 50),
+            (IngredientKind::Tomato, 50),
+            (IngredientKind::Cheese, 50),
+        ]
+    );
 }

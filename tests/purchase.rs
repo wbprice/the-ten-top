@@ -118,3 +118,28 @@ fn test_start_day_enters_level_one() {
         ]
     );
 }
+
+#[test]
+fn test_apply_purchase_stock_matches_selected_quantities() {
+    // Non-default selections, including only 40 tomatoes: each
+    // cooler entry must match its interstitial row in order
+    // (Patty, Bun, Tomato, Cheese).
+    let mut app = harness::build_app();
+    let mut state = app.world_mut().get_resource_mut::<PurchaseState>().unwrap();
+    state.quantities = [10, 20, 40, 30];
+    state.locked = true;
+    let cooler_id = app.world_mut().spawn(Cooler::default()).id();
+    app.add_systems(Update, ten_top::purchase::systems::apply_purchase_system);
+    harness::step(&mut app);
+    let cooler = app.world().get::<Cooler>(cooler_id).unwrap();
+    assert_eq!(
+        cooler.stock,
+        vec![
+            (ten_top::ingredient::IngredientKind::Patty, 10),
+            (ten_top::ingredient::IngredientKind::Bun, 20),
+            (ten_top::ingredient::IngredientKind::Tomato, 40),
+            (ten_top::ingredient::IngredientKind::Cheese, 30),
+        ],
+        "40 tomatoes selected must yield 40 tomatoes in the cooler"
+    );
+}

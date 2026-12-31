@@ -11,7 +11,7 @@ use ten_top::ingredient::{Ingredient, IngredientKind};
 use ten_top::patron::Craving;
 use ten_top::plate::Plate;
 use ten_top::recipe::match_recipe;
-use ten_top::worker::{Carrying, FulfillingOrder, OrderStep, Placing, Worker};
+use ten_top::worker::{Carrying, CurrentTask, OrderStep, Placing, Worker};
 use ten_top::workstation::{WorkStation, WorkStationSide};
 
 #[test]
@@ -175,7 +175,7 @@ fn spawn_worker_carrying(app: &mut App, kind: IngredientKind) -> (Entity, Entity
             Carrying {
                 ingredient: ingredient_id,
             },
-            FulfillingOrder { patron, step },
+            CurrentTask { patron, step },
         ))
         .id();
     (worker_id, ingredient_id)
@@ -204,11 +204,14 @@ fn test_placement_task() {
         "Placing is removed"
     );
     let worker = app.world().get::<Worker>(worker_id).expect("worker");
-    assert!(worker.is_busy, "order worker stays busy after placing");
+    assert!(!worker.is_busy, "task is complete: worker is free after placing");
+    assert!(app.world().get::<CurrentTask>(worker_id).is_none());
     let movement = app.world().get::<Movement>(worker_id).expect("movement");
-    // Next step is PullPatty (cooler), but no cooler in this test,
-    // so the target is None rather than home.
-    assert_eq!(movement.target, None);
+    assert_eq!(
+        movement.target,
+        Some(Vec2::new(0.0, 0.0)),
+        "worker returns home after completing the ingredient task"
+    );
 }
 
 #[test]
@@ -265,14 +268,18 @@ fn test_placement_triggers_match() {
         "matched ingredients are consumed"
     );
     assert!(app.world().get::<Carrying>(worker_id).is_none());
-    assert!(app.world().get::<Worker>(worker_id).unwrap().is_busy);
-    assert_eq!(
-        app.world().get::<FulfillingOrder>(worker_id).unwrap().step,
-        OrderStep::Deliver
+    assert!(
+        app.world().get::<CurrentTask>(worker_id).is_none(),
+        "ingredient task completes on match"
     );
+    assert!(
+        app.world().get::<ten_top::worker::Delivery>(worker_id).is_some(),
+        "placing worker delivers directly on match"
+    );
+    assert!(app.world().get::<Worker>(worker_id).unwrap().is_busy);
     assert_eq!(
         app.world().get::<Movement>(worker_id).unwrap().target,
         Some(Vec2::new(512.0, 200.0)),
-        "order worker targets the plate food after the match"
+        "placing worker targets the spawned food"
     );
 }

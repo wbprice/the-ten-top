@@ -87,6 +87,8 @@ pub fn build_app() -> App {
         .register_type::<worker::Placing>()
         .register_type::<worker::Cutting>()
         .register_type::<worker::Cooking>()
+        .register_type::<worker::CurrentTask>()
+        .init_resource::<worker::HamburgerTaskQueue>()
         .register_type::<table::Table>()
         .register_type::<moveable::Moveable>()
         .register_type::<moveable::Dragging>()
@@ -225,11 +227,11 @@ pub fn register_systems(app: &mut App) {
         )
             .chain(),
     );
-    // `worker_order_assignment_system` would exceed the 16-tuple
+    // `worker_task_assignment_system` would exceed the 16-tuple
     // chain limit if inlined above, so it registers separately.
     app.add_systems(
         Update,
-        worker::systems::worker_order_assignment_system
+        worker::systems::worker_task_assignment_system
             .run_if(in_state(GameStates::Gameplay))
             .run_if(resource_equals::<DayPhase>(DayPhase::Open)),
     );
@@ -483,9 +485,9 @@ fn spawn_scene_system(
     ));
 
     // Griddle beside the Plate (spec 046 mirror of main.rs): 64x64
-    // at (640, 200), distinct from the cutting board at (256, 200).
+    // at (560, 200), distinct from the cutting board at (256, 200).
     commands.spawn((
-        Position { x: 640.0, y: 200.0 },
+        Position { x: 560.0, y: 200.0 },
         Dimensions {
             width: 64.0,
             height: 64.0,
@@ -496,7 +498,7 @@ fn spawn_scene_system(
         },
         Mesh2d(mesh_assets.add(Rectangle::new(64.0, 64.0))),
         MeshMaterial2d(material_assets.add(Color::srgb(0.4, 0.4, 0.4))),
-        Transform::from_xyz(640.0, 200.0, 0.0),
+        Transform::from_xyz(560.0, 200.0, 0.0),
     ));
 
     // Trash can beside the tables.

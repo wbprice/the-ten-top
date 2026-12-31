@@ -8,7 +8,7 @@ use crate::ingredient::{Ingredient, ingredient_color, spawn_ingredient_top_layer
 use crate::plate::Plate;
 use crate::trash_can::TakingOut;
 use crate::worker::{
-    Carrying, Cleaning, Cooking, Cutting, Delivery, FulfillingOrder, Placing, Serving, Worker,
+    Carrying, Cleaning, Cooking, Cutting, CurrentTask, Delivery, Placing, Serving, Worker,
     needed_ingredient, next_step,
 };
 use crate::workstation::{WorkStation, is_in_front, station_front_spot};
@@ -52,7 +52,7 @@ pub fn cooler_pull_system(
         Option<&Placing>,
         Option<&Cutting>,
         Option<&Cooking>,
-        Option<&mut FulfillingOrder>,
+        Option<&mut CurrentTask>,
     )>,
 ) {
     let Some((cooler_pos, cooler_dims, cooler_ws, mut cooler)) = cooler_query.iter_mut().next()

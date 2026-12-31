@@ -19,11 +19,19 @@ pub struct Cooler {
 
 impl Default for Cooler {
     fn default() -> Self {
-        // Spec 042: initially patties only — the ingredient no other
-        // system spawns and that hamburgers require
-        // (`recipe/mod.rs`: Patty + Cheese + Bun).
+        // 50 of each starting ingredient, matching
+        // `purchase::default_quantities()` order (Patty, Bun,
+        // Tomato, Cheese). Hamburgers need CookedPatty +
+        // SlicedTomato + Bun (`recipe/mod.rs`), so Bun and
+        // Tomato must be pullable from the cooler; Cheese
+        // feeds the cheeseburger.
         Self {
-            stock: vec![(IngredientKind::Patty, 50)],
+            stock: vec![
+                (IngredientKind::Patty, 50),
+                (IngredientKind::Bun, 50),
+                (IngredientKind::Tomato, 50),
+                (IngredientKind::Cheese, 50),
+            ],
         }
     }
 }
