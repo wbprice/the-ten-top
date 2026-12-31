@@ -395,10 +395,10 @@ fn spawn_scene_system(
     // sidewalk (y = -232) only, never onto the sidewalk.
     for (x, y, width, height) in [
         (0.0, 344.0, 1280.0, 32.0),
-        (-624.0, 64.0, 32.0, 592.0),
-        (624.0, 64.0, 32.0, 592.0),
-        (-348.0, -248.0, 624.0, 32.0),
-        (348.0, -248.0, 624.0, 32.0),
+        (-624.0, 56.0, 32.0, 576.0),
+        (624.0, 56.0, 32.0, 576.0),
+        (-352.0, -248.0, 640.0, 32.0),
+        (352.0, -248.0, 640.0, 32.0),
     ] {
         commands.spawn((
             ten_top::scene::Wall,
@@ -519,9 +519,9 @@ fn spawn_scene_system(
 
     // Tables in the bottom half: one 2-seat, one 4-seat, one 6-seat.
     for (x, y, seats, width, height) in [
-        (-160.0, -120.0, 2, 56.0, 64.0),
+        (-160.0, -120.0, 2, 64.0, 64.0),
         (0.0, -140.0, 4, 96.0, 64.0),
-        (160.0, -120.0, 6, 144.0, 64.0),
+        (160.0, -120.0, 6, 160.0, 64.0),
     ] {
         let table_seat_positions = table::seat_positions(Vec2::new(x, y), seats);
         commands.spawn((

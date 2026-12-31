@@ -144,13 +144,13 @@ pub fn spawn_initial_scene(
         (0.0, 344.0, 1280.0, 32.0),
         // West and east walls at the window bounds, from the top
         // of the window to the top of the sidewalk (y = -232).
-        (-624.0, 64.0, 32.0, 592.0),
-        (624.0, 64.0, 32.0, 592.0),
+        (-624.0, 56.0, 32.0, 576.0),
+        (624.0, 56.0, 32.0, 576.0),
         // South wall: two segments flanking the 32px entrance gap
-        // at x = 0. Each segment is 624px wide, centered at
-        // ±(32 + 624 / 2) = ±348.
-        (-348.0, -248.0, 624.0, 32.0),
-        (348.0, -248.0, 624.0, 32.0),
+        // at x = 0. Each segment is 640px (20 modules) wide,
+        // centered at ±352 so the inflated rects stop at ±16.
+        (-352.0, -248.0, 640.0, 32.0),
+        (352.0, -248.0, 640.0, 32.0),
     ] {
         commands.spawn((
             scene::Wall,
@@ -277,11 +277,12 @@ pub fn spawn_initial_scene(
     ));
 
     // Spawn tables in the bottom half: one 2-seat, one 4-seat, one 6-seat.
-    // Widths fit the seat row (56px spacing); heights are capped at 64px.
+    // Widths are whole 32x32 modules, wide enough for the 56px
+    // seat row; heights are capped at 64px (2 modules).
     for (x, y, seats, width, height) in [
-        (-160.0, -120.0, 2, 56.0, 64.0),
+        (-160.0, -120.0, 2, 64.0, 64.0),
         (0.0, -140.0, 4, 96.0, 64.0),
-        (160.0, -120.0, 6, 144.0, 64.0),
+        (160.0, -120.0, 6, 160.0, 64.0),
     ] {
         let table_seat_positions = table::seat_positions(Vec2::new(x, y), seats);
         commands.spawn((

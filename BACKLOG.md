@@ -101,9 +101,9 @@
   - [x] Then a worker finds a tomato and slices it at the cutting board
   - [x] Then a worker puts the sliced tomato on the hamburger
   - [x] Then a worker gives the completed hamburger food item on a plate to the requesting patron
-- [ ] The game is made up of 32x32 modules
-  - [ ] Every entity needs to be expressed in terms of one or more 32x32 grid modules
-  - [ ] Patrons and workers are two modules tall, one module wide
+- [x] The game is made up of 32x32 modules
+  - [x] Every entity needs to be expressed in terms of one or more 32x32 grid modules
+  - [x] Patrons and workers are two modules tall, one module wide
 - [ ] A countertop exists
   - [ ] The top of the countertop is 32px wide and colored gray
   - [ ] It has rounded corners

@@ -149,8 +149,8 @@ fn test_worker_cleans_mess() {
             Mess::default(),
             Position { x: 0.0, y: -140.0 },
             Dimensions {
-                width: 16.0,
-                height: 16.0,
+                width: 32.0,
+                height: 32.0,
             },
         ))
         .id();
@@ -183,8 +183,8 @@ fn test_no_seating_at_messy_table() {
             Mess::default(),
             Position { x: 0.0, y: -140.0 },
             Dimensions {
-                width: 16.0,
-                height: 16.0,
+                width: 32.0,
+                height: 32.0,
             },
         ))
         .id();

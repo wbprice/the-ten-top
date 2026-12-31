@@ -158,10 +158,10 @@ pub fn patron_leaving_system(
                                     y: table_pos.y,
                                 },
                                 Dimensions {
-                                    width: 16.0,
-                                    height: 16.0,
+                                    width: 32.0,
+                                    height: 32.0,
                                 },
-                                Mesh2d(mesh_assets.add(Rectangle::new(16.0, 16.0))),
+                                Mesh2d(mesh_assets.add(Rectangle::new(32.0, 32.0))),
                                 MeshMaterial2d(material_assets.add(Color::srgb(0.95, 0.8, 0.2))),
                                 // z=1.0: above the table (z=0.0) so the
                                 // mess is not covered by the table mesh.

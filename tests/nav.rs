@@ -345,20 +345,20 @@ fn wall_rects() -> Vec<Rect> {
             half_extents: (640.0, 16.0),
         },
         Rect {
-            center: (-624.0, 64.0),
-            half_extents: (16.0, 296.0),
+            center: (-624.0, 56.0),
+            half_extents: (16.0, 288.0),
         },
         Rect {
-            center: (624.0, 64.0),
-            half_extents: (16.0, 296.0),
+            center: (624.0, 56.0),
+            half_extents: (16.0, 288.0),
         },
         Rect {
-            center: (-348.0, -248.0),
-            half_extents: (312.0, 16.0),
+            center: (-352.0, -248.0),
+            half_extents: (320.0, 16.0),
         },
         Rect {
-            center: (348.0, -248.0),
-            half_extents: (312.0, 16.0),
+            center: (352.0, -248.0),
+            half_extents: (320.0, 16.0),
         },
     ]
 }
