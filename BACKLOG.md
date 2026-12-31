@@ -144,4 +144,5 @@
 - [ ] Placeholder graphics for trees
   - [ ] Trees are M and L bushes with 1x2 modules coming out the bottom
   - [ ] The additional material is brown
+- [x] Defect: When a table is clicked and dragged, the table visually remains in place
 

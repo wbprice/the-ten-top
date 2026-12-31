@@ -26,9 +26,11 @@ pub fn moveable_drag_system(
         &Dimensions,
         &Moveable,
         Option<&mut Table>,
+        Option<&mut Transform>,
         Option<&Dragging>,
     )>,
-    mut ghost_query: Query<(Entity, &mut Transform), With<DragGhost>>,
+    mut ghost_query: Query<(Entity, &mut Transform), (With<DragGhost>, Without<Moveable>)>,
+    mut seat_query: Query<(Entity, &mut Position, &mut Transform), (Without<DragGhost>, Without<Moveable>)>,
 ) {
     let Some(window) = window_query.iter().next() else {
         return;
@@ -48,16 +50,43 @@ pub fn moveable_drag_system(
     // that started the drag (no input plugin clears it in the
     // harness).
     if button_input.just_released(MouseButton::Left) {
-        for (entity, mut pos, _dims, _, mut table, dragging) in moveable_query.iter_mut() {
+        for (entity, mut pos, _dims, _, mut table, mut transform, dragging) in moveable_query.iter_mut() {
             let Some(dragging) = dragging else {
                 continue;
             };
+            // Sync Transform too: the mesh is driven by Transform,
+            // not Position, so updating Position alone leaves the
+            // table visually in place.
+            let old_pos = *pos;
+            let delta = Vec2::new(snapped.x, snapped.y) - Vec2::new(old_pos.x, old_pos.y);
             *pos = Position {
                 x: snapped.x,
                 y: snapped.y,
             };
+            if let Some(mut transform) = transform {
+                transform.translation.x = snapped.x;
+                transform.translation.y = snapped.y;
+            }
             if let Some(mut table) = table {
+                let old_seats = table.seat_positions.clone();
                 table.seat_positions = seat_positions(Vec2::new(snapped.x, snapped.y), table.seats);
+                // Seat markers are separate entities (no parent
+                // link); shift any non-table entity sitting at an
+                // old seat position by the same delta.
+                for (seat_entity, mut seat_pos, mut seat_transform) in seat_query.iter_mut() {
+                    if seat_entity == entity {
+                        continue;
+                    }
+                    if old_seats
+                        .iter()
+                        .any(|seat| Vec2::new(seat_pos.x, seat_pos.y).distance(*seat) < 1.0)
+                    {
+                        seat_pos.x += delta.x;
+                        seat_pos.y += delta.y;
+                        seat_transform.translation.x += delta.x;
+                        seat_transform.translation.y += delta.y;
+                    }
+                }
             }
             commands.entity(entity).remove::<Dragging>();
             commands.entity(dragging.ghost).despawn();
@@ -69,18 +98,18 @@ pub fn moveable_drag_system(
         // Already dragging: do not start a second drag.
         if moveable_query
             .iter()
-            .any(|(_, _, _, _, _, dragging)| dragging.is_some())
+            .any(|(_, _, _, _, _, _, dragging)| dragging.is_some())
         {
             return;
         }
         let tables: Vec<(Entity, Position, Dimensions)> = moveable_query
             .iter()
-            .map(|(entity, pos, dims, _, _, _)| (entity, *pos, *dims))
+            .map(|(entity, pos, dims, _, _, _, _)| (entity, *pos, *dims))
             .collect();
         let Some(entity) = pick_moveable(cursor_world, &tables) else {
             return;
         };
-        let Ok((_, _, dims, _, _, _)) = moveable_query.get(entity) else {
+        let Ok((_, _, dims, _, _, _, _)) = moveable_query.get(entity) else {
             return;
         };
         let ghost_id = commands
@@ -105,7 +134,7 @@ pub fn moveable_drag_system(
 
     // Dragging: ghost follows the snapped cursor.
     if button_input.pressed(MouseButton::Left) {
-        for (_, _, _, _, _, dragging) in moveable_query.iter() {
+        for (_, _, _, _, _, _, dragging) in moveable_query.iter() {
             if let Some(dragging) = dragging {
                 if let Ok((_, mut transform)) = ghost_query.get_mut(dragging.ghost) {
                     transform.translation = Vec3::new(snapped.x, snapped.y, 1.0);

@@ -159,6 +159,7 @@ fn spawn_table(app: &mut App, x: f32, y: f32, seats: usize, width: f32, height: 
                 seat_positions: seat_positions(Vec2::new(x, y), seats),
             },
             Moveable {},
+            Transform::from_xyz(x, y, 0.0),
         ))
         .id()
 }
@@ -221,6 +222,14 @@ fn test_drag_release() {
         table.seat_positions,
         seat_positions(Vec2::new(-96.0, -64.0), table.seats),
         "seat positions recomputed for the new center"
+    );
+    // The mesh is driven by Transform, not Position: it must move too,
+    // or the table visually remains in place after a drag.
+    let transform = app.world().get::<Transform>(table_id).unwrap();
+    assert_eq!(
+        (transform.translation.x, transform.translation.y),
+        (-96.0, -64.0),
+        "table Transform moves to the snapped cursor position on release"
     );
 }
 
